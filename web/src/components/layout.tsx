@@ -23,6 +23,7 @@ import {
   IconRuns,
   IconSearch,
   IconSun,
+  IconUpdate,
   type IconProps,
 } from './icons';
 
@@ -42,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/jobs', label: 'Jobs & reminders', icon: IconJobs },
   { to: '/export', label: 'Export', icon: IconExport },
   { to: '/persona', label: 'Persona', icon: IconPersona },
+  { to: '/update', label: 'Update', icon: IconUpdate },
 ];
 
 /** Which top-bar filters a page supports. */

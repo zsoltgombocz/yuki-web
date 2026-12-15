@@ -322,6 +322,8 @@ export type Reminder = z.infer<typeof reminderSchema>;
 
 export const statusSchema = z.object({
   contractVersion: z.string(),
+  /** The core release (contract 2.7.0). */
+  version: z.string().optional(),
   startedAt: z.string(),
   uptimeSeconds: z.number(),
   mode: z.string(),

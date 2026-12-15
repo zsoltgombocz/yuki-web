@@ -6,7 +6,8 @@ the log store with a live tail, costs against the daily budget, jobs and reminde
 
 It also edits Yuki's **persona** files in the browser: a diff review, apply with an
 authenticator code, version history and rollback. The web never writes the live files itself:
-it files a request that root checks again and applies. An update button comes in a later release.
+it files a request that root checks again and applies. The **Update** page installs a newer
+yuki-core release (and the yuki-web release it pins) the same way, with automatic rollback.
 
 - One account, the owner's. No default password: setup goes through a one-time link.
 - The daemon's API token stays on the server. The browser talks only to yuki-web, which proxies an
@@ -16,8 +17,8 @@ it files a request that root checks again and applies. An update button comes in
 
 ## Requirements
 
-- A host running yuki-core with contract **2.4.0 or later in the 2.x line**
-  (`yukiContract: ^2.4.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.7.0 or later in the 2.x line**
+  (`yukiContract: ^2.7.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -143,6 +144,7 @@ address without a TLS proxy in front.
 | Jobs & reminders | Background jobs with their state; reminders by status                                     |
 | Export           | A day or up to 31 days as one gzip JSON download, traces optional                         |
 | Persona          | Edit the persona files, review the diff, apply; history with rollback; admin requests     |
+| Update           | Installed versions, newer releases with their notes, update with progress and rollback    |
 | Account          | Login audit, sessions (end one or all), log out                                           |
 
 The search box and the date range in the top bar filter the current page; every filter lives in
@@ -181,8 +183,8 @@ API (`GET /api/v1/persona`): its own uid has no access to the persona directory,
 before, the request and the files. Compare a version with the live files, or **roll back** to it
 with the same dialog and code. A rollback restores the version exactly, so files that are not in
 it are removed; the set before the rollback is saved as a version too, so a rollback can be
-undone. **Requests** lists the recent admin requests with their status (`pending`, `applied`,
-`refused`, `failed`, `expired`). A request still pending after three minutes gets a hint: check
+undone. **Requests** lists the recent admin requests with their status (`pending`, `running`,
+`applied`, `refused`, `failed`, `expired`). A request still pending after three minutes gets a hint: check
 `systemctl status yuki-admin.path yuki-admin.timer` on the server.
 
 Every step-up (success, wrong or reused code, rate limit) and every request created is in the
@@ -191,9 +193,48 @@ audit on the Account page. Request parameters, file contents and codes are never
 When `YUKI_ADMIN_DIR` is not set, the persona endpoints answer 503 `persona_not_configured` and the
 page says so: run `sudo yukictl web enable` again (it writes it into `/etc/yuki/web.env`).
 
+## Update
+
+The Update page installs a newer yuki-core release. **Root does the work**: it fetches the
+release list itself from the core's release repository (the web never fetches anything from
+GitHub) and runs the installer; yuki-web only files requests and shows root's files.
+
+- **Installed** shows the installed yuki-core and yuki-web versions (from root's
+  `YUKI_ADMIN_DIR/releases.json`; the running core's version from its status) and when the list
+  was last fetched, with the error of the last fetch if it failed. Root refreshes the list hourly;
+  **Check for updates** files a `refresh_releases` request (no authenticator code: it changes
+  nothing; at most one per 30 seconds) and reloads the list when root is done.
+- **Available releases** lists the releases newer than the installed one: version, date, the
+  yuki-web version each pins, whether it is installable (tarball and checksum published), and its
+  release notes (Markdown rendered safely: raw HTML is shown as text, images as their alt text,
+  links only to `http(s)` URLs, opened in a new tab without a referrer).
+- **Update to vX.Y.Z** opens the confirm dialog with your authenticator code (or a recovery code).
+  yuki-web checks the tag against the current list (`unknown_tag`, `not_installable`,
+  `not_newer`) and refuses while another update is waiting or running (`busy`), then writes an
+  `update` request with just `{ "tag" }`. Root checks it again against a freshly fetched list.
+- **Running the update:** root marks the request `running` and starts the installer as the
+  transient unit `yuki-update`: it backs up, installs the new yuki-core and the yuki-web version
+  the release pins, and runs `yukictl doctor`. **yuki-core and yuki-web both restart**, so the
+  page loses its connection for a while: it says "the web is restarting…", polls `/healthz` with
+  backoff and then the request again. If the session ended, log in again; the page resumes the
+  update it was following, and the result is in the Requests list too.
+- **Rollback:** when doctor fails after the new code is in place (or the installer dies after
+  that), the installer restores the previous yuki-core and yuki-web, restarts them and runs doctor
+  again. The result then says `rolled_back` with the failed checks. A database migration the new
+  release applied stays (migrations only add); the result message names the pre-update backup.
+- **The result** shows from → to, every installer step (✓/✗), the doctor summary (checks passed,
+  the failed ones by name) and, prominently, a rollback. After a successful update the page
+  reloads the versions; when the web itself was updated it offers a reload to load the new console.
+
+A `running` update gets no "processor not running" hint; after 30 minutes it points at
+`systemctl status yuki-update` and `journalctl -u yuki-update`. Without `YUKI_ADMIN_DIR` the
+update endpoints answer 503 `admin_not_configured`. Release notes, tags and codes are never
+logged; every update request, refusal and step-up is in the audit on the Account page.
+
 ## Security model
 
-- **Login:** password only (the authenticator confirms admin actions: persona apply and rollback).
+- **Login:** password only (the authenticator confirms admin actions: persona apply and rollback,
+  updates).
   5 attempts per minute per client address; after 10 failures in a row the account locks for 15
   minutes. Every login, failure and lockout is in the login audit on the Account page. Behind a
   reverse proxy all clients share the proxy's address, so the per-address limit acts as a global
@@ -204,10 +245,11 @@ page says so: run `sudo yukictl web enable` again (it writes it into `/etc/yuki/
   `SameSite=Strict`, `Path=/`), 12 hours idle and 7 days at most.
 - **Writes:** `POST` only, with a per-session CSRF token header and a same-origin request
   (`Sec-Fetch-Site: same-origin`, or a matching `Origin`); anything else is refused with 403.
-- **Admin actions** (persona apply and rollback) also need a TOTP code (or a recovery code) every
+- **Admin actions** (persona apply and rollback, update) also need a TOTP code (or a recovery code) every
   time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
   (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
-  it again before anything changes.
+  it again before anything changes. Asking root to fetch the release list again needs no code (it
+  changes nothing) but still the session, the CSRF token and a same-origin request.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);
   anything else is 404, other methods 405.
@@ -218,7 +260,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.4.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.7.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.
@@ -269,7 +311,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.4.0)
+contracts/       the yuki-core contract documents this version is built against (2.7.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```
@@ -305,4 +347,6 @@ Build and development only (bundled into `public/` or used by tooling):
 | `vitest`                                                                                                       | Tests                                            |
 | `eslint`, `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-config-prettier`, `prettier` | Lint and format                                  |
 
-Markdown is not rendered anywhere, so there is no Markdown dependency; everything is plain text.
+Markdown is rendered only for release notes, by a small built-in renderer
+(`web/src/components/markdown.tsx`: React elements only, raw HTML as text, `http(s)` links only),
+so there is no Markdown dependency; everything else is plain text.

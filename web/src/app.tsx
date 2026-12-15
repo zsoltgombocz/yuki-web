@@ -16,6 +16,7 @@ import { PersonaPage } from './pages/persona';
 import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
 import { SetupPage } from './pages/setup';
+import { UpdatePage } from './pages/update';
 
 function NotFound() {
   return (
@@ -62,6 +63,7 @@ export function App() {
         <Route path="jobs" element={<JobsPage />} />
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
+        <Route path="update" element={<UpdatePage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

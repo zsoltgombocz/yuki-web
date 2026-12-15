@@ -1,8 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { getJson } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { adminRequestSchema, type AdminRequest } from '../lib/persona';
-import { Badge, ErrorState, Spinner, type Tone } from './ui';
+import {
+  adminRequestListSchema,
+  adminRequestSchema,
+  isOpenRequest,
+  type AdminRequest,
+  type AdminResult,
+} from '../lib/persona';
+import { personaKeys } from '../lib/persona-queries';
+import { Badge, Card, EmptyState, ErrorState, Spinner, type Tone } from './ui';
 
 /** How often a pending request is re-read. */
 const POLL_MS = 2_000;
@@ -13,12 +21,14 @@ const STATUS_TONE: Record<AdminRequest['status'], Tone> = {
   refused: 'bad',
   failed: 'bad',
   expired: 'warn',
+  running: 'info',
 };
 
 const ACTION_LABEL: Record<string, string> = {
   persona_apply: 'Persona change',
   persona_rollback: 'Persona rollback',
   update: 'Update',
+  refresh_releases: 'Release check',
 };
 
 /** A readable name for an admin action. */
@@ -59,8 +69,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
       )}
       {r === null && request.resultError === null && (
         <p className="text-zinc-600 dark:text-zinc-400">
-          Waiting for the server to process the request (root checks it again and applies it,
-          usually within seconds).
+          {request.action === 'refresh_releases'
+            ? 'Waiting for the server to fetch the release list (usually within seconds).'
+            : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && (
@@ -71,7 +82,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
           <p>
             <span className="font-mono text-xs text-zinc-500">{r.code}</span> {r.message}
           </p>
-          {r.status === 'applied' && (
+          {r.action === 'update' && <UpdateDetails result={r} />}
+          {r.status === 'applied' && r.action !== 'update' && r.action !== 'refresh_releases' && (
             <>
               {r.changed !== undefined && r.changed.length > 0 && (
                 <p>
@@ -111,7 +123,100 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
   );
 }
 
-/** Polls one request until it has a result (or its result file is unreadable). */
+/** `0.2.3 → v0.3.0`, with whatever the result names. */
+function fromTo(r: Pick<AdminResult, 'from' | 'to'>): string | null {
+  if (r.from === undefined && r.to === undefined) return null;
+  return `${r.from ?? '?'} → ${r.to ?? '?'}`;
+}
+
+/**
+ * The update part of a result: from → to, the installer steps (✓/✗), the doctor summary and,
+ * prominently, a rollback. Every value is rendered as text.
+ */
+export function UpdateDetails({ result }: { result: AdminResult }) {
+  const versions = fromTo(result);
+  return (
+    <div className="flex flex-col gap-2">
+      {versions !== null && (
+        <p>
+          <span className="text-zinc-500 dark:text-zinc-400">Release: </span>
+          <span className="font-mono text-xs">{versions}</span>
+        </p>
+      )}
+      {result.status === 'running' && (
+        <p className="text-zinc-600 dark:text-zinc-400">
+          The update is running. Yuki and the web restart during it; this takes a few minutes.
+        </p>
+      )}
+      {result.rolledBack === true && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+        >
+          <p className="font-medium">
+            Rolled back to the previous release
+            {result.from !== undefined ? ` (${result.from})` : ''}.
+          </p>
+          <p>
+            The checks after installing failed, so the server restored the release it had before.
+            {result.doctor !== undefined && result.doctor.failed.length > 0 && (
+              <>
+                {' '}
+                Failed checks:{' '}
+                <span className="font-mono text-xs">{result.doctor.failed.join(', ')}</span>.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+      {result.status === 'applied' && result.code === 'ok' && (
+        <p className="text-emerald-700 dark:text-emerald-300">
+          Updated{result.to !== undefined ? ` to ${result.to}` : ''}. Yuki and the web were
+          restarted.
+        </p>
+      )}
+      {result.steps !== undefined && result.steps.length > 0 && (
+        <div>
+          <h3 className="label mb-1">Steps</h3>
+          <ul className="flex flex-col gap-0.5">
+            {result.steps.map((st, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={
+                    st.ok
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-red-600 dark:text-red-400'
+                  }
+                >
+                  {st.ok ? '✓' : '✗'}
+                </span>
+                <span className="font-mono text-xs">{st.name}</span>
+                <span className="sr-only">{st.ok ? '(ok)' : '(failed)'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {result.doctor !== undefined && (
+        <div>
+          <h3 className="label mb-1">Doctor</h3>
+          <p>
+            {result.doctor.passed} {result.doctor.passed === 1 ? 'check' : 'checks'} passed
+            {result.doctor.failed.length === 0 ? ', none failed.' : ', failed: '}
+            {result.doctor.failed.length > 0 && (
+              <span className="font-mono text-xs text-red-700 dark:text-red-300">
+                {result.doctor.failed.join(', ')}
+              </span>
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Polls one request until it has a final result (or its result file is unreadable). */
 export function useAdminRequest(id: string | null) {
   return useQuery({
     queryKey: ['admin', 'request', id],
@@ -119,10 +224,7 @@ export function useAdminRequest(id: string | null) {
     queryFn: ({ signal }) =>
       getJson(`/admin/requests/${encodeURIComponent(id ?? '')}`, adminRequestSchema, {}, signal),
     refetchInterval: (q) =>
-      q.state.data === undefined ||
-      (q.state.data.status === 'pending' && q.state.data.resultError === null)
-        ? POLL_MS
-        : false,
+      q.state.data === undefined || isOpenRequest(q.state.data) ? POLL_MS : false,
   });
 }
 
@@ -187,6 +289,9 @@ export function RequestsTable({
               {r.summary.historyId !== undefined && (
                 <div className="font-mono text-xs">to {r.summary.historyId}</div>
               )}
+              {r.summary.tag !== undefined && (
+                <div className="font-mono text-xs">to {r.summary.tag}</div>
+              )}
               {r.summary.note !== undefined && (
                 <div className="truncate text-xs text-zinc-500" title={r.summary.note}>
                   {r.summary.note}
@@ -205,5 +310,42 @@ export function RequestsTable({
         ))}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * Recent admin requests with their status (optionally only some actions); one can be opened
+ * for details. Polls while one is open.
+ */
+export function RequestsPanel({ actions }: { actions?: readonly string[] }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: personaKeys.requests,
+    queryFn: ({ signal }) => getJson('/admin/requests', adminRequestListSchema, {}, signal),
+    refetchInterval: (query) =>
+      query.state.data?.items.some(isOpenRequest) === true ? 5_000 : false,
+  });
+  if (q.isPending) return <Spinner />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const items =
+    actions === undefined ? q.data.items : q.data.items.filter((r) => actions.includes(r.action));
+  if (items.length === 0) return <EmptyState>No admin requests yet.</EmptyState>;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="overflow-x-auto">
+        <RequestsTable
+          items={items}
+          selected={selected}
+          onSelect={(id) => {
+            setSelected(selected === id ? null : id);
+          }}
+        />
+      </div>
+      {selected !== null && (
+        <Card title="Request details">
+          <RequestTracker id={selected} />
+        </Card>
+      )}
+    </div>
   );
 }

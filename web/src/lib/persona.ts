@@ -71,7 +71,7 @@ export const personaVersionFilesSchema = z.object({
 export const adminResultSchema = z.object({
   id: z.string(),
   action: z.string(),
-  status: z.enum(['applied', 'refused', 'failed', 'expired']),
+  status: z.enum(['applied', 'refused', 'failed', 'expired', 'running']),
   code: z.string(),
   message: z.string(),
   processedAt: z.string(),
@@ -80,6 +80,11 @@ export const adminResultSchema = z.object({
   removed: z.array(z.string()).optional(),
   problems: z.array(z.string()).optional(),
   restarted: z.boolean().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  steps: z.array(z.object({ name: z.string(), ok: z.boolean() })).optional(),
+  doctor: z.object({ passed: z.number(), failed: z.array(z.string()) }).optional(),
+  rolledBack: z.boolean().optional(),
 });
 export type AdminResult = z.infer<typeof adminResultSchema>;
 
@@ -87,17 +92,23 @@ export const adminRequestSchema = z.object({
   id: z.string(),
   action: z.string(),
   createdAt: z.string(),
-  status: z.enum(['pending', 'applied', 'refused', 'failed', 'expired']),
+  status: z.enum(['pending', 'applied', 'refused', 'failed', 'expired', 'running']),
   summary: z.object({
     files: z.array(z.string()).optional(),
     note: z.string().optional(),
     historyId: z.string().optional(),
+    tag: z.string().optional(),
   }),
   result: adminResultSchema.nullable(),
   resultError: z.object({ code: z.string(), message: z.string() }).nullable(),
   hint: z.string().nullable(),
 });
 export type AdminRequest = z.infer<typeof adminRequestSchema>;
+
+/** Whether a request still waits for root or is running (worth polling). */
+export function isOpenRequest(r: AdminRequest): boolean {
+  return (r.status === 'pending' && r.resultError === null) || r.status === 'running';
+}
 
 export const adminRequestListSchema = z.object({ items: z.array(adminRequestSchema) });
 

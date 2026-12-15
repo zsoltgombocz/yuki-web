@@ -6,8 +6,11 @@ import {
   ADMIN_REQUEST_ID,
   personaApplyParamsSchema,
   personaRollbackParamsSchema,
+  RELEASE_TAG,
+  updateParamsSchema,
   type AdminAction,
   type AdminResult,
+  type Releases,
 } from './admin-contracts.js';
 import type { AdminFiles, AdminFsError } from './admin-files.js';
 import type { AuditStore } from './audit-store.js';
@@ -15,6 +18,7 @@ import type { AuthService, ClientMeta } from './auth-service.js';
 import type { Clock } from './clock.js';
 import { readJsonBody, sendError, sendJson } from './http-util.js';
 import type { Logger } from './logger.js';
+import { createRateLimiter, type RateLimiter } from './rate-limiter.js';
 import type { RequestStore, StoredRequest } from './request-store.js';
 
 /** After this long without a result, a pending request gets a hint about the processor. */
@@ -24,8 +28,21 @@ export const PENDING_HINT_AFTER_MS = 3 * 60 * 1000;
 export const PERSONA_NOT_CONFIGURED_MESSAGE =
   'Persona editing is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** After this long `running`, an update gets a hint about the installer unit. */
+export const RUNNING_HINT_AFTER_MS = 30 * 60 * 1000;
+
+/** An update request without a final result older than this no longer blocks a new one (root expires it). */
+const UPDATE_BUSY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** The release endpoints' answer when the admin directory is not configured. */
+export const ADMIN_NOT_CONFIGURED_MESSAGE =
+  'Updates are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 const PENDING_HINT =
   'Not processed after 3 minutes: the admin request processor may not be running. Check `systemctl status yuki-admin.path yuki-admin.timer` on the server.';
+
+const RUNNING_HINT =
+  'Still running after 30 minutes. Check `systemctl status yuki-update` and `journalctl -u yuki-update` on the server.';
 
 /** Dependencies of {@link createAdminRoutes}. */
 export interface AdminRoutesDeps {
@@ -36,12 +53,15 @@ export interface AdminRoutesDeps {
   requests: RequestStore;
   /** Null when YUKI_ADMIN_DIR is not set. */
   files: AdminFiles | null;
+  /** Limits release-list refresh requests; defaults to 1 per 30 s per client. */
+  refreshLimiter?: RateLimiter;
 }
 
 /**
  * The admin endpoints under `/admin/`: the persona editor's reads, apply and rollback requests
- * (TOTP step-up, written to `requests.db` for root), the history and the request status. The
- * caller has already checked the session and, for POST, the CSRF token and the origin.
+ * (TOTP step-up, written to `requests.db` for root), the history, root's release list, the
+ * refresh and update requests, and the request status. The caller has already checked the
+ * session and, for POST, the CSRF token and the origin.
  */
 export interface AdminRoutes {
   handle(req: IncomingMessage, res: ServerResponse, url: URL, meta: ClientMeta): Promise<void>;
@@ -55,6 +75,7 @@ const applyBody = z.object({
   totpCode,
 });
 const rollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpCode });
+const updateBody = z.object({ tag: z.unknown().optional(), totpCode });
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 
 /** Status of a request as the UI shows it. */
@@ -66,7 +87,7 @@ export interface RequestView {
   action: AdminAction;
   createdAt: string;
   status: RequestStatus;
-  summary: { files?: string[]; note?: string; historyId?: string };
+  summary: { files?: string[]; note?: string; historyId?: string; tag?: string };
   result: AdminResult | null;
   resultError: { code: string; message: string } | null;
   hint: string | null;
@@ -76,6 +97,7 @@ const summarySchema = z.object({
   files: z.array(z.object({ name: z.string() })).optional(),
   note: z.string().optional(),
   historyId: z.string().optional(),
+  tag: z.string().regex(RELEASE_TAG).optional(),
 });
 
 function summarize(params: string): RequestView['summary'] {
@@ -91,7 +113,27 @@ function summarize(params: string): RequestView['summary'] {
     ...(p.data.files !== undefined ? { files: p.data.files.map((f) => f.name) } : {}),
     ...(p.data.note !== undefined ? { note: p.data.note } : {}),
     ...(p.data.historyId !== undefined ? { historyId: p.data.historyId } : {}),
+    ...(p.data.tag !== undefined ? { tag: p.data.tag } : {}),
   };
+}
+
+/** `[major, minor, patch]` of `1.2.3` or `v1.2.3` (a pre-release or build suffix is ignored). */
+export function parseVersion(v: string): [number, number, number] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(v.trim());
+  if (m === null) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+/** Negative, zero or positive as `a` is older, equal or newer than `b`; null if either is unreadable. */
+export function compareVersions(a: string, b: string): number | null {
+  const pa = parseVersion(a);
+  const pb = parseVersion(b);
+  if (pa === null || pb === null) return null;
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
 }
 
 function sameBase(a: Record<string, string>, b: Record<string, string>): boolean {
@@ -119,6 +161,7 @@ function fsErrorStatus(e: AdminFsError): number {
       return 404;
     case 'history_invalid':
     case 'result_invalid':
+    case 'releases_invalid':
       return 502;
     case 'persona_dir_missing':
       return 503;
@@ -130,6 +173,8 @@ function fsErrorStatus(e: AdminFsError): number {
 /** Creates the {@link AdminRoutes}. */
 export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
   const { clock, logger, auth, audit, requests, files } = deps;
+  const refreshLimiter =
+    deps.refreshLimiter ?? createRateLimiter({ clock, limit: 1, windowMs: 30_000 });
 
   const notConfigured = (res: ServerResponse): void => {
     sendError(res, 503, 'persona_not_configured', PERSONA_NOT_CONFIGURED_MESSAGE);
@@ -145,6 +190,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     }
     const status: RequestStatus = result?.status ?? 'pending';
     const created = Date.parse(r.createdAt);
+    const processed = result === null ? Number.NaN : Date.parse(result.processedAt);
     const hint =
       status === 'pending' && resultError === null
         ? files === null
@@ -152,7 +198,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
           : Number.isFinite(created) && clock.now() - created > PENDING_HINT_AFTER_MS
             ? PENDING_HINT
             : null
-        : null;
+        : status === 'running' &&
+            Number.isFinite(processed) &&
+            clock.now() - processed > RUNNING_HINT_AFTER_MS
+          ? RUNNING_HINT
+          : null;
     return {
       id: r.id,
       action: r.action,
@@ -163,6 +213,39 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       resultError,
       hint,
     };
+  };
+
+  /** Records an admin request the web refused before it reached root (codes only). */
+  const auditRefused = (meta: ClientMeta, action: AdminAction, detail: string): void => {
+    audit.record({
+      time: clock.now(),
+      event: 'admin_request',
+      client: meta.client,
+      userAgent: meta.userAgent,
+      detail: `${action} refused ${detail}`,
+    });
+  };
+
+  /** Inserts, kicks and audits; answers 202 `{ id }`. */
+  const insertRequest = (
+    res: ServerResponse,
+    meta: ClientMeta,
+    action: AdminAction,
+    params: unknown,
+    detail: string,
+  ): void => {
+    const { id, kicked } = requests.insert(action, params);
+    audit.record({
+      time: clock.now(),
+      event: 'admin_request',
+      client: meta.client,
+      userAgent: meta.userAgent,
+      detail: `${action} ${id} ${detail}`.trimEnd(),
+    });
+    logger.info('admin request created', { action, id, kicked });
+    if (!kicked)
+      logger.warn('could not write requests.kick; the one-minute timer will pick it up', { id });
+    sendJson(res, 202, { id });
   };
 
   /** Step-up, insert, kick and audit; answers 202 `{ id }`. */
@@ -201,18 +284,132 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         );
       return;
     }
-    const { id, kicked } = requests.insert(action, params);
-    audit.record({
-      time: clock.now(),
-      event: 'admin_request',
-      client: meta.client,
-      userAgent: meta.userAgent,
-      detail: `${action} ${id} ${detail}`,
-    });
-    logger.info('admin request created', { action, id, kicked });
-    if (!kicked)
-      logger.warn('could not write requests.kick; the one-minute timer will pick it up', { id });
-    sendJson(res, 202, { id });
+    insertRequest(res, meta, action, params, detail);
+  };
+
+  /** Whether an update request is still waiting for root or running. */
+  const updateInProgress = async (): Promise<boolean> => {
+    for (const r of requests.listByAction('update', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > UPDATE_BUSY_MAX_AGE_MS) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (!result.ok) continue;
+      if (result.value === null || result.value.status === 'running') return true;
+    }
+    return false;
+  };
+
+  /** Why `tag` cannot be installed according to the current list, or null when it can. */
+  const tagProblem = (
+    list: Releases | null,
+    tag: string,
+  ): { status: number; code: string; message: string } | null => {
+    const release = list?.releases.find((r) => r.tag === tag);
+    if (list === null || release === undefined)
+      return {
+        status: 409,
+        code: 'unknown_tag',
+        message: `${tag} is not in the release list. Check for updates and try again.`,
+      };
+    if (!release.installable)
+      return {
+        status: 409,
+        code: 'not_installable',
+        message: `${tag} has no installable release files.`,
+      };
+    const cmp = compareVersions(release.version, list.installed.core);
+    if (cmp !== null && cmp <= 0)
+      return {
+        status: 409,
+        code: 'not_newer',
+        message: `${tag} is not newer than the installed release ${list.installed.core}.`,
+      };
+    return null;
+  };
+
+  const releases = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (
+      route !== 'GET /admin/releases' &&
+      route !== 'POST /admin/releases/refresh' &&
+      route !== 'POST /admin/update'
+    )
+      return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', ADMIN_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+
+    if (route === 'GET /admin/releases') {
+      const list = await files.readReleases();
+      if (!list.ok) {
+        sendError(res, fsErrorStatus(list.error), list.error.code, list.error.message);
+        return true;
+      }
+      sendJson(res, 200, list.value ?? { fetchedAt: null, installed: null, releases: [] });
+      return true;
+    }
+
+    if (route === 'POST /admin/releases/refresh') {
+      req.resume();
+      const limited = refreshLimiter.hit(meta.client);
+      if (!limited.allowed) {
+        sendError(
+          res,
+          429,
+          'rate_limited',
+          'The release list was refreshed a moment ago. Wait a little and try again.',
+          { 'Retry-After': String(limited.retryAfterSeconds) },
+        );
+        return true;
+      }
+      // Changes nothing on the server, so no step-up: root only fetches the list again.
+      insertRequest(res, meta, 'refresh_releases', {}, '');
+      return true;
+    }
+
+    // POST /admin/update
+    const body = await readJsonBody(req, updateBody);
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = updateParamsSchema.safeParse({ tag: body.value.tag });
+    if (!parsed.success) {
+      auditRefused(meta, 'update', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'The release tag must look like v1.2.3.');
+      return true;
+    }
+    const params = parsed.data;
+    const list = await files.readReleases();
+    if (!list.ok) {
+      sendError(res, fsErrorStatus(list.error), list.error.code, list.error.message);
+      return true;
+    }
+    const problem = tagProblem(list.value, params.tag);
+    if (problem !== null) {
+      auditRefused(meta, 'update', `(${problem.code}) ${params.tag}`);
+      sendError(res, problem.status, problem.code, problem.message);
+      return true;
+    }
+    if (await updateInProgress()) {
+      auditRefused(meta, 'update', `(busy) ${params.tag}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'An update is already waiting or running. Wait for its result in the Requests list.',
+      );
+      return true;
+    }
+    createRequest(res, meta, 'update', params, body.value.totpCode, `to ${params.tag}`);
+    return true;
   };
 
   const persona = async (
@@ -379,6 +576,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     async handle(req, res, url, meta) {
       const route = `${req.method ?? ''} ${url.pathname}`;
       if (await persona(req, res, route, meta)) return;
+      if (await releases(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -410,6 +608,9 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/persona/rollback' ||
         p === '/admin/persona/history' ||
         p.startsWith('/admin/persona/history/') ||
+        p === '/admin/releases' ||
+        p === '/admin/releases/refresh' ||
+        p === '/admin/update' ||
         p === '/admin/requests' ||
         p.startsWith('/admin/requests/');
       if (known) sendError(res, 405, 'method_not_allowed', 'method not allowed');

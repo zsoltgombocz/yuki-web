@@ -9,8 +9,10 @@ import {
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
   personaHistorySchema,
+  releasesSchema,
   type AdminResult,
   type PersonaHistory,
+  type Releases,
 } from './admin-contracts.js';
 import { z } from 'zod';
 import { err, ok, type Result } from './result.js';
@@ -52,9 +54,13 @@ export type AdminFsError =
   | { code: 'unknown_history'; message: string }
   | { code: 'bad_id'; message: string }
   | { code: 'result_invalid'; message: string }
+  | { code: 'releases_invalid'; message: string }
   | { code: 'io'; message: string };
 
-/** Reads the live persona, root's persona history and root's request results. Never writes. */
+/**
+ * Reads the live persona, root's persona history, root's release list and root's request
+ * results. Never writes.
+ */
 export interface AdminFiles {
   readLive(): Promise<Result<LiveSet, AdminFsError>>;
   /** `index.json`; a missing file is an empty history. */
@@ -65,6 +71,8 @@ export interface AdminFiles {
   ): Promise<Result<{ id: string; files: PersonaFile[] }, AdminFsError>>;
   /** Root's result for a request, or null while there is none. */
   readResult(id: string): Promise<Result<AdminResult | null, AdminFsError>>;
+  /** Root's release list (`releases.json`), or null while root has not written one. */
+  readReleases(): Promise<Result<Releases | null, AdminFsError>>;
 }
 
 type ReadError = 'missing' | 'symlink' | 'not_regular' | 'too_large' | 'io';
@@ -297,6 +305,30 @@ export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader 
       const r = await readPersonaDir(dir);
       if (!r.ok) return err({ code: 'io', message: 'The persona version could not be read.' });
       return ok({ id, files: r.value.files });
+    },
+
+    async readReleases() {
+      const r = await readRegularFile(join(adminDir, 'releases.json'), MAX_META_BYTES);
+      if (!r.ok) {
+        if (r.error === 'missing') return ok(null);
+        return err({
+          code: 'releases_invalid',
+          message: `The release list could not be read (${r.error}).`,
+        });
+      }
+      let json: unknown;
+      try {
+        json = JSON.parse(r.value.buf.toString('utf8'));
+      } catch {
+        return err({ code: 'releases_invalid', message: 'The release list is not JSON.' });
+      }
+      const parsed = releasesSchema.safeParse(json);
+      if (!parsed.success)
+        return err({
+          code: 'releases_invalid',
+          message: 'The release list does not match the contract.',
+        });
+      return ok(parsed.data);
     },
 
     async readResult(id) {

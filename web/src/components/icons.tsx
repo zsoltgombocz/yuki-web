@@ -130,3 +130,9 @@ export const IconPersona = (p: IconProps) => (
     <path d="M14 3v6h6M8 13h8M8 17h5" />
   </Svg>
 );
+export const IconUpdate = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+    <path d="M20 4v5h-5M12 8v7M9 12l3 3 3-3" />
+  </Svg>
+);

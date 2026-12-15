@@ -29,8 +29,10 @@ export interface RequestStore {
    * @param params already validated against the action's params schema
    */
   insert(action: AdminAction, params: unknown): { id: string; kicked: boolean };
-  /** Newest first. */
+  /** Newest first. Rows with an action this version does not know are left out. */
   list(limit: number): StoredRequest[];
+  /** The newest requests of one action, newest first. */
+  listByAction(action: AdminAction, limit: number): StoredRequest[];
   get(id: string): StoredRequest | null;
   close(): void;
 }
@@ -48,18 +50,21 @@ export interface RequestStoreDeps {
 
 const rowSchema = z.object({
   id: z.string(),
-  action: adminActionSchema,
+  action: z.string(),
   params: z.string(),
   requested_by: z.string(),
   created_at: z.string(),
   status: z.string(),
 });
 
-function toStored(raw: unknown): StoredRequest {
+/** A row as a {@link StoredRequest}, or null for an action this version does not know. */
+function toStored(raw: unknown): StoredRequest | null {
   const r = rowSchema.parse(raw);
+  const action = adminActionSchema.safeParse(r.action);
+  if (!action.success) return null;
   return {
     id: r.id,
-    action: r.action,
+    action: action.data,
     params: r.params,
     requestedBy: r.requested_by,
     createdAt: r.created_at,
@@ -118,7 +123,17 @@ export function createRequestStore(deps: RequestStoreDeps): RequestStore {
       return db
         .prepare('SELECT * FROM requests ORDER BY created_at DESC, rowid DESC LIMIT ?')
         .all(limit)
-        .map(toStored);
+        .map(toStored)
+        .filter((r) => r !== null);
+    },
+    listByAction(action, limit) {
+      return db
+        .prepare(
+          'SELECT * FROM requests WHERE action = ? ORDER BY created_at DESC, rowid DESC LIMIT ?',
+        )
+        .all(action, limit)
+        .map(toStored)
+        .filter((r) => r !== null);
     },
     get(id) {
       const row: unknown = db.prepare('SELECT * FROM requests WHERE id = ?').get(id);

@@ -1,10 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yuki-core.local/contracts/v1/status.schema.json",
-  "x-contract-version": "2.6.0",
+  "x-contract-version": "2.7.0",
   "type": "object",
   "properties": {
     "contractVersion": {
+      "type": "string"
+    },
+    "version": {
+      "description": "The yuki-core release (package version).",
       "type": "string"
     },
     "startedAt": {

@@ -21,6 +21,8 @@ import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text
 import { TraceView } from '../src/components/trace-view';
 import { TurnsTable } from '../src/components/turns';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
+import { UpdateProgressBody } from '../src/components/update-progress';
+import { initialProgress } from '../src/lib/update-progress';
 import type { AdminRequest } from '../src/lib/persona';
 import type {
   ActivityEntry,
@@ -411,6 +413,32 @@ const adminRequest = (status: AdminRequest['status']): AdminRequest => ({
   hint: evil(),
 });
 
+const updateRequest = (status: 'running' | 'failed'): AdminRequest => ({
+  id: evil(),
+  action: 'update',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  summary: { tag: evil() },
+  result: {
+    id: evil(),
+    action: 'update',
+    status,
+    code: evil(),
+    message: evil(),
+    processedAt: '2026-12-15T10:00:30.000Z',
+    from: evil(),
+    to: evil(),
+    steps: [
+      { name: evil(), ok: true },
+      { name: evil(), ok: false },
+    ],
+    doctor: { passed: 3, failed: [evil(), evil()] },
+    rolledBack: status === 'failed',
+  },
+  resultError: null,
+  hint: evil(),
+});
+
 /** Every component that shows data from yuki-core, from the web or from a login attempt. */
 const RENDERERS: [string, () => ReactElement][] = [
   ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
@@ -462,11 +490,46 @@ const RENDERERS: [string, () => ReactElement][] = [
   ['RequestOutcome (applied)', () => <RequestOutcome request={adminRequest('applied')} />],
   ['RequestOutcome (refused)', () => <RequestOutcome request={adminRequest('refused')} />],
   ['RequestOutcome (pending)', () => <RequestOutcome request={adminRequest('pending')} />],
+  ['RequestOutcome (update running)', () => <RequestOutcome request={updateRequest('running')} />],
+  [
+    'RequestOutcome (update rolled back)',
+    () => <RequestOutcome request={updateRequest('failed')} />,
+  ],
+  [
+    'UpdateProgressBody (restarting, then done with a new web)',
+    () => (
+      <>
+        <UpdateProgressBody
+          state={{
+            ...initialProgress(),
+            phase: 'restarting',
+            request: updateRequest('running'),
+            lostAt: 0,
+          }}
+          now={11 * 60_000}
+        />
+        <UpdateProgressBody
+          state={{
+            ...initialProgress(),
+            phase: 'done',
+            request: updateRequest('failed'),
+            webBefore: evil(),
+            webNow: evil(),
+          }}
+          now={0}
+        />
+        <UpdateProgressBody
+          state={{ ...initialProgress(), phase: 'error', error: evil() }}
+          now={0}
+        />
+      </>
+    ),
+  ],
   [
     'RequestsTable',
     () => (
       <RequestsTable
-        items={[adminRequest('pending'), adminRequest('failed')]}
+        items={[adminRequest('pending'), adminRequest('failed'), updateRequest('running')]}
         selected={null}
         onSelect={() => undefined}
       />
@@ -513,6 +576,48 @@ describe('untrusted content is rendered inert', () => {
     );
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).not.toContain('<script>');
+  });
+
+  it('shows an update rollback prominently with the failed checks, and steps as ✓/✗', () => {
+    const r = updateRequest('failed');
+    const html = render(
+      <RequestOutcome
+        request={{
+          ...r,
+          result:
+            r.result === null
+              ? null
+              : {
+                  ...r.result,
+                  from: '0.2.3',
+                  to: 'v0.3.0',
+                  steps: [
+                    { name: 'install', ok: true },
+                    { name: 'doctor', ok: false },
+                  ],
+                  doctor: { passed: 9, failed: ['api', 'discord'] },
+                },
+        }}
+      />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Rolled back to the previous release (0.2.3)');
+    expect(html).toContain('api, discord');
+    expect(html).toContain('0.2.3 → v0.3.0');
+    expect(html).toContain('9 checks passed');
+    expect(html).toMatch(/✓<\/span><span[^>]*>install/);
+    expect(html).toMatch(/✗<\/span><span[^>]*>doctor/);
+  });
+
+  it('says the web is restarting instead of showing an error', () => {
+    const html = render(
+      <UpdateProgressBody
+        state={{ ...initialProgress(), phase: 'restarting', lostAt: 0 }}
+        now={5_000}
+      />,
+    );
+    expect(html).toContain('The web is restarting');
+    expect(html).not.toContain('role="alert"');
   });
 
   it('labels the rationale as the model’s own unverified explanation', () => {

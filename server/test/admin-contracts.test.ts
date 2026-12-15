@@ -11,11 +11,15 @@ import {
   personaApplyParamsSchema,
   personaHistorySchema,
   personaRollbackParamsSchema,
+  RELEASE_TAG,
+  releaseSchema,
+  releasesSchema,
+  updateParamsSchema,
 } from '../src/admin-contracts.js';
 
 /** A JSON Schema node, as much of it as this test reads. */
 interface Node {
-  type?: string;
+  type?: string | string[];
   properties?: Record<string, Node>;
   required?: string[];
   additionalProperties?: boolean | Node;
@@ -59,15 +63,46 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.6.0', () => {
+  it('copies contract 2.7.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
       'persona-apply-params.schema.json',
       'persona-rollback-params.schema.json',
       'persona-history.schema.json',
+      'update-params.schema.json',
+      'releases.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.6.0');
+      expect(load(f)['x-contract-version']).toBe('2.7.0');
+  });
+
+  it('mirrors the update params, the release list and the update result fields', () => {
+    const update = load('update-params.schema.json');
+    expect(prop(update, 'tag').pattern).toBe(RELEASE_TAG.source);
+    expectSameShape(update, updateParamsSchema);
+
+    const list = load('releases.schema.json');
+    expectSameShape(list, releasesSchema);
+    const installed = prop(list, 'installed');
+    expect(installed.additionalProperties).toBe(false);
+    expect(Object.keys(installed.properties ?? {}).sort()).toEqual(
+      Object.keys(releasesSchema.shape.installed.shape).sort(),
+    );
+    expect(prop(installed, 'web').type).toEqual(['string', 'null']);
+    const release = prop(list, 'releases').items ?? {};
+    expectSameShape(release, releaseSchema);
+    expect(prop(release, 'tag').pattern).toBe(RELEASE_TAG.source);
+    expect(prop(release, 'web').type).toEqual(['string', 'null']);
+    expect(prop(release, 'installable').type).toBe('boolean');
+
+    const result = load('admin-result.schema.json');
+    const step = prop(result, 'steps').items ?? {};
+    expect(step.additionalProperties).toBe(false);
+    expect(step.required?.slice().sort()).toEqual(['name', 'ok']);
+    const doctor = prop(result, 'doctor');
+    expect(doctor.additionalProperties).toBe(false);
+    expect(doctor.required?.slice().sort()).toEqual(['failed', 'passed']);
+    expect(prop(result, 'rolledBack').type).toBe('boolean');
   });
 
   it('uses the same patterns, limits and enums as the JSON Schemas', () => {
@@ -199,4 +234,60 @@ describe('persona_rollback params', () => {
       );
     },
   );
+});
+
+describe('update params and release list', () => {
+  it.each(['v0.3.0', 'v10.20.30'])('accepts tag %j', (tag) => {
+    expect(updateParamsSchema.safeParse({ tag }).success).toBe(true);
+  });
+  it.each(['0.3.0', 'v0.3', 'v0.3.0-rc.1', 'v0.3.0\n', '../v0.3.0', 'latest', ''])(
+    'refuses tag %j',
+    (tag) => {
+      expect(updateParamsSchema.safeParse({ tag }).success).toBe(false);
+    },
+  );
+  it('refuses extra keys', () => {
+    expect(updateParamsSchema.safeParse({ tag: 'v0.3.0', force: true }).success).toBe(false);
+  });
+
+  it('parses a release list and the running and final update results', () => {
+    expect(
+      releasesSchema.safeParse({
+        fetchedAt: '2026-12-15T10:00:00.000Z',
+        installed: { core: '0.2.3', web: null },
+        releases: [
+          {
+            tag: 'v0.3.0',
+            version: '0.3.0',
+            publishedAt: '2026-12-14T10:00:00Z',
+            notes: '## Added',
+            web: '0.2.0',
+            installable: true,
+          },
+        ],
+        error: 'rate limited',
+      }).success,
+    ).toBe(true);
+    const base = {
+      id: uuid,
+      action: 'update',
+      message: 'm',
+      processedAt: '2026-12-15T10:00:00.000Z',
+      from: '0.2.3',
+      to: 'v0.3.0',
+    };
+    expect(adminResultSchema.safeParse({ ...base, status: 'running', code: 'ok' }).success).toBe(
+      true,
+    );
+    expect(
+      adminResultSchema.safeParse({
+        ...base,
+        status: 'failed',
+        code: 'rolled_back',
+        steps: [{ name: 'backup', ok: true }],
+        doctor: { passed: 9, failed: ['api'] },
+        rolledBack: true,
+      }).success,
+    ).toBe(true);
+  });
 });

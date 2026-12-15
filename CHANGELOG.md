@@ -7,6 +7,39 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+Requires a yuki-core release with contract `^2.7.0` (the release list and update requests).
+
+### Added
+
+- **Update page** (sidebar: Update): the installed yuki-core and yuki-web versions, when the server
+  last fetched the release list (and why the last fetch failed), **Check for updates**, and the
+  releases newer than the installed one with their release notes, the yuki-web version each pins
+  and whether it is installable.
+- **Update to vX.Y.Z** with an authenticator code (or a recovery code): the web checks the tag
+  against the server's list (unknown, not installable, not newer) and refuses while another update
+  is waiting or running; root checks it again and runs the update, updating yuki-web to the pinned
+  version too.
+- Update progress that survives the restart: "running" with from → to, "the web is restarting…"
+  while the connection is gone (it reconnects by itself), then the installer steps (✓/✗), the
+  doctor summary and a prominent notice when the previous release was restored automatically.
+  After a new login the page resumes the update it was following; a reload is offered when the web
+  itself was updated.
+- Release notes are rendered as Markdown safely: raw HTML stays text, images show their alt text,
+  links only to http(s) URLs, opened without a referrer.
+- The Requests lists show update and release-check requests with their tag and result; a
+  `running` update gets no "processor not running" hint, and a hint about the installer unit after
+  30 minutes.
+
+### Changed
+
+- Built against yuki-core contract 2.7.0 (`yukiContract: ^2.7.0`); the copied contracts include
+  `update-params` and `releases`. The core's release version from its status is shown on the
+  Update page.
+- Refused update requests (bad tag, not in the list, not installable, not newer, busy) are in the
+  audit on the Account page.
+
 ## [0.1.1] - 2026-12-15
 
 Requires yuki-core 0.2.3 or later (contract `^2.6.0`).
@@ -56,6 +89,7 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zsoltgombocz/yuki-web/releases/tag/v0.1.0

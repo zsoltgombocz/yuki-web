@@ -1,13 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { RequestsTable, RequestTracker } from '../components/admin-requests';
+import { RequestsPanel } from '../components/admin-requests';
 import { PersonaEditor } from '../components/persona-editor';
 import { PersonaHistory } from '../components/persona-history';
-import { Card, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
-import { getJson } from '../lib/api';
-import { adminRequestListSchema } from '../lib/persona';
-import { personaKeys, useLivePersona } from '../lib/persona-queries';
+import { ErrorState, PageHeader, Spinner } from '../components/ui';
+import { useLivePersona } from '../lib/persona-queries';
 
 const TABS = [
   { id: 'editor', label: 'Editor' },
@@ -15,36 +12,6 @@ const TABS = [
   { id: 'requests', label: 'Requests' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
-
-/** Recent admin requests with their status; one can be opened for details. */
-function RequestsPanel() {
-  const [selected, setSelected] = useState<string | null>(null);
-  const q = useQuery({
-    queryKey: personaKeys.requests,
-    queryFn: ({ signal }) => getJson('/admin/requests', adminRequestListSchema, {}, signal),
-    refetchInterval: (query) =>
-      query.state.data?.items.some((r) => r.status === 'pending') === true ? 5_000 : false,
-  });
-  if (q.isPending) return <Spinner />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (q.data.items.length === 0) return <EmptyState>No admin requests yet.</EmptyState>;
-  return (
-    <div className="flex flex-col gap-4">
-      <RequestsTable
-        items={q.data.items}
-        selected={selected}
-        onSelect={(id) => {
-          setSelected(selected === id ? null : id);
-        }}
-      />
-      {selected !== null && (
-        <Card title="Request details">
-          <RequestTracker id={selected} />
-        </Card>
-      )}
-    </div>
-  );
-}
 
 /** Persona: edit the files with a diff review, apply with TOTP, history and rollback, requests. */
 export function PersonaPage() {

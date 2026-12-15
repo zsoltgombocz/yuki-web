@@ -2,7 +2,7 @@
 
 This folder is everything a separate viewer app needs to talk to a yuki-core daemon. The `*.schema.json` files and `openapi.json` are **generated** from the zod schemas in `packages/observability/src/contracts.ts` (`pnpm contracts`); do not edit them by hand.
 
-Contract version: **2.6.0** (also in every schema as `x-contract-version`, in `GET /api/v1/status` as `contractVersion`, and in the `X-Yuki-Contract` response header). Breaking changes bump the major version and are listed in `CHANGELOG.md`; additions bump the minor version, so clients should ignore unknown fields.
+Contract version: **2.7.0** (also in every schema as `x-contract-version`, in `GET /api/v1/status` as `contractVersion`, and in the `X-Yuki-Contract` response header). Breaking changes bump the major version and are listed in `CHANGELOG.md`; additions bump the minor version, so clients should ignore unknown fields.
 
 ## Files
 
@@ -26,6 +26,8 @@ Contract version: **2.6.0** (also in every schema as `x-contract-version`, in `G
 | `admin-result.schema.json`                | Root's result of one admin request (`<admin_dir>/results/<id>.json`).                    |
 | `persona-history.schema.json`             | `<admin_dir>/persona-history/index.json`: saved persona versions, newest first.          |
 | `persona.schema.json`                     | `GET /persona`: the live persona files with hashes, for the web editor.                  |
+| `update-params.schema.json`               | `params` of an `update` request (`{ tag }`).                                             |
+| `releases.schema.json`                    | `<admin_dir>/releases.json`: the core releases root fetched itself.                      |
 
 ## Connecting
 

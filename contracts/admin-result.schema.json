@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yuki-core.local/contracts/v1/admin-result.schema.json",
-  "x-contract-version": "2.6.0",
+  "x-contract-version": "2.7.0",
   "type": "object",
   "properties": {
     "id": {
@@ -13,7 +13,8 @@
     },
     "status": {
       "type": "string",
-      "enum": ["applied", "refused", "failed", "expired"]
+      "enum": ["applied", "refused", "failed", "expired", "running"],
+      "description": "`running`: an update in progress; the final result replaces it."
     },
     "code": {
       "type": "string",
@@ -27,7 +28,13 @@
         "expired",
         "unknown_history",
         "install_failed",
-        "not_supported"
+        "not_supported",
+        "unknown_tag",
+        "not_newer",
+        "not_installable",
+        "busy",
+        "update_failed",
+        "rolled_back"
       ]
     },
     "message": {
@@ -64,6 +71,53 @@
       }
     },
     "restarted": {
+      "type": "boolean"
+    },
+    "from": {
+      "description": "update: the release before.",
+      "type": "string"
+    },
+    "to": {
+      "description": "update: the release asked for.",
+      "type": "string"
+    },
+    "steps": {
+      "description": "update: the installer steps that ran.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "ok"],
+        "additionalProperties": false
+      }
+    },
+    "doctor": {
+      "description": "update: the doctor run after installing (before any rollback).",
+      "type": "object",
+      "properties": {
+        "passed": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["passed", "failed"],
+      "additionalProperties": false
+    },
+    "rolledBack": {
       "type": "boolean"
     }
   },
