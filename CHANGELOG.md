@@ -9,7 +9,7 @@ supports (`yukiContract` in `package.json`).
 
 ## [0.2.0] - 2026-12-15
 
-Requires a yuki-core release with contract `^2.7.0` (the release list and update requests).
+Requires yuki-core 0.3.0 or later (contract `^2.7.0`) (the release list and update requests).
 
 ### Added
 
