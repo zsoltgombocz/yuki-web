@@ -62,8 +62,8 @@ Set by systemd from `/etc/yuki/web.env` (written by `yukictl web enable`):
 | `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, login audit), `setup-token` |
 
 The service runs as `yuki-web` with systemd hardening (read-only system, no capabilities, only
-`/var/lib/yuki-web` writable). [`deploy/yuki-web.service`](deploy/yuki-web.service) shows the unit
-`yukictl` installs. `MemoryDenyWriteExecute` stays off because Node's JIT needs it.
+`/var/lib/yuki-web` writable). The unit ships with yuki-core (`deploy/systemd/yuki-web.service`)
+and `yukictl web enable` installs it. `MemoryDenyWriteExecute` stays off because Node's JIT needs it.
 
 ## Reaching it
 
