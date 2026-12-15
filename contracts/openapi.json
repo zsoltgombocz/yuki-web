@@ -3,7 +3,7 @@
   "info": {
     "title": "yuki-core observability API",
     "version": "2.7.0",
-    "description": "Read-only, owner-only API of the yuki-core daemon (SPEC §16.4). Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`. JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
+    "description": "Read-only, owner-only API of the yuki-core daemon. Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`. JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
   },
   "servers": [
     {
@@ -1215,7 +1215,7 @@
     "/api/v1/runs/{id}/trace": {
       "get": {
         "operationId": "getRunTrace",
-        "summary": "The run trace, layer by layer (SPEC §16.3)",
+        "summary": "The run trace, layer by layer",
         "description": "Private content included: the owner token sees everything, like `yukictl trace`. 404 when traces are off or the trace has expired.",
         "parameters": [
           {
@@ -4973,7 +4973,7 @@
     "/api/v1/export": {
       "get": {
         "operationId": "getExport",
-        "summary": "Export a day or a date range as a gzip JSON download (SPEC §25.3)",
+        "summary": "Export a day or a date range as a gzip JSON download",
         "description": "Local days, inclusive, at most `export_max_days`. Private content included (the owner token sees everything); traces only with `traces=true`. 413 when the document would exceed `export_max_bytes`. Not paged.",
         "parameters": [
           {
@@ -6759,7 +6759,7 @@
     "/api/v1/persona": {
       "get": {
         "operationId": "getPersona",
-        "summary": "The live persona files with their hashes (for the web editor, SPEC §25.7)",
+        "summary": "The live persona files with their hashes (for the web editor)",
         "description": "Read by the daemon, so the web needs no access to the persona dir. Writes go through admin requests, never through this API. 503 when the persona dir cannot be read.",
         "parameters": [],
         "responses": {

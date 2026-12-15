@@ -110,7 +110,7 @@ describe('login', () => {
   });
 });
 
-describe('TOTP step-up (for W2 admin actions)', () => {
+describe('TOTP step-up (for admin actions)', () => {
   let h: Harness;
   beforeEach(async () => {
     h = await startHarness();
