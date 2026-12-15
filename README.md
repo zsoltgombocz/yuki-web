@@ -26,8 +26,15 @@ it files a request that root checks again and applies. An update button comes in
 yuki-web is installed and managed by `yukictl`, as root:
 
 ```bash
-# download yuki-web-vX.Y.Z-linux-x64.tar.gz (and .sha256) from the releases page, then:
-sudo yukictl web enable --from ./yuki-web-vX.Y.Z-linux-x64.tar.gz
+V=v0.1.0; F=yuki-web-$V-linux-x64.tar.gz
+# Public repository: plain download.
+curl -fLO https://github.com/zsoltgombocz/yuki-web/releases/download/$V/$F
+curl -fLO https://github.com/zsoltgombocz/yuki-web/releases/download/$V/$F.sha256
+# Private repository (or fork): anonymous downloads get 404. Use the GitHub CLI after
+# `gh auth login`:  gh release download $V --repo <owner>/yuki-web --pattern "$F*"
+# or download on your own machine and copy both files:  scp $F $F.sha256 <server>:~
+sha256sum -c $F.sha256        # must print "<file>: OK"
+sudo yukictl web enable --from ./$F
 sudo yukictl web setup
 ```
 
@@ -35,8 +42,8 @@ sudo yukictl web setup
 unpacks the release to `/opt/yuki-web/<version>` with a `current` symlink, writes
 `/etc/yuki/web.env` (root 0600), installs and starts `yuki-web.service`, and sets
 `web.enabled: true` in the core's config. Run it again after changing `web.*`.
-`yukictl web disable` stops the service and keeps the data. `yukictl update` updates yuki-web
-together with yuki-core.
+`yukictl web disable` stops the service and keeps the data. To update yuki-web, run
+`yukictl web enable --from` with the newer tarball (an update button is planned).
 
 `yukictl web setup` prints a one-time link like `http://127.0.0.1:8790/setup#<token>`. The token
 is in the URL fragment, so it never reaches a server or proxy log. Open it (through one of the
