@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccountStore } from '../src/account-store.js';
-import { createAdminFiles } from '../src/admin-files.js';
+import { createAdminFiles, createFsLiveReader } from '../src/admin-files.js';
 import { createAdminRoutes } from '../src/admin-routes.js';
 import { createApp } from '../src/app.js';
 import { createAuditStore } from '../src/audit-store.js';
@@ -98,9 +98,15 @@ function build(
     auth,
     audit,
     requests,
-    files: persona === null ? null : createAdminFiles(persona),
+    files:
+      persona === null
+        ? null
+        : createAdminFiles({
+            adminDir: persona.adminDir,
+            readLive: createFsLiveReader(persona.personaDir),
+          }),
   });
-  const contract = createContractMonitor({ clock, logger, supports: '^2.4.0', read });
+  const contract = createContractMonitor({ clock, logger, supports: '^2.6.0', read });
   const proxy = createApiProxy({
     apiUrl: 'http://core.test:8787',
     apiToken: API_TOKEN,
@@ -145,7 +151,7 @@ export async function startHarness(opts: { persona?: boolean } = {}): Promise<Ha
   const fetchCalls: Harness['fetchCalls'] = [];
   let upstream: (url: string, init: RequestInit | undefined) => Response | Promise<Response> = () =>
     Response.json({ items: [], nextCursor: null });
-  let status: StatusReader = () => Promise.resolve(ok('2.4.0'));
+  let status: StatusReader = () => Promise.resolve(ok('2.6.0'));
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;

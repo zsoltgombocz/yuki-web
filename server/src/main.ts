@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { createAccountStore } from './account-store.js';
-import { createAdminFiles } from './admin-files.js';
+import { createAdminFiles, createApiLiveReader } from './admin-files.js';
 import { createAdminRoutes } from './admin-routes.js';
 import { createApp } from './app.js';
 import { createAuditStore } from './audit-store.js';
@@ -65,10 +65,8 @@ const requests = createRequestStore({
   file: join(config.dataDir, 'requests.db'),
   kickFile: join(config.dataDir, 'requests.kick'),
 });
-if (config.personaDir === null || config.adminDir === null) {
-  logger.warn(
-    'persona editing is off: set YUKI_PERSONA_DIR and YUKI_ADMIN_DIR (sudo yukictl web enable writes them)',
-  );
+if (config.adminDir === null) {
+  logger.warn('persona editing is off: set YUKI_ADMIN_DIR (sudo yukictl web enable writes it)');
 }
 const admin = createAdminRoutes({
   clock,
@@ -76,9 +74,17 @@ const admin = createAdminRoutes({
   auth,
   audit,
   requests,
+  // The live persona comes through the core API; history and results from root's admin dir.
   files:
-    config.personaDir !== null && config.adminDir !== null
-      ? createAdminFiles({ personaDir: config.personaDir, adminDir: config.adminDir })
+    config.adminDir !== null
+      ? createAdminFiles({
+          adminDir: config.adminDir,
+          readLive: createApiLiveReader({
+            apiUrl: config.apiUrl,
+            apiToken: config.apiToken,
+            fetchFn: fetch,
+          }),
+        })
       : null,
 });
 const contract = createContractMonitor({

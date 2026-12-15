@@ -27,6 +27,7 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/reminders', kind: 'json' },
   { template: '/api/v1/jobs', kind: 'json' },
   { template: '/api/v1/export', kind: 'download' },
+  { template: '/api/v1/persona', kind: 'json' },
   { template: '/api/v1/status', kind: 'json' },
 ];
 

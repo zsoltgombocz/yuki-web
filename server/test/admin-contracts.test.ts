@@ -59,7 +59,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.4.0', () => {
+  it('copies contract 2.6.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -67,7 +67,7 @@ describe('admin contract mirror', () => {
       'persona-rollback-params.schema.json',
       'persona-history.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.4.0');
+      expect(load(f)['x-contract-version']).toBe('2.6.0');
   });
 
   it('uses the same patterns, limits and enums as the JSON Schemas', () => {

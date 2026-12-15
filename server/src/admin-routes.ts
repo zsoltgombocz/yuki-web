@@ -22,7 +22,7 @@ export const PENDING_HINT_AFTER_MS = 3 * 60 * 1000;
 
 /** The persona endpoints' answer when the persona or admin directory is not configured. */
 export const PERSONA_NOT_CONFIGURED_MESSAGE =
-  'Persona editing is not configured: YUKI_PERSONA_DIR and YUKI_ADMIN_DIR are not set. Run `sudo yukictl web enable` again on the server (or set both in .env for local development).';
+  'Persona editing is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 const PENDING_HINT =
   'Not processed after 3 minutes: the admin request processor may not be running. Check `systemctl status yuki-admin.path yuki-admin.timer` on the server.';
@@ -34,7 +34,7 @@ export interface AdminRoutesDeps {
   auth: AuthService;
   audit: AuditStore;
   requests: RequestStore;
-  /** Null when YUKI_PERSONA_DIR or YUKI_ADMIN_DIR is not set. */
+  /** Null when YUKI_ADMIN_DIR is not set. */
   files: AdminFiles | null;
 }
 

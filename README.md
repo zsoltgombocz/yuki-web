@@ -58,15 +58,14 @@ prints a new link; using it replaces the password and the authenticator and ends
 
 Set by systemd from `/etc/yuki/web.env` (written by `yukictl web enable`):
 
-| Variable           | Default             | Meaning                                                           |
-| ------------------ | ------------------- | ----------------------------------------------------------------- |
-| `YUKI_API_URL`     | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                    |
-| `YUKI_API_TOKEN`   | (required)          | The owner token of the daemon's API (never sent onwards)          |
-| `YUKI_WEB_BIND`    | `127.0.0.1`         | One IP address to listen on (wildcards are refused)               |
-| `YUKI_WEB_PORT`    | `8790`              | The port                                                          |
-| `YUKI_WEB_DATA`    | `/var/lib/yuki-web` | `web.db` (account, sessions, audit), `requests.db`, `setup-token` |
-| `YUKI_PERSONA_DIR` | (unset)             | The live persona directory, read for the editor                   |
-| `YUKI_ADMIN_DIR`   | (unset)             | Root's admin directory: request results, persona history          |
+| Variable         | Default             | Meaning                                                           |
+| ---------------- | ------------------- | ----------------------------------------------------------------- |
+| `YUKI_API_URL`   | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                    |
+| `YUKI_API_TOKEN` | (required)          | The owner token of the daemon's API (never sent onwards)          |
+| `YUKI_WEB_BIND`  | `127.0.0.1`         | One IP address to listen on (wildcards are refused)               |
+| `YUKI_WEB_PORT`  | `8790`              | The port                                                          |
+| `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, audit), `requests.db`, `setup-token` |
+| `YUKI_ADMIN_DIR` | (unset)             | Root's admin directory: request results, persona history          |
 
 The service runs as `yuki-web` with systemd hardening (read-only system, no capabilities, only
 `/var/lib/yuki-web` writable). The unit ships with yuki-core (`deploy/systemd/yuki-web.service`)
@@ -153,8 +152,9 @@ rationale is the model's own explanation and is labelled as unverified.
 
 ## Persona
 
-The Persona page edits the files in the live persona directory (`YUKI_PERSONA_DIR`, top-level
-`.md`, `.yaml` and `.yml` files up to 256 KiB each; symbolic links and other files are left out).
+The Persona page edits the live persona files (top-level `.md`, `.yaml` and `.yml` files up to
+256 KiB each; symbolic links and other files are left out). The web reads them through the core
+API (`GET /api/v1/persona`): its own uid has no access to the persona directory, and needs none.
 
 1. **Edit** a file in the plain text editor, or add a new one. Changed files are marked; the draft
    stays in memory while you move around the console, and leaving or reloading the page with
@@ -188,9 +188,8 @@ undone. **Requests** lists the recent admin requests with their status (`pending
 Every step-up (success, wrong or reused code, rate limit) and every request created is in the
 audit on the Account page. Request parameters, file contents and codes are never logged.
 
-When `YUKI_PERSONA_DIR` or `YUKI_ADMIN_DIR` is not set, the persona endpoints answer 503
-`persona_not_configured` and the page says so: run `sudo yukictl web enable` again (it writes both
-into `/etc/yuki/web.env`).
+When `YUKI_ADMIN_DIR` is not set, the persona endpoints answer 503 `persona_not_configured` and the
+page says so: run `sudo yukictl web enable` again (it writes it into `/etc/yuki/web.env`).
 
 ## Security model
 
@@ -240,8 +239,8 @@ pnpm dev:setup-token          # writes a setup token into .data and prints the l
 `web.enabled: true`) at `YUKI_API_URL`. Open <http://localhost:5173>; Vite proxies `/api`, `/auth`,
 `/admin` and `/healthz` to the server.
 
-**Persona editing locally:** set `YUKI_PERSONA_DIR` (your local yuki-core's persona directory) and
-`YUKI_ADMIN_DIR` in `.env`. The yuki-core config keys `web.data_dir` and `web.admin_dir` must point
+**Persona editing locally:** set `YUKI_ADMIN_DIR` in `.env` (the persona itself comes from your local
+daemon's API, i.e. its `paths.persona_dir`). The yuki-core config keys `web.data_dir` and `web.admin_dir` must point
 at the same directories as `YUKI_WEB_DATA` and `YUKI_ADMIN_DIR`. There is no root path unit
 locally, so after applying run the processor yourself in yuki-core (and restart the daemon there):
 

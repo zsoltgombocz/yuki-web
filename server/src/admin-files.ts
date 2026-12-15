@@ -12,6 +12,7 @@ import {
   type AdminResult,
   type PersonaHistory,
 } from './admin-contracts.js';
+import { z } from 'zod';
 import { err, ok, type Result } from './result.js';
 
 /** Largest index.json or result file read (they are small; anything bigger is not root's). */
@@ -162,22 +163,99 @@ function sha256Bytes(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
 }
 
-/** Creates {@link AdminFiles} over the persona dir and root's admin dir. */
-export function createAdminFiles(deps: { personaDir: string; adminDir: string }): AdminFiles {
-  const { personaDir, adminDir } = deps;
+/** Reads the live persona set. */
+export type LiveReader = () => Promise<Result<LiveSet, AdminFsError>>;
+
+/**
+ * Reads the live persona from a directory. Used in tests and as a fallback: on a server the web
+ * reads it through the core API ({@link createApiLiveReader}), because its uid has no access to
+ * the persona dir.
+ */
+export function createFsLiveReader(personaDir: string): LiveReader {
+  return async () => {
+    const r = await readPersonaDir(personaDir);
+    if (r.ok) return r;
+    if (r.error === 'missing' || r.error === 'not_regular')
+      return err({
+        code: 'persona_dir_missing',
+        message: 'The persona directory does not exist or is not a directory.',
+      });
+    return err({ code: 'io', message: 'The persona directory could not be read.' });
+  };
+}
+
+const livePersonaSchema = z.strictObject({
+  files: z.array(
+    z.strictObject({
+      name: z.string().regex(PERSONA_FILE_NAME),
+      content: z.string(),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      bytes: z.number().int(),
+    }),
+  ),
+  base: z.record(z.string().regex(PERSONA_FILE_NAME), z.string().regex(/^[0-9a-f]{64}$/)),
+  skipped: z.array(
+    z.strictObject({
+      name: z.string(),
+      reason: z.enum(['symlink', 'not_regular', 'too_large', 'not_utf8']),
+    }),
+  ),
+});
+
+/**
+ * Reads the live persona through the core's read-only API (`GET /api/v1/persona`, contract
+ * 2.6.0) with the API token: the daemon reads the files, so the web needs no access to the
+ * persona dir (it sits in /etc/yuki, which the web's uid cannot enter).
+ */
+export function createApiLiveReader(deps: {
+  apiUrl: string;
+  apiToken: string;
+  fetchFn: typeof fetch;
+  timeoutMs?: number;
+}): LiveReader {
+  return async () => {
+    let res: Response;
+    try {
+      res = await deps.fetchFn(`${deps.apiUrl}/api/v1/persona`, {
+        headers: { authorization: `Bearer ${deps.apiToken}`, accept: 'application/json' },
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 10_000),
+      });
+    } catch {
+      return err({
+        code: 'io',
+        message: 'yuki-core is not reachable, so the persona cannot be read.',
+      });
+    }
+    if (res.status === 503)
+      return err({
+        code: 'persona_dir_missing',
+        message: 'yuki-core cannot read its persona directory.',
+      });
+    if (!res.ok)
+      return err({
+        code: 'io',
+        message: `yuki-core answered ${String(res.status)} for the persona.`,
+      });
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      return err({ code: 'io', message: 'yuki-core sent an unreadable persona.' });
+    }
+    const parsed = livePersonaSchema.safeParse(json);
+    if (!parsed.success)
+      return err({ code: 'io', message: 'yuki-core sent a persona in an unexpected form.' });
+    return ok(parsed.data);
+  };
+}
+
+/** Creates {@link AdminFiles}: the live persona from `readLive`, history and results from root's admin dir. */
+export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader }): AdminFiles {
+  const { adminDir } = deps;
   const historyDir = join(adminDir, 'persona-history');
 
   return {
-    async readLive() {
-      const r = await readPersonaDir(personaDir);
-      if (r.ok) return r;
-      if (r.error === 'missing' || r.error === 'not_regular')
-        return err({
-          code: 'persona_dir_missing',
-          message: 'The persona directory does not exist or is not a directory.',
-        });
-      return err({ code: 'io', message: 'The persona directory could not be read.' });
-    },
+    readLive: deps.readLive,
 
     async readHistoryIndex() {
       const r = await readRegularFile(join(historyDir, 'index.json'), MAX_META_BYTES);
