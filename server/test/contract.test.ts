@@ -68,6 +68,40 @@ describe('contract monitor', () => {
     m.stop();
   });
 
+  it('rechecks every 5 s while the core is incompatible, so a restarted core is seen quickly', async () => {
+    const clock = createManualClock(0);
+    let version = '2.3.0';
+    let calls = 0;
+    const m = createContractMonitor({
+      clock,
+      logger: createLogger({ clock, write: () => undefined }),
+      supports: '^2.4.0',
+      read: () => {
+        calls++;
+        return Promise.resolve(ok(version));
+      },
+    });
+    const settle = async (): Promise<void> => {
+      await new Promise<void>((r) => {
+        queueMicrotask(r);
+      });
+      await Promise.resolve();
+    };
+    m.start();
+    await settle();
+    expect(m.state()).toMatchObject({ compatible: false, blocked: true });
+    version = '2.4.0';
+    clock.advance(5_000);
+    await settle();
+    expect(calls).toBe(2);
+    expect(m.state()).toMatchObject({ coreContract: '2.4.0', compatible: true, blocked: false });
+    // Compatible again: back to once a minute.
+    clock.advance(5_000);
+    await settle();
+    expect(calls).toBe(2);
+    m.stop();
+  });
+
   it('an unreachable core is not compatible but does not block', async () => {
     const clock = createManualClock(0);
     const m = createContractMonitor({

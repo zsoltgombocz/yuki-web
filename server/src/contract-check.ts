@@ -3,8 +3,13 @@ import type { Clock } from './clock.js';
 import type { Logger } from './logger.js';
 import { err, ok, type Result } from './result.js';
 
-/** How often the core's contract version is checked. */
+/** How often the core's contract version is checked while it is compatible. */
 export const CONTRACT_CHECK_INTERVAL_MS = 60_000;
+/**
+ * How often it is checked while the core is unreachable or incompatible: a core restarted or
+ * updated just after yuki-web started is noticed within seconds, not after a minute.
+ */
+export const CONTRACT_RECHECK_INTERVAL_MS = 5_000;
 
 type Version = [number, number, number];
 
@@ -61,7 +66,10 @@ export interface ContractMonitor {
   state(): ContractState;
   /** Reads the status once now. */
   check(): Promise<void>;
-  /** Checks now and then every {@link CONTRACT_CHECK_INTERVAL_MS}. */
+  /**
+   * Checks now and then every {@link CONTRACT_CHECK_INTERVAL_MS}, or every
+   * {@link CONTRACT_RECHECK_INTERVAL_MS} while the core is unreachable or incompatible.
+   */
   start(): void;
   stop(): void;
 }
@@ -150,7 +158,11 @@ export function createContractMonitor(deps: {
   const loop = (): void => {
     if (!running) return;
     void check().finally(() => {
-      if (running) cancel = clock.setTimer(loop, CONTRACT_CHECK_INTERVAL_MS);
+      if (running)
+        cancel = clock.setTimer(
+          loop,
+          current.compatible ? CONTRACT_CHECK_INTERVAL_MS : CONTRACT_RECHECK_INTERVAL_MS,
+        );
     });
   };
 

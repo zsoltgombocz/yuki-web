@@ -213,7 +213,7 @@ img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none
 form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `Cross-Origin-Opener-Policy: same-origin` on every response. The build fails if the frontend
   output contains an inline script or style.
-- **Contract check:** at start and every minute yuki-web reads the core's `GET /api/v1/status`.
+- **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
   error page (`yuki-core contract X, this yuki-web supports ^2.4.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
