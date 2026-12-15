@@ -7,6 +7,11 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
+`sudo yukictl web enable --from ./yuki-web-v0.1.0-linux-x64.tar.gz`, then `sudo yukictl web setup`.
+
 ### Added
 
 - Read-only web console for a yuki-core daemon (contract `^2.4.0`): overview with live status,
@@ -36,3 +41,6 @@ supports (`yukiContract` in `package.json`).
   request is in the audit on the Account page.
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
+
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zsoltgombocz/yuki-web/releases/tag/v0.1.0
