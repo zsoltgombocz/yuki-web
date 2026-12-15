@@ -1,0 +1,68 @@
+import { Link, Route, Routes, useLocation } from 'react-router';
+import { Layout } from './components/layout';
+import { EmptyState, PageHeader, Spinner } from './components/ui';
+import { useAuth } from './lib/auth';
+import { AccountPage } from './pages/account';
+import { ActivityPage } from './pages/activity';
+import { CostsPage } from './pages/costs';
+import { ExportPage } from './pages/export';
+import { HeartbeatsPage } from './pages/heartbeats';
+import { JobsPage } from './pages/jobs';
+import { LoginPage, NoAccountPage } from './pages/login';
+import { LogsPage } from './pages/logs';
+import { MessageRedirectPage } from './pages/message-redirect';
+import { OverviewPage } from './pages/overview';
+import { RunDetailPage } from './pages/run-detail';
+import { RunsPage } from './pages/runs';
+import { SetupPage } from './pages/setup';
+
+function NotFound() {
+  return (
+    <>
+      <PageHeader title="Not found" />
+      <EmptyState>
+        Nothing here.{' '}
+        <Link to="/" className="text-accent-700 underline dark:text-accent-300">
+          Go to the overview
+        </Link>
+        .
+      </EmptyState>
+    </>
+  );
+}
+
+/** The routes, behind the session check. `/setup` works without a session. */
+export function App() {
+  const { state, loading } = useAuth();
+  const location = useLocation();
+
+  if (location.pathname === '/setup') return <SetupPage />;
+  if (loading || state === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (state.state === 'no_account') return <NoAccountPage />;
+  if (state.state === 'anonymous') return <LoginPage />;
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<OverviewPage />} />
+        <Route path="activity" element={<ActivityPage />} />
+        <Route path="runs" element={<RunsPage />} />
+        <Route path="runs/:id" element={<RunDetailPage />} />
+        <Route path="messages/:id" element={<MessageRedirectPage />} />
+        <Route path="heartbeats" element={<HeartbeatsPage />} />
+        <Route path="logs" element={<LogsPage />} />
+        <Route path="costs" element={<CostsPage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="export" element={<ExportPage />} />
+        <Route path="account" element={<AccountPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}

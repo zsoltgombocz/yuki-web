@@ -1,0 +1,78 @@
+name: Release
+
+# A pushed tag vX.Y.Z builds and tests the release on GitHub's Ubuntu runner and attaches a
+# ready-to-install tree (linux-x64, Node from .nvmrc, production node_modules, the built
+# frontend) to the GitHub release: yuki-web-vX.Y.Z-linux-x64.tar.gz plus .sha256.
+# `sudo yukictl web enable --from <tarball>` installs it; nothing is built on the server.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  artifact:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The tag, package.json and CHANGELOG.md must agree; the release notes are the version's
+      # changelog section.
+      - name: Check the version and extract the release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ver="${TAG#v}"
+          pkg=$(node -p "require('./package.json').version")
+          [ "$pkg" = "$ver" ] || { echo "tag $TAG does not match package.json version $pkg"; exit 1; }
+          awk -v v="$ver" 'index($0, "## [" v "]") == 1 {f=1; next} f && /^## \[/ {exit} f' CHANGELOG.md > /tmp/release-notes.md
+          grep -q '[^[:space:]]' /tmp/release-notes.md || { echo "CHANGELOG.md has no section for $ver"; exit 1; }
+          contract=$(node -p "require('./package.json').yukiContract")
+          printf '\nSupports yuki-core contract `%s`.\n' "$contract" >> /tmp/release-notes.md
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check
+      - name: Pack the release tree
+        run: SKIP_BUILD=1 pnpm release:tarball
+      - name: Check the packed tree runs
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          name="yuki-web-${TAG}"
+          file="release/${name}-linux-x64.tar.gz"
+          (cd release && sha256sum -c "${name}-linux-x64.tar.gz.sha256")
+          mkdir -p /tmp/check && tar -C /tmp/check -xzf "$file"
+          cd "/tmp/check/${name}"
+          test -f package.json && test -f server/dist/main.js && test -f public/index.html
+          test -z "$(find . -xtype l | head -n 1)" || { echo "broken symlinks"; find . -xtype l | head; exit 1; }
+          # Start it against nothing: it must come up and answer /healthz (core unreachable).
+          mkdir -p /tmp/yw-data
+          YUKI_API_URL=http://127.0.0.1:9 YUKI_API_TOKEN=check YUKI_WEB_DATA=/tmp/yw-data YUKI_WEB_PORT=18790 \
+            node server/dist/main.js > /tmp/yw.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18790/healthz > /tmp/health.json 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          kill "$pid" || true
+          cat /tmp/yw.log
+          grep -q '"compatible":false' /tmp/health.json
+          curl --version >/dev/null
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          name="yuki-web-${TAG}-linux-x64"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file /tmp/release-notes.md
+          fi
+          gh release upload "$TAG" "release/${name}.tar.gz" "release/${name}.tar.gz.sha256" --clobber

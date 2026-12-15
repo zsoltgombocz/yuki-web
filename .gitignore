@@ -1,0 +1,13 @@
+node_modules/
+server/dist/
+public/
+coverage/
+release/
+.data/
+*.tsbuildinfo
+.env
+.env.*
+*.log
+.DS_Store
+!CLAUDE.md
+!.env.example

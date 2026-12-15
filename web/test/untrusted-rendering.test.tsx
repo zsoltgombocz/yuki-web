@@ -1,0 +1,448 @@
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { AuditTable, SessionsTable } from '../src/components/account-view';
+import { ActivityList } from '../src/components/activity';
+import { BudgetView, CostsByDay } from '../src/components/costs-view';
+import { JobsTable, RemindersTable } from '../src/components/jobs-view';
+import { LogList } from '../src/components/log-list';
+import {
+  LlmCallsTable,
+  MessagesList,
+  RunSummaryView,
+  ToolCallsList,
+} from '../src/components/run-view';
+import { StatusView } from '../src/components/status-view';
+import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text';
+import { TraceView } from '../src/components/trace-view';
+import { TurnsTable } from '../src/components/turns';
+import { Badge, ErrorState, KeyValues } from '../src/components/ui';
+import type {
+  ActivityEntry,
+  AuditEntry,
+  CostItem,
+  Job,
+  LogEvent,
+  Reminder,
+  RunDetail,
+  SessionInfo,
+  Status,
+  Trace,
+  TurnSummary,
+} from '../src/lib/schemas';
+
+/** Text written by strangers: script tags, event handlers, javascript: links, markdown/HTML mixes. */
+const PAYLOADS = [
+  '<script>alert("xss")</script>',
+  '<img src=x onerror=alert(1)>',
+  'javascript:alert(document.cookie)',
+  '[click me](javascript:alert(1)) and **bold** <b onmouseover="alert(1)">hover</b>',
+  '"><svg onload=alert(1)>',
+  '<a href="javascript:alert(1)">link</a>',
+  '<iframe src="https://evil.example/"></iframe>',
+  '<style>body{display:none}</style>',
+  "' onfocus='alert(1)' autofocus='",
+  '![img](javascript:alert(1))\n<details open ontoggle=alert(1)>',
+  '<math><mi xlink:href="javascript:alert(1)">x</mi></math>',
+  'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+];
+
+let n = 0;
+/** The next payload (cycled, so every field gets a different one). */
+const evil = (): string => PAYLOADS[n++ % PAYLOADS.length] ?? '';
+
+function render(el: ReactElement): string {
+  return renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>);
+}
+
+/** Elements the data components may emit. Anything else came from the data. */
+const ALLOWED_ELEMENTS = new Set([
+  'a',
+  'button',
+  'code',
+  'dd',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'h2',
+  'h3',
+  'header',
+  'input',
+  'label',
+  'li',
+  'ol',
+  'p',
+  'pre',
+  'rect',
+  'section',
+  'span',
+  'strong',
+  'summary',
+  'svg',
+  'table',
+  'tbody',
+  'td',
+  'th',
+  'thead',
+  'time',
+  'tr',
+  'ul',
+]);
+
+interface Tag {
+  name: string;
+  attrs: [string, string][];
+}
+
+/**
+ * Tokenizes React's static markup: every tag with its attributes. React always writes
+ * `name="value"` with `"`, `<`, `>` and `&` escaped inside values, so this split is exact.
+ */
+function parseTags(html: string): Tag[] {
+  const tags: Tag[] = [];
+  for (const m of html.matchAll(
+    /<([a-zA-Z][a-zA-Z0-9:-]*)((?:\s+[^\s"'>/=]+(?:="[^"]*")?)*)\s*\/?>/g,
+  )) {
+    const attrs: [string, string][] = [];
+    for (const a of (m[2] ?? '').matchAll(/\s+([^\s"'>/=]+)(?:="([^"]*)")?/g))
+      attrs.push([a[1] ?? '', a[2] ?? '']);
+    tags.push({ name: (m[1] ?? '').toLowerCase(), attrs });
+  }
+  return tags;
+}
+
+/** The output must be inert: no element, attribute or URL from the data may become live. */
+function expectInert(html: string): void {
+  // Every "<" that starts a tag was parsed; data "<" are escaped as &lt;.
+  const opening = (html.match(/<[a-zA-Z]/g) ?? []).length;
+  const tags = parseTags(html);
+  expect(tags.length).toBe(opening);
+  for (const t of tags) {
+    expect(ALLOWED_ELEMENTS.has(t.name), `unexpected element <${t.name}>`).toBe(true);
+    for (const [name, value] of t.attrs) {
+      expect(name.toLowerCase().startsWith('on'), `event handler ${name}`).toBe(false);
+      expect(name.toLowerCase(), 'inline style').not.toBe('style');
+      expect(name.toLowerCase(), 'srcdoc').not.toBe('srcdoc');
+      if (['href', 'src', 'xlink:href', 'action', 'formaction'].includes(name.toLowerCase())) {
+        expect(value, `unexpected URL ${value}`).toMatch(/^(\/(?!\/)|#)/);
+      }
+    }
+  }
+  // The payload is still visible to the owner, as escaped text.
+  expect(html).toMatch(/&lt;|javascript:|\*\*|data:text|&#x27;/);
+}
+
+const turn = (): TurnSummary => ({
+  runId: `01J${evil()}`,
+  startedAt: '2026-12-15T10:00:00.000Z',
+  endedAt: '2026-12-15T10:00:02.000Z',
+  kind: evil(),
+  lane: evil(),
+  laneName: evil(),
+  person: evil(),
+  outcome: evil(),
+  models: [evil()],
+  fallback: true,
+  tools: [{ name: evil(), ok: false }],
+  latencyMs: 1200,
+  inputTokens: 100,
+  outputTokens: 20,
+  cachedTokens: 10,
+  costUsd: 0.0012,
+  error: evil(),
+  question: evil(),
+  reply: evil(),
+  replyMessageId: evil(),
+  replyPlatformMessageId: evil(),
+  hasTrace: true,
+});
+
+const activity = (): ActivityEntry => ({
+  id: n,
+  time: '2026-12-15T10:00:00.000Z',
+  category: evil(),
+  type: evil(),
+  lane: evil(),
+  runId: evil(),
+  text: evil(),
+  link: 'javascript:alert(1)',
+});
+
+const log = (): LogEvent => ({
+  id: n,
+  time: '2026-12-15T10:00:00.000Z',
+  level: 'warn',
+  module: evil(),
+  lane: evil(),
+  runId: evil(),
+  eventId: evil(),
+  msg: evil(),
+  fields: { [evil()]: evil(), nested: { html: evil() } },
+});
+
+const detail = (): RunDetail => ({
+  run: turn(),
+  visibility: { kind: 'private', audience: [evil()] },
+  llmCalls: [
+    {
+      id: evil(),
+      time: '2026-12-15T10:00:00.000Z',
+      role: evil(),
+      model: evil(),
+      purpose: evil(),
+      attempt: 2,
+      inputTokens: 1,
+      cachedTokens: 0,
+      outputTokens: 1,
+      costUsd: 0,
+      latencyMs: 5,
+      outcome: evil(),
+      error: evil(),
+    },
+  ],
+  toolCalls: [
+    {
+      id: evil(),
+      time: '2026-12-15T10:00:00.000Z',
+      tool: evil(),
+      arguments: JSON.stringify({ url: evil(), q: evil() }),
+      resultSummary: evil(),
+      ok: false,
+      durationMs: 3,
+    },
+  ],
+  messages: [
+    {
+      id: evil(),
+      time: '2026-12-15T10:00:00.000Z',
+      role: 'user',
+      personId: evil(),
+      channel: evil(),
+      text: evil(),
+      platformMessageId: evil(),
+    },
+    {
+      id: evil(),
+      time: '2026-12-15T10:00:01.000Z',
+      role: 'yuki',
+      personId: null,
+      channel: evil(),
+      text: evil(),
+      platformMessageId: null,
+    },
+  ],
+  links: { trace: 'javascript:alert(1)', logs: evil(), activity_log: evil() },
+});
+
+const trace = (): Trace => ({
+  schemaVersion: 1,
+  runId: evil(),
+  createdAt: '2026-12-15T10:00:00.000Z',
+  lane: evil(),
+  kind: evil(),
+  purpose: evil(),
+  visibility: { kind: 'public' },
+  outcome: evil(),
+  error: evil(),
+  turn: {
+    id: evil(),
+    kind: evil(),
+    source: evil(),
+    addressed: true,
+    priority: 1,
+    events: 2,
+    waitedMs: 30,
+    reason: evil(),
+    person: evil(),
+    proactive: { origin: evil(), reasons: [evil()], late: true },
+  },
+  context: {
+    layers: [{ layer: evil(), tokens: 50, items: [{ id: evil(), kind: evil() }], dropped: 2 }],
+    totalTokens: 50,
+    limitTokens: 100,
+    overBudget: false,
+  },
+  llm: [
+    {
+      purpose: evil(),
+      role: evil(),
+      request: [
+        { role: 'system', content: evil() },
+        { role: evil(), content: [{ type: 'text', text: evil() }] },
+        evil(),
+        { weird: evil() },
+      ],
+      toolNames: [evil()],
+      adjustments: [{ model: evil(), reason: evil(), limitTokens: 10 }],
+      response: {
+        model: evil(),
+        provider: evil(),
+        fallback: true,
+        content: evil(),
+        toolCalls: [{ name: evil(), arguments: evil() }],
+        inputTokens: 1,
+        outputTokens: 1,
+        cachedTokens: 0,
+        costUsd: 0,
+        latencyMs: 9,
+        reasoning: evil(),
+        reasoningEffort: evil(),
+      },
+      error: evil(),
+    },
+  ],
+  tools: [{ name: evil(), arguments: evil(), ok: false, result: evil(), truncated: true }],
+  promise: { text: evil() },
+  mood: { source: evil(), value: evil(), error: evil() },
+  expression: { mood: evil(), value: evil(), position: evil(), skippedRecent: 1, stripped: true },
+  toolLeaks: [{ model: evil(), snippet: evil(), action: evil() }],
+  promiseWithoutAction: [{ model: evil(), phrase: evil(), expected: [evil()], action: evil() }],
+  rationale: { label: evil(), text: evil() },
+  closing: {
+    status: evil(),
+    leaving: true,
+    confidence: 0.9,
+    activity: evil(),
+    latencyMs: 12,
+    error: evil(),
+  },
+  repetition: { similarity: 0.5, threshold: 0.9, regenerated: true, rephraseOf: evil() },
+  guard: { decision: evil(), reason: evil() },
+  delivery: {
+    status: evil(),
+    text: evil(),
+    platformMessageIds: [evil()],
+    reason: evil(),
+    at: evil(),
+  },
+});
+
+const cost = (): CostItem => ({
+  day: evil(),
+  role: evil(),
+  model: evil(),
+  calls: 3,
+  failedCalls: 1,
+  inputTokens: 10,
+  cachedTokens: 0,
+  outputTokens: 5,
+  costUsd: 0.5,
+});
+const budget = () => ({ day: evil(), spentUsd: 1, dailyUsd: 2, level: evil() });
+const job = (): Job => ({
+  name: evil(),
+  lastRunAt: '2026-12-15T10:00:00.000Z',
+  lastOutcome: evil(),
+  state: { [evil()]: evil() },
+});
+const reminder = (): Reminder => ({
+  id: evil(),
+  dueAt: '2026-12-15T10:00:00.000Z',
+  note: evil(),
+  origin: evil(),
+  requestedBy: evil(),
+  personId: evil(),
+  channel: evil(),
+  status: evil(),
+  createdRunId: evil(),
+  deliveredAt: null,
+  error: evil(),
+});
+const status = (): Status => ({
+  contractVersion: evil(),
+  startedAt: '2026-12-15T10:00:00.000Z',
+  uptimeSeconds: 100,
+  mode: evil(),
+  lanes: [{ lane: evil(), laneName: evil(), state: evil(), queued: 1 }],
+  queued: 1,
+  running: 0,
+  pendingProactive: 0,
+  outboxPending: 0,
+  budget: budget(),
+  logStore: true,
+  traces: true,
+});
+const audit = (): AuditEntry => ({
+  id: n,
+  time: 1,
+  event: evil(),
+  client: evil(),
+  userAgent: evil(),
+  detail: evil(),
+});
+const session = (): SessionInfo => ({
+  id: evil(),
+  createdAt: 1,
+  lastSeenAt: 2,
+  expiresAt: 3,
+  client: evil(),
+  userAgent: evil(),
+});
+
+/** Every component that shows data from yuki-core, from the web or from a login attempt. */
+const RENDERERS: [string, () => ReactElement][] = [
+  ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
+  ['TextBlock (collapsed)', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={20} />],
+  ['JsonBlock', () => <JsonBlock value={{ a: PAYLOADS, [evil()]: evil() }} />],
+  ['ArgsBlock (JSON)', () => <ArgsBlock text={JSON.stringify({ x: evil() })} />],
+  ['ArgsBlock (text)', () => <ArgsBlock text={evil()} />],
+  ['Preview', () => <Preview text={evil()} />],
+  ['Badge', () => <Badge title={evil()}>{evil()}</Badge>],
+  ['KeyValues', () => <KeyValues items={[[evil(), evil()]]} />],
+  ['ErrorState', () => <ErrorState error={new Error(evil())} />],
+  ['TurnsTable', () => <TurnsTable items={[turn(), turn(), turn()]} />],
+  ['ActivityList', () => <ActivityList items={[activity(), activity(), activity()]} />],
+  ['LogList', () => <LogList items={[log(), log(), log()]} />],
+  ['RunSummaryView', () => <RunSummaryView detail={detail()} />],
+  ['MessagesList', () => <MessagesList messages={detail().messages} />],
+  ['LlmCallsTable', () => <LlmCallsTable calls={detail().llmCalls} />],
+  ['ToolCallsList', () => <ToolCallsList calls={detail().toolCalls} />],
+  ['TraceView', () => <TraceView trace={trace()} />],
+  ['CostsByDay', () => <CostsByDay items={[cost(), cost(), cost()]} dailyUsd={1} />],
+  ['BudgetView', () => <BudgetView budget={budget()} />],
+  ['JobsTable', () => <JobsTable items={[job(), job()]} />],
+  ['RemindersTable', () => <RemindersTable items={[reminder(), reminder()]} />],
+  ['StatusView', () => <StatusView status={status()} />],
+  ['AuditTable', () => <AuditTable items={[audit(), audit()]} />],
+  [
+    'SessionsTable',
+    () => (
+      <SessionsTable
+        items={[session(), session()]}
+        currentId="x"
+        busy={false}
+        onRevoke={() => undefined}
+      />
+    ),
+  ],
+];
+
+describe('untrusted content is rendered inert', () => {
+  it.each(RENDERERS)('%s', (_name, make) => {
+    for (const _payload of PAYLOADS) {
+      expectInert(render(make()));
+    }
+  });
+
+  it('shows the payload text escaped, not as markup', () => {
+    const html = render(<TextBlock text={'<script>alert("xss")</script>'} />);
+    expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+  });
+
+  it('builds run links from ids only, encoded', () => {
+    const html = render(
+      <ActivityList
+        items={[{ ...activity(), runId: 'javascript:alert(1)', link: 'javascript:alert(1)' }]}
+      />,
+    );
+    expect(html).toContain('href="/runs/javascript%3Aalert(1)"');
+    expect(html).not.toContain('href="javascript:');
+  });
+
+  it('labels the rationale as the model’s own unverified explanation', () => {
+    const html = render(<TraceView trace={trace()} />);
+    expect(html).toContain('not verified');
+  });
+});

@@ -1,0 +1,397 @@
+import { z } from 'zod';
+
+/*
+ * Response schemas of yuki-core's read-only API (contract ^2.3.0, see contracts/*.schema.json).
+ * Unknown fields are ignored so minor contract additions do not break the viewer.
+ */
+
+const nullableString = z.string().nullable();
+
+export const visibilitySchema = z.union([
+  z.object({ kind: z.literal('public') }),
+  z.object({ kind: z.literal('private'), audience: z.array(z.string()) }),
+]);
+export type Visibility = z.infer<typeof visibilitySchema>;
+
+export const turnSummarySchema = z.object({
+  runId: z.string(),
+  startedAt: z.string(),
+  endedAt: nullableString,
+  kind: z.string(),
+  lane: nullableString,
+  laneName: z.string(),
+  person: nullableString,
+  outcome: z.string(),
+  models: z.array(z.string()),
+  fallback: z.boolean(),
+  tools: z.array(z.object({ name: z.string(), ok: z.boolean() })),
+  latencyMs: z.number().nullable(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cachedTokens: z.number(),
+  costUsd: z.number(),
+  error: nullableString,
+  question: nullableString,
+  reply: nullableString,
+  replyMessageId: nullableString,
+  replyPlatformMessageId: nullableString,
+  hasTrace: z.boolean(),
+});
+export type TurnSummary = z.infer<typeof turnSummarySchema>;
+
+export const llmCallSchema = z.object({
+  id: z.string(),
+  time: z.string(),
+  role: z.string(),
+  model: z.string(),
+  purpose: z.string(),
+  attempt: z.number(),
+  inputTokens: z.number(),
+  cachedTokens: z.number(),
+  outputTokens: z.number(),
+  costUsd: z.number(),
+  latencyMs: z.number(),
+  outcome: z.string(),
+  error: nullableString,
+});
+export type LlmCall = z.infer<typeof llmCallSchema>;
+
+export const toolCallSchema = z.object({
+  id: z.string(),
+  time: z.string(),
+  tool: z.string(),
+  arguments: z.string(),
+  resultSummary: nullableString,
+  ok: z.boolean(),
+  durationMs: z.number(),
+});
+export type ToolCall = z.infer<typeof toolCallSchema>;
+
+export const runMessageSchema = z.object({
+  id: z.string(),
+  time: z.string(),
+  role: z.enum(['user', 'yuki']),
+  personId: nullableString,
+  channel: z.string(),
+  text: z.string(),
+  platformMessageId: nullableString,
+});
+export type RunMessage = z.infer<typeof runMessageSchema>;
+
+export const runDetailSchema = z.object({
+  run: turnSummarySchema,
+  visibility: visibilitySchema,
+  llmCalls: z.array(llmCallSchema),
+  toolCalls: z.array(toolCallSchema),
+  messages: z.array(runMessageSchema),
+  links: z.object({ trace: nullableString, logs: z.string(), activity_log: z.string() }),
+});
+export type RunDetail = z.infer<typeof runDetailSchema>;
+
+export const contextLayerSchema = z.object({
+  layer: z.string(),
+  tokens: z.number(),
+  items: z.array(z.object({ id: z.string(), kind: z.string() })),
+  dropped: z.number().optional(),
+});
+
+export const traceSchema = z.object({
+  schemaVersion: z.number(),
+  runId: z.string(),
+  createdAt: z.string(),
+  lane: z.string(),
+  kind: z.string(),
+  purpose: z.string(),
+  visibility: visibilitySchema,
+  outcome: z.string().optional(),
+  error: z.string().optional(),
+  turn: z
+    .object({
+      id: z.string(),
+      kind: z.string(),
+      source: z.string(),
+      addressed: z.boolean(),
+      priority: z.number(),
+      events: z.number(),
+      waitedMs: z.number(),
+      reason: z.string(),
+      person: z.string().optional(),
+      proactive: z
+        .object({ origin: z.string(), reasons: z.array(z.string()), late: z.boolean() })
+        .optional(),
+    })
+    .optional(),
+  context: z
+    .object({
+      layers: z.array(contextLayerSchema),
+      totalTokens: z.number(),
+      limitTokens: z.number().optional(),
+      overBudget: z.boolean(),
+    })
+    .optional(),
+  llm: z.array(
+    z.object({
+      purpose: z.string(),
+      role: z.string(),
+      request: z.array(z.unknown()),
+      toolNames: z.array(z.string()),
+      contextLimit: z.number().optional(),
+      adjustments: z
+        .array(z.object({ model: z.string(), reason: z.string(), limitTokens: z.number() }))
+        .optional(),
+      response: z
+        .object({
+          model: z.string(),
+          provider: z.string().optional(),
+          fallback: z.boolean(),
+          content: z.string(),
+          toolCalls: z.array(z.object({ name: z.string(), arguments: z.string() })),
+          inputTokens: z.number(),
+          outputTokens: z.number(),
+          cachedTokens: z.number(),
+          costUsd: z.number(),
+          latencyMs: z.number(),
+          reasoning: z.string().optional(),
+          reasoningEffort: z.string().optional(),
+        })
+        .optional(),
+      error: z.string().optional(),
+    }),
+  ),
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      arguments: z.string(),
+      ok: z.boolean(),
+      result: z.string(),
+      truncated: z.boolean(),
+    }),
+  ),
+  promise: z.unknown().optional(),
+  mood: z
+    .object({ source: z.string(), value: nullableString, error: z.string().optional() })
+    .optional(),
+  expression: z
+    .object({
+      mood: nullableString,
+      value: nullableString,
+      position: z.string(),
+      skippedRecent: z.number(),
+      stripped: z.boolean(),
+    })
+    .optional(),
+  toolLeaks: z
+    .array(z.object({ model: z.string(), snippet: z.string(), action: z.string() }))
+    .optional(),
+  promiseWithoutAction: z
+    .array(
+      z.object({
+        model: z.string(),
+        phrase: z.string(),
+        expected: z.array(z.string()),
+        action: z.string(),
+      }),
+    )
+    .optional(),
+  rationale: z.object({ label: z.string(), text: z.string() }).optional(),
+  closing: z
+    .object({
+      status: z.string(),
+      leaving: z.boolean(),
+      confidence: z.number().optional(),
+      activity: nullableString.optional(),
+      latencyMs: z.number().optional(),
+      error: z.string().optional(),
+    })
+    .optional(),
+  repetition: z
+    .object({
+      similarity: z.number(),
+      threshold: z.number(),
+      regenerated: z.boolean(),
+      rephraseRunId: z.string().optional(),
+      rephraseOf: z.string().optional(),
+    })
+    .optional(),
+  guard: z.object({ decision: z.string(), reason: z.string().optional() }).optional(),
+  delivery: z
+    .object({
+      status: z.string(),
+      text: z.string().optional(),
+      platformMessageIds: z.array(z.string()).optional(),
+      reason: z.string().optional(),
+      at: z.string(),
+    })
+    .optional(),
+});
+export type Trace = z.infer<typeof traceSchema>;
+
+export const ACTIVITY_CATEGORIES = [
+  'heartbeat',
+  'result',
+  'decision',
+  'memory',
+  'tools',
+  'user_tools',
+  'cost',
+  'alert',
+  'nightly',
+  'backup',
+] as const;
+
+export const activityEntrySchema = z.object({
+  id: z.number(),
+  time: z.string(),
+  category: z.string(),
+  type: z.string(),
+  lane: nullableString,
+  runId: nullableString,
+  text: z.string(),
+  link: nullableString,
+});
+export type ActivityEntry = z.infer<typeof activityEntrySchema>;
+
+export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
+
+export const logEventSchema = z.object({
+  id: z.number(),
+  time: z.string(),
+  level: z.enum(LOG_LEVELS),
+  module: nullableString,
+  lane: nullableString,
+  runId: nullableString,
+  eventId: nullableString,
+  msg: z.string(),
+  fields: z.record(z.string(), z.unknown()),
+});
+export type LogEvent = z.infer<typeof logEventSchema>;
+
+export const budgetSchema = z.object({
+  day: z.string(),
+  spentUsd: z.number(),
+  dailyUsd: z.number(),
+  level: z.string(),
+});
+export type Budget = z.infer<typeof budgetSchema>;
+
+export const costItemSchema = z.object({
+  day: z.string(),
+  role: z.string(),
+  model: z.string(),
+  calls: z.number(),
+  failedCalls: z.number(),
+  inputTokens: z.number(),
+  cachedTokens: z.number(),
+  outputTokens: z.number(),
+  costUsd: z.number(),
+});
+export type CostItem = z.infer<typeof costItemSchema>;
+
+export const costSummarySchema = z.object({
+  items: z.array(costItemSchema),
+  nextCursor: nullableString,
+  totals: z.object({ calls: z.number(), costUsd: z.number() }),
+  budget: budgetSchema,
+});
+export type CostSummary = z.infer<typeof costSummarySchema>;
+
+export const jobSchema = z.object({
+  name: z.string(),
+  lastRunAt: nullableString,
+  lastOutcome: nullableString,
+  state: z.record(z.string(), z.unknown()),
+});
+export type Job = z.infer<typeof jobSchema>;
+
+export const REMINDER_STATUSES = ['pending', 'delivered', 'cancelled', 'failed'] as const;
+
+export const reminderSchema = z.object({
+  id: z.string(),
+  dueAt: z.string(),
+  note: z.string(),
+  origin: z.string(),
+  requestedBy: nullableString,
+  personId: nullableString,
+  channel: nullableString,
+  status: z.string(),
+  createdRunId: nullableString,
+  deliveredAt: nullableString,
+  error: nullableString.optional(),
+});
+export type Reminder = z.infer<typeof reminderSchema>;
+
+export const statusSchema = z.object({
+  contractVersion: z.string(),
+  startedAt: z.string(),
+  uptimeSeconds: z.number(),
+  mode: z.string(),
+  lanes: z.array(
+    z.object({ lane: z.string(), laneName: z.string(), state: z.string(), queued: z.number() }),
+  ),
+  queued: z.number(),
+  running: z.number(),
+  pendingProactive: z.number(),
+  outboxPending: z.number(),
+  budget: budgetSchema,
+  logStore: z.boolean(),
+  traces: z.boolean(),
+});
+export type Status = z.infer<typeof statusSchema>;
+
+export const messageRunSchema = z.object({ messageId: z.string(), runId: z.string() });
+
+/** A cursor-paged list. */
+export function pageSchema<T extends z.ZodType>(item: T) {
+  return z.object({ items: z.array(item), nextCursor: nullableString });
+}
+export type Page<T> = { items: T[]; nextCursor: string | null };
+
+export const errorBodySchema = z.object({
+  error: z.object({ code: z.string(), message: z.string() }),
+});
+
+/* yuki-web's own auth endpoints. */
+
+export const sessionStateSchema = z.union([
+  z.object({ state: z.literal('authenticated'), csrfToken: z.string(), sessionId: z.string() }),
+  z.object({ state: z.enum(['anonymous', 'no_account']) }),
+]);
+export type SessionState = z.infer<typeof sessionStateSchema>;
+
+export const auditEntrySchema = z.object({
+  id: z.number(),
+  time: z.number(),
+  event: z.string(),
+  client: z.string(),
+  userAgent: z.string(),
+  detail: nullableString,
+});
+export type AuditEntry = z.infer<typeof auditEntrySchema>;
+
+export const sessionInfoSchema = z.object({
+  id: z.string(),
+  createdAt: z.number(),
+  lastSeenAt: z.number(),
+  expiresAt: z.number(),
+  client: z.string(),
+  userAgent: z.string(),
+});
+export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+
+export const sessionsListSchema = z.object({
+  items: z.array(sessionInfoSchema),
+  currentId: z.string(),
+});
+
+export const enrolmentSchema = z.object({
+  enrolmentId: z.string(),
+  purpose: z.enum(['setup', 'reset']),
+  secret: z.string(),
+  otpauthUri: z.string(),
+});
+export type Enrolment = z.infer<typeof enrolmentSchema>;
+
+export const setupDoneSchema = z.object({
+  recoveryCodes: z.array(z.string()),
+  purpose: z.enum(['setup', 'reset']),
+});

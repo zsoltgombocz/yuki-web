@@ -1,0 +1,228 @@
+import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { matchProxyRoute, PROXY_ROUTES } from '../src/proxy.js';
+import { API_TOKEN, createAccountAndLogin, req, startHarness, type Harness } from './helpers.js';
+
+let h: Harness;
+let cookie: string;
+beforeEach(async () => {
+  h = await startHarness();
+  cookie = (await createAccountAndLogin(h)).cookie;
+});
+afterEach(async () => {
+  await h.close();
+});
+
+describe('proxy allowlist', () => {
+  it('matches exactly the GET routes of contracts/openapi.json', () => {
+    const openapi = z
+      .object({
+        info: z.object({ version: z.string() }),
+        paths: z.record(z.string(), z.record(z.string(), z.unknown())),
+      })
+      .parse(
+        JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
+      );
+    expect(openapi.info.version).toBe('2.3.0');
+    const gets = Object.entries(openapi.paths)
+      .filter(([, ops]) => 'get' in ops)
+      .map(([p]) => p)
+      .sort();
+    expect(PROXY_ROUTES.map((r) => r.template).sort()).toEqual(gets);
+  });
+
+  it('accepts only safe path parameters', () => {
+    expect(matchProxyRoute('/api/v1/runs/01JABCDEF')?.template).toBe('/api/v1/runs/{id}');
+    expect(matchProxyRoute('/api/v1/messages/123456789012345678/run')?.template).toBe(
+      '/api/v1/messages/{id}/run',
+    );
+    expect(matchProxyRoute('/api/v1/runs/..')).toBeNull();
+    expect(matchProxyRoute('/api/v1/runs/a%2Fb')).toBeNull();
+    expect(matchProxyRoute('/api/v1/runs/a/b')).toBeNull();
+    expect(matchProxyRoute('/api/v1/turns/')).toBeNull();
+    expect(matchProxyRoute('/api/v2/turns')).toBeNull();
+  });
+
+  it('404 for anything not allowlisted, 405 for non-GET', async () => {
+    expect((await req(h.port, 'GET', '/api/v1/memories', { headers: { cookie } })).status).toBe(
+      404,
+    );
+    expect((await req(h.port, 'GET', '/api/v1/runs/x/y/z', { headers: { cookie } })).status).toBe(
+      404,
+    );
+    expect((await req(h.port, 'GET', '/api', { headers: { cookie } })).status).toBe(404);
+    for (const m of ['POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']) {
+      expect((await req(h.port, m, '/api/v1/turns', { headers: { cookie } })).status).toBe(405);
+    }
+    expect(h.fetchCalls).toHaveLength(0);
+  });
+
+  it('needs a logged-in session', async () => {
+    const r = await req(h.port, 'GET', '/api/v1/status');
+    expect(r.status).toBe(401);
+    expect(h.fetchCalls).toHaveLength(0);
+  });
+});
+
+describe('proxy forwarding', () => {
+  it('adds the bearer token, passes the query, forwards no browser headers and never returns the token', async () => {
+    h.setUpstream(() =>
+      Response.json(
+        { items: [{ runId: '01A' }], nextCursor: 'c2' },
+        {
+          headers: { 'set-cookie': 'core=1', 'x-yuki-contract': '2.3.0', 'x-internal': 'drop me' },
+        },
+      ),
+    );
+    const r = await req(
+      h.port,
+      'GET',
+      '/api/v1/turns?since=2026-12-01T00%3A00%3A00Z&q=hello%20world&limit=20',
+      {
+        headers: {
+          cookie,
+          authorization: 'Bearer browser-supplied',
+          'x-forwarded-for': '1.2.3.4',
+          'user-agent': 'browser',
+        },
+      },
+    );
+    expect(r.status).toBe(200);
+    expect(r.json<{ nextCursor: string }>().nextCursor).toBe('c2');
+    expect(r.headers['set-cookie']).toBeUndefined();
+    expect(r.headers['x-internal']).toBeUndefined();
+    expect(r.headers['x-yuki-contract']).toBe('2.3.0');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.body).not.toContain(API_TOKEN);
+    expect(JSON.stringify(r.headers)).not.toContain(API_TOKEN);
+
+    expect(h.fetchCalls).toHaveLength(1);
+    const call = h.fetchCalls[0]!;
+    expect(call.url).toBe(
+      'http://core.test:8787/api/v1/turns?since=2026-12-01T00%3A00%3A00Z&q=hello%20world&limit=20',
+    );
+    const sent = call.init?.headers as Record<string, string>;
+    expect(sent.authorization).toBe(`Bearer ${API_TOKEN}`);
+    expect(Object.keys(sent).sort()).toEqual(['accept', 'accept-encoding', 'authorization']);
+    expect(call.init?.method).toBe('GET');
+  });
+
+  it('passes the API status and error body through', async () => {
+    h.setUpstream(() =>
+      Response.json(
+        { error: { code: 'bad_request', message: 'unknown parameter foo' } },
+        { status: 400 },
+      ),
+    );
+    const r = await req(h.port, 'GET', '/api/v1/logs?foo=1', { headers: { cookie } });
+    expect(r.status).toBe(400);
+    expect(r.json().error.code).toBe('bad_request');
+  });
+
+  it('maps an API 401 (wrong server token) to 502 so the browser does not think it was logged out', async () => {
+    h.setUpstream(() =>
+      Response.json({ error: { code: 'unauthorized', message: 'x' } }, { status: 401 }),
+    );
+    const r = await req(h.port, 'GET', '/api/v1/status', { headers: { cookie } });
+    expect(r.status).toBe(502);
+    expect(r.json().error.code).toBe('upstream_auth');
+  });
+
+  it('gives 502 when the API is down', async () => {
+    h.setUpstream(() => Promise.reject(new Error('connect ECONNREFUSED')));
+    const r = await req(h.port, 'GET', '/api/v1/status', { headers: { cookie } });
+    expect(r.status).toBe(502);
+    expect(r.json().error.code).toBe('upstream_unreachable');
+  });
+
+  it('streams the export as a download', async () => {
+    const doc = gzipSync(
+      Buffer.from(JSON.stringify({ exportVersion: 1, from: '2026-12-01', to: '2026-12-02' })),
+    );
+    h.setUpstream(
+      () =>
+        new Response(doc, {
+          headers: {
+            'content-type': 'application/gzip',
+            'content-disposition':
+              'attachment; filename="yuki-export-2026-12-01_2026-12-02.json.gz"',
+          },
+        }),
+    );
+    const body = await new Promise<{ headers: Record<string, unknown>; data: Buffer }>(
+      (resolve, reject) => {
+        httpRequest(
+          {
+            host: '127.0.0.1',
+            port: h.port,
+            path: '/api/v1/export?from=2026-12-01&to=2026-12-02&traces=true',
+            headers: { cookie },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => {
+              resolve({ headers: res.headers, data: Buffer.concat(chunks) });
+            });
+          },
+        )
+          .on('error', reject)
+          .end();
+      },
+    );
+    expect(body.headers['content-type']).toBe('application/gzip');
+    expect(body.headers['content-disposition']).toContain(
+      'yuki-export-2026-12-01_2026-12-02.json.gz',
+    );
+    expect(JSON.parse(gunzipSync(body.data).toString('utf8'))).toMatchObject({ exportVersion: 1 });
+    expect(h.fetchCalls[0]!.url).toContain(
+      '/api/v1/export?from=2026-12-01&to=2026-12-02&traces=true',
+    );
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
+      'application/gzip',
+    );
+  });
+
+  it('forwards the SSE log stream with Last-Event-ID', async () => {
+    const encoder = new TextEncoder();
+    h.setUpstream(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode(': connected\n\n'));
+              controller.enqueue(
+                encoder.encode('id: 43\nevent: log\ndata: {"id":43,"msg":"hi"}\n\n'),
+              );
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
+    const r = await req(h.port, 'GET', '/api/v1/logs/stream?level=warn', {
+      headers: { cookie, 'last-event-id': '42' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers['content-type']).toBe('text/event-stream');
+    expect(r.body).toContain('id: 43');
+    const sent = h.fetchCalls[0]!.init?.headers as Record<string, string>;
+    expect(sent['last-event-id']).toBe('42');
+    expect(sent.accept).toBe('text/event-stream');
+  });
+
+  it('drops a malformed Last-Event-ID', async () => {
+    h.setUpstream(() => new Response('', { headers: { 'content-type': 'text/event-stream' } }));
+    await req(h.port, 'GET', '/api/v1/logs/stream', {
+      headers: { cookie, 'last-event-id': '1\r\nx: y' },
+    }).catch(() => undefined);
+    await req(h.port, 'GET', '/api/v1/logs/stream', {
+      headers: { cookie, 'last-event-id': 'abc' },
+    });
+    const sent = h.fetchCalls.at(-1)!.init?.headers as Record<string, string>;
+    expect(sent['last-event-id']).toBeUndefined();
+  });
+});
