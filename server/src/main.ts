@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { createAccountStore } from './account-store.js';
+import { createAdminFiles } from './admin-files.js';
+import { createAdminRoutes } from './admin-routes.js';
 import { createApp } from './app.js';
 import { createAuditStore } from './audit-store.js';
 import { createAuthService } from './auth-service.js';
@@ -14,6 +16,7 @@ import { openDatabase } from './db.js';
 import { createLogger } from './logger.js';
 import { createApiProxy } from './proxy.js';
 import { createRateLimiter } from './rate-limiter.js';
+import { createRequestStore } from './request-store.js';
 import { createSessionStore } from './session-store.js';
 import { createSetupTokenFile } from './setup-token.js';
 import { createStaticFiles } from './static-files.js';
@@ -55,6 +58,28 @@ const auth = createAuthService({
   setupToken: createSetupTokenFile({ path: join(config.dataDir, 'setup-token') }),
   loginLimiter: createRateLimiter({ clock, limit: 5, windowMs: 60_000 }),
   setupLimiter: createRateLimiter({ clock, limit: 10, windowMs: 60_000 }),
+  stepUpLimiter: createRateLimiter({ clock, limit: 5, windowMs: 60_000 }),
+});
+const requests = createRequestStore({
+  clock,
+  file: join(config.dataDir, 'requests.db'),
+  kickFile: join(config.dataDir, 'requests.kick'),
+});
+if (config.personaDir === null || config.adminDir === null) {
+  logger.warn(
+    'persona editing is off: set YUKI_PERSONA_DIR and YUKI_ADMIN_DIR (sudo yukictl web enable writes them)',
+  );
+}
+const admin = createAdminRoutes({
+  clock,
+  logger,
+  auth,
+  audit,
+  requests,
+  files:
+    config.personaDir !== null && config.adminDir !== null
+      ? createAdminFiles({ personaDir: config.personaDir, adminDir: config.adminDir })
+      : null,
 });
 const contract = createContractMonitor({
   clock,
@@ -77,6 +102,7 @@ const app = createApp({
     logger,
     clock,
   }),
+  admin,
   staticFiles: createStaticFiles({ root: config.publicDir, logger }),
 });
 
@@ -98,6 +124,7 @@ const shutdown = (signal: string): void => {
   contract.stop();
   server.close(() => {
     db.close();
+    requests.close();
     process.exit(0);
   });
   server.closeAllConnections();

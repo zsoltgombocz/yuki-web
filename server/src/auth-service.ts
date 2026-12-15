@@ -75,12 +75,15 @@ export interface AuthService {
     meta: ClientMeta,
   ): Promise<Result<{ recoveryCodes: string[]; purpose: SetupPurpose }, SetupError>>;
   /**
-   * TOTP step-up for admin actions (W2+): a current TOTP code (each step usable once) or an
-   * unused recovery code.
+   * TOTP step-up for admin actions: a current TOTP code (each time step usable once, also across
+   * logins and earlier step-ups) or an unused recovery code. Success, failure and rate limiting
+   * go to the audit; the code never does.
+   * @param purpose what the step-up confirms (e.g. `persona_apply`), for the audit
    */
   verifyStepUp(
     code: string,
     meta: ClientMeta,
+    purpose?: string,
   ): Result<{ method: 'totp' | 'recovery' }, StepUpError>;
 }
 
@@ -94,8 +97,10 @@ export interface AuthServiceDeps {
   setupToken: SetupTokenFile;
   /** 5 attempts per minute per client address. */
   loginLimiter: RateLimiter;
-  /** Limits setup and step-up attempts per client address. */
+  /** Limits setup attempts per client address. */
   setupLimiter: RateLimiter;
+  /** Limits TOTP step-up attempts per client address (5 per minute). */
+  stepUpLimiter: RateLimiter;
   /** The account label in authenticator apps. */
   issuer?: string;
 }
@@ -264,29 +269,36 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return ok({ recoveryCodes, purpose });
     },
 
-    verifyStepUp(code, meta) {
-      const limited = deps.setupLimiter.hit(meta.client);
-      if (!limited.allowed) return err('rate_limited');
+    verifyStepUp(code, meta, purpose) {
+      const why = purpose === undefined ? '' : ` for ${purpose}`;
+      const limited = deps.stepUpLimiter.hit(meta.client);
+      if (!limited.allowed) {
+        record('rate_limited', meta, `step-up${why}`);
+        return err('rate_limited');
+      }
       const account = accounts.get();
       if (account === null) return err('no_account');
       const now = clock.now();
       const clean = code.trim();
+      let failure = 'wrong code';
       if (/^\d{6}$/.test(clean.replace(/\s/g, ''))) {
         const step = verifyTotp(account.totpSecret, clean, now);
         if (step !== null && (account.totpLastStep === null || step > account.totpLastStep)) {
           accounts.setTotpLastStep(step, now);
-          record('step_up', meta, 'totp');
+          record('step_up', meta, `totp${why}`);
           return ok({ method: 'totp' });
         }
+        if (step !== null) failure = 'code already used';
       } else if (
         clean.length >= 10 &&
         clean.length <= 20 &&
         accounts.useRecoveryCode(hashRecoveryCode(clean), now)
       ) {
-        record('step_up', meta, `recovery code (${accounts.remainingRecoveryCodes()} left)`);
+        record('step_up', meta, `recovery code${why} (${accounts.remainingRecoveryCodes()} left)`);
         return ok({ method: 'recovery' });
       }
-      record('step_up_failure', meta);
+      // The code itself is never recorded.
+      record('step_up_failure', meta, `${failure}${why}`);
       return err('bad_code');
     },
   };

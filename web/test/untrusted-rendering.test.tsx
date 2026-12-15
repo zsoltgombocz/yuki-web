@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuditTable, SessionsTable } from '../src/components/account-view';
+import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
+import { FileDiffView } from '../src/components/diff-view';
+import { ChangeSummary } from '../src/components/persona-editor';
 import { ActivityList } from '../src/components/activity';
 import { BudgetView, CostsByDay } from '../src/components/costs-view';
 import { JobsTable, RemindersTable } from '../src/components/jobs-view';
@@ -18,6 +21,7 @@ import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text
 import { TraceView } from '../src/components/trace-view';
 import { TurnsTable } from '../src/components/turns';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
+import type { AdminRequest } from '../src/lib/persona';
 import type {
   ActivityEntry,
   AuditEntry,
@@ -381,6 +385,32 @@ const session = (): SessionInfo => ({
   userAgent: evil(),
 });
 
+const adminRequest = (status: AdminRequest['status']): AdminRequest => ({
+  id: evil(),
+  action: evil(),
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  summary: { files: [evil(), evil()], note: evil(), historyId: evil() },
+  result:
+    status === 'pending'
+      ? null
+      : {
+          id: evil(),
+          action: evil(),
+          status,
+          code: evil(),
+          message: evil(),
+          processedAt: '2026-12-15T10:00:30.000Z',
+          historyId: evil(),
+          changed: [evil()],
+          removed: [evil()],
+          problems: [evil(), evil()],
+          restarted: true,
+        },
+  resultError: status === 'pending' ? { code: evil(), message: evil() } : null,
+  hint: evil(),
+});
+
 /** Every component that shows data from yuki-core, from the web or from a login attempt. */
 const RENDERERS: [string, () => ReactElement][] = [
   ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
@@ -406,6 +436,42 @@ const RENDERERS: [string, () => ReactElement][] = [
   ['RemindersTable', () => <RemindersTable items={[reminder(), reminder()]} />],
   ['StatusView', () => <StatusView status={status()} />],
   ['AuditTable', () => <AuditTable items={[audit(), audit()]} />],
+  [
+    'FileDiffView (changed)',
+    () => (
+      <FileDiffView
+        name={evil()}
+        before={PAYLOADS.join('\n')}
+        after={[...PAYLOADS].reverse().join('\n')}
+      />
+    ),
+  ],
+  ['FileDiffView (new)', () => <FileDiffView name={evil()} before={null} after={evil()} />],
+  ['FileDiffView (removed)', () => <FileDiffView name={evil()} before={evil()} after={null} />],
+  [
+    'ChangeSummary',
+    () => (
+      <ChangeSummary
+        changes={[
+          { name: evil(), before: null, after: evil() },
+          { name: evil(), before: evil(), after: evil() },
+        ]}
+      />
+    ),
+  ],
+  ['RequestOutcome (applied)', () => <RequestOutcome request={adminRequest('applied')} />],
+  ['RequestOutcome (refused)', () => <RequestOutcome request={adminRequest('refused')} />],
+  ['RequestOutcome (pending)', () => <RequestOutcome request={adminRequest('pending')} />],
+  [
+    'RequestsTable',
+    () => (
+      <RequestsTable
+        items={[adminRequest('pending'), adminRequest('failed')]}
+        selected={null}
+        onSelect={() => undefined}
+      />
+    ),
+  ],
   [
     'SessionsTable',
     () => (
@@ -439,6 +505,14 @@ describe('untrusted content is rendered inert', () => {
     );
     expect(html).toContain('href="/runs/javascript%3Aalert(1)"');
     expect(html).not.toContain('href="javascript:');
+  });
+
+  it('shows persona diff lines as text', () => {
+    const html = render(
+      <FileDiffView name="character.md" before={'a\n'} after={'<script>alert(1)</script>\n'} />,
+    );
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<script>');
   });
 
   it('labels the rationale as the model’s own unverified explanation', () => {

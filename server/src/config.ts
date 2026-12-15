@@ -13,9 +13,19 @@ export interface WebConfig {
   port: number;
   /** Data directory: web.db and the setup-token file. */
   dataDir: string;
+  /** The live persona directory (read only), or null when not configured. */
+  personaDir: string | null;
+  /** Root's admin directory (results, persona history; read only), or null when not configured. */
+  adminDir: string | null;
   /** Directory of the built frontend. */
   publicDir: string;
 }
+
+/** An optional directory: unset or empty means not configured. */
+const optionalPath = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined || v.trim() === '' ? null : v));
 
 const envSchema = z.object({
   YUKI_API_URL: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')),
@@ -27,6 +37,8 @@ const envSchema = z.object({
     .refine((v) => v !== '0.0.0.0' && v !== '::', 'YUKI_WEB_BIND must not be a wildcard address'),
   YUKI_WEB_PORT: z.coerce.number().int().min(1).max(65535).default(8790),
   YUKI_WEB_DATA: z.string().min(1).default('/var/lib/yuki-web'),
+  YUKI_PERSONA_DIR: optionalPath,
+  YUKI_ADMIN_DIR: optionalPath,
 });
 
 /**
@@ -51,6 +63,8 @@ export function loadConfig(
     bind: e.YUKI_WEB_BIND,
     port: e.YUKI_WEB_PORT,
     dataDir: e.YUKI_WEB_DATA,
+    personaDir: e.YUKI_PERSONA_DIR,
+    adminDir: e.YUKI_ADMIN_DIR,
     publicDir,
   });
 }

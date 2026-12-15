@@ -3,6 +3,7 @@ import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { usePersonaDirty } from '../lib/persona-draft';
 import { statusSchema } from '../lib/schemas';
 import { useTheme, type ThemePref } from '../lib/theme';
 import {
@@ -18,6 +19,7 @@ import {
   IconMonitor,
   IconMoon,
   IconOverview,
+  IconPersona,
   IconRuns,
   IconSearch,
   IconSun,
@@ -39,6 +41,7 @@ const NAV: NavItem[] = [
   { to: '/costs', label: 'Costs', icon: IconCosts },
   { to: '/jobs', label: 'Jobs & reminders', icon: IconJobs },
   { to: '/export', label: 'Export', icon: IconExport },
+  { to: '/persona', label: 'Persona', icon: IconPersona },
 ];
 
 /** Which top-bar filters a page supports. */
@@ -51,6 +54,7 @@ const TOPBAR: { prefix: string; search: boolean; dates: boolean }[] = [
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const personaDirty = usePersonaDirty();
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 rounded-md px-2.5 py-1.5 font-medium transition ${
       isActive
@@ -72,6 +76,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <NavLink to={n.to} end={n.to === '/'} className={link} onClick={onNavigate}>
               <n.icon />
               {n.label}
+              {n.to === '/persona' && personaDirty && (
+                <span
+                  className="ml-auto size-2 rounded-full bg-amber-500"
+                  title="Unsaved persona changes"
+                >
+                  <span className="sr-only">(unsaved changes)</span>
+                </span>
+              )}
             </NavLink>
           </li>
         ))}

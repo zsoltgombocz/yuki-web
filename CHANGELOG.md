@@ -9,7 +9,7 @@ supports (`yukiContract` in `package.json`).
 
 ### Added
 
-- Read-only web console for a yuki-core daemon (contract `^2.3.0`): overview with live status,
+- Read-only web console for a yuki-core daemon (contract `^2.4.0`): overview with live status,
   activity log, runs of every kind, run detail with the trace layer by layer, heartbeats and
   outreach decisions, logs with a live tail (pause and resume), costs against the daily budget,
   jobs and reminders, and export of a day or a range as a download.
@@ -22,3 +22,17 @@ supports (`yukiContract` in `package.json`).
 - Contract check at start and every minute; an incompatible core gets an error page and
   `/healthz` reports `compatible: false`.
 - Strict Content-Security-Policy and security headers on every response; light and dark themes.
+- Persona editing: edit the persona files in the browser, add new ones, review every change
+  as a unified diff, and apply with an authenticator code (or a recovery code) in a confirm
+  dialog. The change is filed as a request that the server's root processor validates again and
+  applies; the page follows the request and shows the result (files written and Yuki restarting,
+  or the refusal with every validation problem). A stale preview is refused and can be reloaded
+  while keeping the draft.
+- Persona history: saved versions with a comparison against the live files and a rollback that
+  restores a version exactly (and can itself be undone), confirmed the same way.
+- Admin requests view with each request's status; a hint when the server has not processed a
+  request after three minutes.
+- Every authenticator confirmation (success, wrong or reused code, rate limit) and every admin
+  request is in the audit on the Account page.
+- Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
+  the persona page explains how to turn it on.

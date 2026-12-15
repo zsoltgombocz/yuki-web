@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * Response schemas of yuki-core's read-only API (contract ^2.3.0, see contracts/*.schema.json).
+ * Response schemas of yuki-core's read-only API (contract ^2.4.0, see contracts/*.schema.json).
  * Unknown fields are ignored so minor contract additions do not break the viewer.
  */
 

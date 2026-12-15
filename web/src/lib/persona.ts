@@ -1,0 +1,127 @@
+import { z } from 'zod';
+
+/*
+ * yuki-web's admin endpoints (`/admin/...`) and the persona contract rules the editor checks
+ * before sending (the server and root check again).
+ */
+
+/** A persona file name: top level, Markdown or YAML (yuki-core contract 2.4.0). */
+export const PERSONA_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|ya?ml)$/;
+/** Largest persona file, in UTF-8 bytes. */
+export const PERSONA_MAX_FILE_BYTES = 256 * 1024;
+/** Most files in one apply. */
+export const PERSONA_MAX_FILES = 20;
+/** Longest note of an apply. */
+export const PERSONA_MAX_NOTE = 200;
+
+/** UTF-8 size of a text. */
+export function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** Why a new file name is not accepted, or null. */
+export function fileNameProblem(name: string, existing: readonly string[]): string | null {
+  if (name === '') return 'Enter a file name.';
+  if (!PERSONA_FILE_NAME.test(name))
+    return 'Use letters, digits, ".", "_" or "-", start with a letter or digit, and end in .md, .yaml or .yml (no folders).';
+  if (existing.includes(name)) return 'A file with this name already exists.';
+  return null;
+}
+
+/** `1.2 KiB`. */
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+const personaFileSchema = z.object({
+  name: z.string(),
+  content: z.string(),
+  sha256: z.string(),
+  bytes: z.number(),
+});
+export type PersonaFile = z.infer<typeof personaFileSchema>;
+
+export const livePersonaSchema = z.object({
+  files: z.array(personaFileSchema),
+  base: z.record(z.string(), z.string()),
+  skipped: z.array(z.object({ name: z.string(), reason: z.string() })),
+});
+export type LivePersona = z.infer<typeof livePersonaSchema>;
+
+export const personaHistorySchema = z.object({
+  versions: z.array(
+    z.object({
+      id: z.string(),
+      createdAt: z.string(),
+      requestId: z.string(),
+      action: z.string(),
+      files: z.array(z.object({ name: z.string(), sha256: z.string(), bytes: z.number() })),
+    }),
+  ),
+});
+export type PersonaVersion = z.infer<typeof personaHistorySchema>['versions'][number];
+
+export const personaVersionFilesSchema = z.object({
+  id: z.string(),
+  files: z.array(personaFileSchema),
+});
+
+export const adminResultSchema = z.object({
+  id: z.string(),
+  action: z.string(),
+  status: z.enum(['applied', 'refused', 'failed', 'expired']),
+  code: z.string(),
+  message: z.string(),
+  processedAt: z.string(),
+  historyId: z.string().optional(),
+  changed: z.array(z.string()).optional(),
+  removed: z.array(z.string()).optional(),
+  problems: z.array(z.string()).optional(),
+  restarted: z.boolean().optional(),
+});
+export type AdminResult = z.infer<typeof adminResultSchema>;
+
+export const adminRequestSchema = z.object({
+  id: z.string(),
+  action: z.string(),
+  createdAt: z.string(),
+  status: z.enum(['pending', 'applied', 'refused', 'failed', 'expired']),
+  summary: z.object({
+    files: z.array(z.string()).optional(),
+    note: z.string().optional(),
+    historyId: z.string().optional(),
+  }),
+  result: adminResultSchema.nullable(),
+  resultError: z.object({ code: z.string(), message: z.string() }).nullable(),
+  hint: z.string().nullable(),
+});
+export type AdminRequest = z.infer<typeof adminRequestSchema>;
+
+export const adminRequestListSchema = z.object({ items: z.array(adminRequestSchema) });
+
+export const createdSchema = z.object({ id: z.string() });
+
+/** A file of the draft that differs from the live set. */
+export interface DraftChange {
+  name: string;
+  /** Live content, or null for a new file. */
+  before: string | null;
+  after: string;
+}
+
+/** The files of `draft` that are new or differ from `live`, by name. */
+export function draftChanges(
+  live: readonly PersonaFile[],
+  draft: Readonly<Record<string, string>>,
+): DraftChange[] {
+  const byName = new Map(live.map((f) => [f.name, f.content]));
+  return Object.keys(draft)
+    .sort()
+    .flatMap((name) => {
+      const after = draft[name] ?? '';
+      const before = byName.get(name) ?? null;
+      return before === after ? [] : [{ name, before, after }];
+    });
+}

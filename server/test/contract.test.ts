@@ -23,11 +23,11 @@ describe('satisfiesRange', () => {
     expect(satisfiesRange(v, r)).toBe(expected);
   });
 
-  it('package.json declares yukiContract ^2.3.0', () => {
+  it('package.json declares yukiContract ^2.4.0', () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { yukiContract: string };
-    expect(pkg.yukiContract).toBe('^2.3.0');
+    expect(pkg.yukiContract).toBe('^2.4.0');
   });
 });
 
@@ -100,8 +100,8 @@ describe('contract check in the server', () => {
     expect(health.json()).toEqual({
       ok: true,
       version: '0.1.0',
-      coreContract: '2.3.0',
-      supports: '^2.3.0',
+      coreContract: '2.4.0',
+      supports: '^2.4.0',
       compatible: true,
     });
     expect((await req(h.port, 'GET', '/')).status).toBe(200);
@@ -116,7 +116,7 @@ describe('contract check in the server', () => {
       ok: false,
       version: '0.1.0',
       coreContract: '3.1.0',
-      supports: '^2.3.0',
+      supports: '^2.4.0',
       compatible: false,
     });
 
@@ -124,7 +124,7 @@ describe('contract check in the server', () => {
     expect(page.status).toBe(503);
     expect(page.headers['content-type']).toContain('text/html');
     expect(page.body).toContain(
-      'yuki-core contract 3.1.0, this yuki-web supports ^2.3.0: update yuki-web',
+      'yuki-core contract 3.1.0, this yuki-web supports ^2.4.0: update yuki-web',
     );
 
     const api = await req(h.port, 'GET', '/api/v1/turns');
@@ -133,7 +133,7 @@ describe('contract check in the server', () => {
     expect((await req(h.port, 'POST', '/auth/login', { body: { password: 'x' } })).status).toBe(
       503,
     );
-    expect(h.logs.join('')).toContain('this yuki-web supports ^2.3.0: update yuki-web');
+    expect(h.logs.join('')).toContain('this yuki-web supports ^2.4.0: update yuki-web');
 
     // Recovers once the core is compatible again.
     h.setStatus(() => Promise.resolve(ok('2.4.0')));

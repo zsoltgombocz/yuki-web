@@ -26,6 +26,7 @@ export default defineConfig({
       '/api': { target: backend, changeOrigin: false },
       '/auth': { target: backend, changeOrigin: false },
       '/healthz': { target: backend, changeOrigin: false },
+      '/admin': { target: backend, changeOrigin: false },
     },
   },
 });

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { getJson, postJson, setUnauthorizedHandler } from './api';
+import { personaDraft } from './persona-draft';
 import { sessionStateSchema, type SessionState } from './schemas';
 
 /** The browser's view of the session. The CSRF token lives in memory only. */
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       queryClient.clear();
+      personaDraft.clear();
       setState((s) => (s?.state === 'authenticated' ? { state: 'anonymous' } : s));
     });
     return () => {
@@ -70,11 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout: async () => {
         await postJson('/auth/logout', {}, loggedOutSchema, csrfToken);
         queryClient.clear();
+        personaDraft.clear();
         setState({ state: 'anonymous' });
       },
       logoutAll: async () => {
         await postJson('/auth/logout-all', {}, loggedOutSchema, csrfToken);
         queryClient.clear();
+        personaDraft.clear();
         setState({ state: 'anonymous' });
       },
       refresh,

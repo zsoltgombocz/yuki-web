@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccountStore } from '../src/account-store.js';
+import { createAdminFiles } from '../src/admin-files.js';
+import { createAdminRoutes } from '../src/admin-routes.js';
 import { createApp } from '../src/app.js';
 import { createAuditStore } from '../src/audit-store.js';
 import { createAuthService } from '../src/auth-service.js';
@@ -14,6 +16,7 @@ import { openDatabase } from '../src/db.js';
 import { createLogger } from '../src/logger.js';
 import { createApiProxy } from '../src/proxy.js';
 import { createRateLimiter } from '../src/rate-limiter.js';
+import { createRequestStore } from '../src/request-store.js';
 import { createSessionStore } from '../src/session-store.js';
 import { createSetupTokenFile } from '../src/setup-token.js';
 import { createStaticFiles } from '../src/static-files.js';
@@ -42,6 +45,10 @@ export function writeSetupToken(
 export interface Harness {
   clock: ManualClock;
   dataDir: string;
+  /** The live persona dir (`<dataDir>/persona`), created empty. */
+  personaDir: string;
+  /** Root's admin dir (`<dataDir>/admin`), created empty. */
+  adminDir: string;
   publicDir: string;
   logs: string[];
   fetchCalls: { url: string; init: RequestInit | undefined }[];
@@ -62,6 +69,7 @@ function build(
   logs: string[],
   fetchFn: typeof fetch,
   read: StatusReader,
+  persona: { personaDir: string; adminDir: string } | null,
 ) {
   const logger = createLogger({ clock, write: (l) => logs.push(l), level: 'debug' });
   const db = openDatabase(':memory:');
@@ -77,8 +85,22 @@ function build(
     setupToken: createSetupTokenFile({ path: join(dataDir, 'setup-token') }),
     loginLimiter: createRateLimiter({ clock, limit: 5, windowMs: 60_000 }),
     setupLimiter: createRateLimiter({ clock, limit: 10, windowMs: 60_000 }),
+    stepUpLimiter: createRateLimiter({ clock, limit: 5, windowMs: 60_000 }),
   });
-  const contract = createContractMonitor({ clock, logger, supports: '^2.3.0', read });
+  const requests = createRequestStore({
+    clock,
+    file: join(dataDir, 'requests.db'),
+    kickFile: join(dataDir, 'requests.kick'),
+  });
+  const admin = createAdminRoutes({
+    clock,
+    logger,
+    auth,
+    audit,
+    requests,
+    files: persona === null ? null : createAdminFiles(persona),
+  });
+  const contract = createContractMonitor({ clock, logger, supports: '^2.4.0', read });
   const proxy = createApiProxy({
     apiUrl: 'http://core.test:8787',
     apiToken: API_TOKEN,
@@ -95,15 +117,23 @@ function build(
     audit,
     contract,
     proxy,
+    admin,
     staticFiles: createStaticFiles({ root: publicDir, logger }),
   });
-  return { db, accounts, sessions, audit, auth, contract, proxy, app, logger };
+  return { db, accounts, sessions, audit, auth, contract, proxy, requests, app, logger };
 }
 
-/** Starts the app on a random loopback port with a manual clock and fake upstreams. */
-export async function startHarness(): Promise<Harness> {
+/**
+ * Starts the app on a random loopback port with a manual clock and fake upstreams.
+ * @param opts.persona false leaves YUKI_PERSONA_DIR/YUKI_ADMIN_DIR unset
+ */
+export async function startHarness(opts: { persona?: boolean } = {}): Promise<Harness> {
   const clock = createManualClock(START);
   const dataDir = mkdtempSync(join(tmpdir(), 'yuki-web-test-'));
+  const personaDir = join(dataDir, 'persona');
+  const adminDir = join(dataDir, 'admin');
+  mkdirSync(personaDir);
+  mkdirSync(adminDir);
   const publicDir = join(dataDir, 'public');
   mkdirSync(join(publicDir, 'assets'), { recursive: true });
   writeFileSync(
@@ -115,14 +145,22 @@ export async function startHarness(): Promise<Harness> {
   const fetchCalls: Harness['fetchCalls'] = [];
   let upstream: (url: string, init: RequestInit | undefined) => Response | Promise<Response> = () =>
     Response.json({ items: [], nextCursor: null });
-  let status: StatusReader = () => Promise.resolve(ok('2.3.0'));
+  let status: StatusReader = () => Promise.resolve(ok('2.4.0'));
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     fetchCalls.push({ url, init });
     return upstream(url, init);
   }) as typeof fetch;
-  const deps = build(clock, dataDir, publicDir, logs, fetchFn, () => status());
+  const deps = build(
+    clock,
+    dataDir,
+    publicDir,
+    logs,
+    fetchFn,
+    () => status(),
+    opts.persona === false ? null : { personaDir, adminDir },
+  );
   await deps.contract.check();
   const server = createServer(deps.app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -130,6 +168,8 @@ export async function startHarness(): Promise<Harness> {
   return {
     clock,
     dataDir,
+    personaDir,
+    adminDir,
     publicDir,
     logs,
     fetchCalls,
@@ -147,6 +187,7 @@ export async function startHarness(): Promise<Harness> {
         server.closeAllConnections();
         server.close(() => {
           deps.db.close();
+          deps.requests.close();
           resolve();
         });
       }),

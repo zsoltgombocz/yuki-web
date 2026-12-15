@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import type { AdminRoutes } from './admin-routes.js';
 import type { AuditStore } from './audit-store.js';
 import type { AuthService, ClientMeta, SetupError } from './auth-service.js';
 import type { Clock } from './clock.js';
@@ -34,6 +35,8 @@ export interface AppDeps {
   audit: AuditStore;
   contract: ContractMonitor;
   proxy: ApiProxy;
+  /** The admin endpoints (persona editing, admin requests) under `/admin/`. */
+  admin: AdminRoutes;
   staticFiles: StaticFiles;
 }
 
@@ -106,7 +109,7 @@ function errorPage(title: string, message: string): string {
 
 /** Creates the request handler: health, auth endpoints, the API proxy and the static frontend. */
 export function createApp(deps: AppDeps): RequestHandler {
-  const { clock, logger, auth, sessions, audit, contract, proxy, staticFiles } = deps;
+  const { clock, logger, auth, sessions, audit, contract, proxy, admin, staticFiles } = deps;
 
   const meta = (req: IncomingMessage): ClientMeta => ({
     client: req.socket.remoteAddress ?? 'unknown',
@@ -354,7 +357,7 @@ export function createApp(deps: AppDeps): RequestHandler {
     if (st.blocked && st.coreContract !== null) {
       req.resume();
       const message = incompatibleMessage(st.coreContract, st.supports);
-      if (path.startsWith('/api/') || path.startsWith('/auth/')) {
+      if (path.startsWith('/api/') || path.startsWith('/auth/') || path.startsWith('/admin/')) {
         sendError(res, 503, 'incompatible', message);
       } else {
         const html = errorPage('yuki-web cannot talk to this yuki-core', message);
@@ -369,6 +372,23 @@ export function createApp(deps: AppDeps): RequestHandler {
 
     if (path.startsWith('/auth/')) {
       await handleAuth(req, res, url);
+      return;
+    }
+    if (path === '/admin' || path.startsWith('/admin/')) {
+      const s = requireSession(req, res);
+      if (s === null) {
+        req.resume();
+        return;
+      }
+      if (req.method === 'POST') {
+        if (!checkWrite(req, res, s.session)) {
+          req.resume();
+          return;
+        }
+      } else {
+        req.resume();
+      }
+      await admin.handle(req, res, url, meta(req));
       return;
     }
     if (path === '/api' || path.startsWith('/api/')) {

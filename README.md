@@ -4,8 +4,9 @@ The web console for yuki-core, the runtime of the Yuki persona. It runs on the s
 without SSH: the activity log, every run with its full trace, heartbeats and outreach decisions,
 the log store with a live tail, costs against the daily budget, jobs and reminders, and exports.
 
-This version is **read-only**. Persona editing (with diff, history and rollback) and an update
-button come in later releases.
+It also edits Yuki's **persona** files in the browser: a diff review, apply with an
+authenticator code, version history and rollback. The web never writes the live files itself:
+it files a request that root checks again and applies. An update button comes in a later release.
 
 - One account, the owner's. No default password: setup goes through a one-time link.
 - The daemon's API token stays on the server. The browser talks only to yuki-web, which proxies an
@@ -15,8 +16,8 @@ button come in later releases.
 
 ## Requirements
 
-- A host running yuki-core with contract **2.3.0 or later in the 2.x line**
-  (`yukiContract: ^2.3.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.4.0 or later in the 2.x line**
+  (`yukiContract: ^2.4.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -44,7 +45,7 @@ ways below) within **30 minutes**. The setup page:
 1. shows a QR code and the secret for an authenticator app (TOTP: SHA-1, 6 digits, 30 seconds);
 2. asks for a password (at least 12 characters) and a code from the app;
 3. shows 10 recovery codes **once**. Store them: each works once in place of an authenticator code
-   when admin actions arrive in a later release.
+   when you confirm an admin action (persona apply or rollback).
 
 The link works once. Forgot the password or lost the phone? `sudo yukictl web reset-password`
 prints a new link; using it replaces the password and the authenticator and ends every session.
@@ -53,13 +54,15 @@ prints a new link; using it replaces the password and the authenticator and ends
 
 Set by systemd from `/etc/yuki/web.env` (written by `yukictl web enable`):
 
-| Variable         | Default             | Meaning                                                  |
-| ---------------- | ------------------- | -------------------------------------------------------- |
-| `YUKI_API_URL`   | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`           |
-| `YUKI_API_TOKEN` | (required)          | The owner token of the daemon's API (never sent onwards) |
-| `YUKI_WEB_BIND`  | `127.0.0.1`         | One IP address to listen on (wildcards are refused)      |
-| `YUKI_WEB_PORT`  | `8790`              | The port                                                 |
-| `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, login audit), `setup-token` |
+| Variable           | Default             | Meaning                                                           |
+| ------------------ | ------------------- | ----------------------------------------------------------------- |
+| `YUKI_API_URL`     | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                    |
+| `YUKI_API_TOKEN`   | (required)          | The owner token of the daemon's API (never sent onwards)          |
+| `YUKI_WEB_BIND`    | `127.0.0.1`         | One IP address to listen on (wildcards are refused)               |
+| `YUKI_WEB_PORT`    | `8790`              | The port                                                          |
+| `YUKI_WEB_DATA`    | `/var/lib/yuki-web` | `web.db` (account, sessions, audit), `requests.db`, `setup-token` |
+| `YUKI_PERSONA_DIR` | (unset)             | The live persona directory, read for the editor                   |
+| `YUKI_ADMIN_DIR`   | (unset)             | Root's admin directory: request results, persona history          |
 
 The service runs as `yuki-web` with systemd hardening (read-only system, no capabilities, only
 `/var/lib/yuki-web` writable). The unit ships with yuki-core (`deploy/systemd/yuki-web.service`)
@@ -136,6 +139,7 @@ address without a TLS proxy in front.
 | Costs            | Spend per day and role against the daily budget                                           |
 | Jobs & reminders | Background jobs with their state; reminders by status                                     |
 | Export           | A day or up to 31 days as one gzip JSON download, traces optional                         |
+| Persona          | Edit the persona files, review the diff, apply; history with rollback; admin requests     |
 | Account          | Login audit, sessions (end one or all), log out                                           |
 
 The search box and the date range in the top bar filter the current page; every filter lives in
@@ -143,9 +147,50 @@ the URL, so a filtered view can be bookmarked. Deep links: `/runs/<run id>` and
 `/messages/<Discord message id>` (opens the run that wrote or answered the message). The trace's
 rationale is the model's own explanation and is labelled as unverified.
 
+## Persona
+
+The Persona page edits the files in the live persona directory (`YUKI_PERSONA_DIR`, top-level
+`.md`, `.yaml` and `.yml` files up to 256 KiB each; symbolic links and other files are left out).
+
+1. **Edit** a file in the plain text editor, or add a new one. Changed files are marked; the draft
+   stays in memory while you move around the console, and leaving or reloading the page with
+   unsaved changes asks first. Nothing is written yet.
+2. **Review changes** shows a unified diff per changed or new file. Files are never deleted by an
+   edit.
+3. **Apply** opens a confirm dialog with the summary, an optional note and your **authenticator
+   code** (or a recovery code). Every apply needs a fresh code; a code is accepted once (the same
+   30-second step is refused the second time), and 5 attempts per minute at most.
+4. yuki-web checks the change (names, sizes, at most 20 files, 2 MiB in all; it refuses a preview
+   whose live files changed since you loaded them, and a change identical to the live files),
+   writes a `pending` row into `requests.db` and touches `requests.kick`.
+5. **Root applies it.** On the server, `yuki-admin.path` (watching the kick file, plus a one-minute
+   timer) runs `yukictl admin process-requests` as root. It copies `requests.db`, validates the
+   request again, saves the current persona as a version, installs the files and restarts Yuki.
+   yuki-web never writes the live files and root never writes yuki-web's files: the result
+   arrives as a file in `YUKI_ADMIN_DIR/results/`.
+6. The page polls the request and shows the result: **applied** (the files written, the saved
+   version, Yuki restarting), **refused** (the code, the message and every validation problem,
+   e.g. a YAML error with file and line) or **failed**. When the live files changed in between
+   (`stale`), reload them: your draft is kept and the review compares it with the new files.
+
+**History** lists the saved versions (newest first, the last 50): when, what the version was saved
+before, the request and the files. Compare a version with the live files, or **roll back** to it
+with the same dialog and code. A rollback restores the version exactly, so files that are not in
+it are removed; the set before the rollback is saved as a version too, so a rollback can be
+undone. **Requests** lists the recent admin requests with their status (`pending`, `applied`,
+`refused`, `failed`, `expired`). A request still pending after three minutes gets a hint: check
+`systemctl status yuki-admin.path yuki-admin.timer` on the server.
+
+Every step-up (success, wrong or reused code, rate limit) and every request created is in the
+audit on the Account page. Request parameters, file contents and codes are never logged.
+
+When `YUKI_PERSONA_DIR` or `YUKI_ADMIN_DIR` is not set, the persona endpoints answer 503
+`persona_not_configured` and the page says so: run `sudo yukictl web enable` again (it writes both
+into `/etc/yuki/web.env`).
+
 ## Security model
 
-- **Login:** password only (the authenticator is for confirming admin actions in later releases).
+- **Login:** password only (the authenticator confirms admin actions: persona apply and rollback).
   5 attempts per minute per client address; after 10 failures in a row the account locks for 15
   minutes. Every login, failure and lockout is in the login audit on the Account page. Behind a
   reverse proxy all clients share the proxy's address, so the per-address limit acts as a global
@@ -156,6 +201,10 @@ rationale is the model's own explanation and is labelled as unverified.
   `SameSite=Strict`, `Path=/`), 12 hours idle and 7 days at most.
 - **Writes:** `POST` only, with a per-session CSRF token header and a same-origin request
   (`Sec-Fetch-Site: same-origin`, or a matching `Origin`); anything else is refused with 403.
+- **Admin actions** (persona apply and rollback) also need a TOTP code (or a recovery code) every
+  time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
+  (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
+  it again before anything changes.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);
   anything else is 404, other methods 405.
@@ -166,7 +215,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.3.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.4.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.
@@ -184,8 +233,17 @@ pnpm dev:setup-token          # writes a setup token into .data and prints the l
 ```
 
 `pnpm dev` expects a yuki-core daemon with the API on (`observability.api.enabled: true` or
-`web.enabled: true`) at `YUKI_API_URL`. Open <http://localhost:5173>; Vite proxies `/api`, `/auth`
-and `/healthz` to the server.
+`web.enabled: true`) at `YUKI_API_URL`. Open <http://localhost:5173>; Vite proxies `/api`, `/auth`,
+`/admin` and `/healthz` to the server.
+
+**Persona editing locally:** set `YUKI_PERSONA_DIR` (your local yuki-core's persona directory) and
+`YUKI_ADMIN_DIR` in `.env`. The yuki-core config keys `web.data_dir` and `web.admin_dir` must point
+at the same directories as `YUKI_WEB_DATA` and `YUKI_ADMIN_DIR`. There is no root path unit
+locally, so after applying run the processor yourself in yuki-core (and restart the daemon there):
+
+```bash
+pnpm yukictl admin process-requests --config config/local.yaml
+```
 
 ```bash
 pnpm check              # typecheck + lint + format check + tests
@@ -204,11 +262,11 @@ for the machine that runs it, so server tarballs come from CI on linux-x64: push
 ### Layout
 
 ```
-server/src/      node:http server: auth, sessions, setup, proxy, contract check, static files
+server/src/      node:http server: auth, sessions, setup, proxy, contract check, admin requests, static files
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.3.0)
+contracts/       the yuki-core contract documents this version is built against (2.4.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```
@@ -220,10 +278,10 @@ release it targets); responses are validated with zod.
 
 Runtime (shipped in the tarball's `node_modules`):
 
-| Package          | Why                                                                              |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `better-sqlite3` | `web.db` (account, sessions, login audit): synchronous, WAL, same as yuki-core   |
-| `zod`            | Validation at every boundary (environment, request bodies, files, API responses) |
+| Package          | Why                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `better-sqlite3` | `web.db` (account, sessions, audit) and `requests.db`: synchronous, like yuki-core |
+| `zod`            | Validation at every boundary (environment, request bodies, files, API responses)   |
 
 Everything else on the server is Node's standard library: `node:http`, `node:crypto` (scrypt,
 HMAC for TOTP), `fetch` for the proxy. Logging is a small JSON-lines logger, semver range checks
@@ -238,6 +296,7 @@ Build and development only (bundled into `public/` or used by tooling):
 | `@tanstack/react-query`                                                                                        | Fetching, caching, cursor paging                 |
 | `tailwindcss`, `@tailwindcss/vite`                                                                             | Styling (compiled to one CSS file)               |
 | `qrcode`                                                                                                       | The TOTP QR code on the setup page (a data: URL) |
+| `diff`                                                                                                         | Line diffs for the persona review and history    |
 | `vite`, `@vitejs/plugin-react`                                                                                 | Frontend build and dev server                    |
 | `typescript`, `tsx`, `@types/*`                                                                                | Types, the server build, the dev runner          |
 | `vitest`                                                                                                       | Tests                                            |

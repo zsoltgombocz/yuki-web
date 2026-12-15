@@ -6,7 +6,7 @@ import type { Clock } from './clock.js';
 import { header, sendError } from './http-util.js';
 import type { Logger } from './logger.js';
 
-/** One allowlisted read-only route of yuki-core's API (contract 2.3.0, `contracts/openapi.json`). */
+/** One allowlisted read-only route of yuki-core's API (contract 2.4.0, `contracts/openapi.json`). */
 export interface ProxyRoute {
   /** The OpenAPI path template, e.g. `/api/v1/runs/{id}`. */
   template: string;
