@@ -7,7 +7,9 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
-Requires yuki-core with contract `^2.8.0` (voicelab requests).
+## [0.3.0] - 2026-12-17
+
+Requires yuki-core 0.5.0 or later (contract `^2.8.0`: voicelab requests).
 
 ### Added
 
@@ -123,7 +125,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zsoltgombocz/yuki-web/releases/tag/v0.1.0
