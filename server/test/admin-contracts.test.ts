@@ -15,6 +15,13 @@ import {
   releaseSchema,
   releasesSchema,
   updateParamsSchema,
+  VOICELAB_LOCAL_TIME,
+  VOICELAB_MAX_SAMPLES,
+  VOICELAB_MAX_USD,
+  VOICELAB_MAX_VARIANTS,
+  VOICELAB_VARIANT_ID,
+  voicelabParamsSchema,
+  voicelabVariantsSchema,
 } from '../src/admin-contracts.js';
 
 /** A JSON Schema node, as much of it as this test reads. */
@@ -31,6 +38,9 @@ interface Node {
   minItems?: number;
   maxItems?: number;
   maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
   'x-contract-version'?: string;
 }
 
@@ -63,7 +73,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.7.0', () => {
+  it('copies contract 2.8.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -72,8 +82,45 @@ describe('admin contract mirror', () => {
       'persona-history.schema.json',
       'update-params.schema.json',
       'releases.schema.json',
+      'voicelab-params.schema.json',
+      'voicelab-variants.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.7.0');
+      expect(load(f)['x-contract-version']).toBe('2.8.0');
+  });
+
+  it('mirrors the voicelab params, the variant list and the voicelab result fields', () => {
+    const params = load('voicelab-params.schema.json');
+    expectSameShape(params, voicelabParamsSchema);
+    expect(prop(params, 'from').pattern).toBe(VOICELAB_LOCAL_TIME.source);
+    expect(prop(params, 'to').pattern).toBe(VOICELAB_LOCAL_TIME.source);
+    const variants = prop(params, 'variants');
+    expect(variants.items?.pattern).toBe(VOICELAB_VARIANT_ID.source);
+    expect(variants.minItems).toBe(1);
+    expect(variants.maxItems).toBe(VOICELAB_MAX_VARIANTS);
+    expect(prop(params, 'samples').minimum).toBe(1);
+    expect(prop(params, 'samples').maximum).toBe(VOICELAB_MAX_SAMPLES);
+    expect(prop(params, 'maxUsd').exclusiveMinimum).toBe(0);
+    expect(prop(params, 'maxUsd').maximum).toBe(VOICELAB_MAX_USD);
+    const persona = prop(params, 'persona');
+    expect(persona.maxItems).toBe(20);
+    expect(persona.items?.additionalProperties).toBe(false);
+    expect(prop(persona.items ?? {}, 'name').pattern).toBe(PERSONA_FILE_NAME.source);
+
+    const list = load('voicelab-variants.schema.json');
+    expectSameShape(list, voicelabVariantsSchema);
+    const variant = prop(list, 'variants').items ?? {};
+    expect(variant.additionalProperties).toBe(false);
+    expect(variant.required?.slice().sort()).toEqual(['id', 'model']);
+
+    const result = load('admin-result.schema.json');
+    const voicelab = prop(result, 'voicelab');
+    expect(voicelab.additionalProperties).toBe(false);
+    expect(Object.keys(voicelab.properties ?? {}).sort()).toEqual(
+      Object.keys(adminResultSchema.shape.voicelab.unwrap().shape).sort(),
+    );
+    const estimate = prop(voicelab, 'estimate');
+    expect(estimate.additionalProperties).toBe(false);
+    expect(estimate.required?.slice().sort()).toEqual(['calls', 'unpriced', 'usd']);
   });
 
   it('mirrors the update params, the release list and the update result fields', () => {
@@ -289,5 +336,45 @@ describe('update params and release list', () => {
         rolledBack: true,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('voicelab params', () => {
+  const good = {
+    from: '2026-12-14 18:00',
+    to: '2026-12-14 23:30',
+    variants: ['gemma-tuned', 'sonnet-ref'],
+    samples: 2,
+    maxUsd: 2,
+  };
+
+  it('accepts valid params, with and without persona files', () => {
+    expect(voicelabParamsSchema.safeParse(good).success).toBe(true);
+    expect(
+      voicelabParamsSchema.safeParse({
+        ...good,
+        persona: [{ name: 'character.md', content: '# Hi' }],
+        maxUsd: 20,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['no variants', { ...good, variants: [] }],
+    ['7 variants', { ...good, variants: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }],
+    ['bad variant id', { ...good, variants: ['../x'] }],
+    ['upper-case variant', { ...good, variants: ['Gemma'] }],
+    ['0 samples', { ...good, samples: 0 }],
+    ['4 samples', { ...good, samples: 4 }],
+    ['fractional samples', { ...good, samples: 1.5 }],
+    ['zero cap', { ...good, maxUsd: 0 }],
+    ['cap above 20', { ...good, maxUsd: 20.01 }],
+    ['ISO time', { ...good, from: '2026-12-14T18:00' }],
+    ['seconds', { ...good, to: '2026-12-14 23:30:00' }],
+    ['persona traversal', { ...good, persona: [{ name: '../x.md', content: '' }] }],
+    ['extra key', { ...good, totpCode: '123456' }],
+    ['no cap', { from: good.from, to: good.to, variants: good.variants, samples: 1 }],
+  ])('refuses %s', (_label, params) => {
+    expect(voicelabParamsSchema.safeParse(params).success).toBe(false);
   });
 });

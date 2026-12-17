@@ -136,3 +136,9 @@ export const IconUpdate = (p: IconProps) => (
     <path d="M20 4v5h-5M12 8v7M9 12l3 3 3-3" />
   </Svg>
 );
+export const IconVoicelab = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+    <path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3" />
+  </Svg>
+);

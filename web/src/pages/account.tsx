@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { AuditTable, SessionsTable } from '../components/account-view';
+import { ChangeAuthenticatorDialog } from '../components/change-authenticator';
 import { LoadMore } from '../components/infinite';
 import { Card, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson, postJson } from '../lib/api';
@@ -9,7 +10,7 @@ import { useAuth } from '../lib/auth';
 import { usePagedList } from '../lib/paged';
 import { auditEntrySchema, sessionsListSchema } from '../lib/schemas';
 
-/** Login audit, sessions, logout and logout everywhere. */
+/** Login audit, sessions, logout and logout everywhere, and changing the authenticator. */
 export function AccountPage() {
   const auth = useAuth();
   const qc = useQueryClient();
@@ -19,6 +20,7 @@ export function AccountPage() {
   });
   const audit = usePagedList('/auth/audit', auditEntrySchema, {});
   const [error, setError] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
   const revoke = useMutation({
     mutationFn: (id: string) =>
       postJson('/auth/sessions/revoke', { id }, z.object({ revoked: z.boolean() }), auth.csrfToken),
@@ -42,7 +44,7 @@ export function AccountPage() {
     <>
       <PageHeader
         title="Account"
-        description="The owner account. Reset the password and authenticator with `sudo yukictl web reset-password` on the server."
+        description="The owner account. Forgot the password? Reset the password and authenticator with `sudo yukictl web reset-password` on the server."
         actions={
           <div className="flex gap-2">
             <button type="button" className="btn" onClick={run(() => auth.logout())}>
@@ -60,6 +62,26 @@ export function AccountPage() {
         </div>
       )}
       <div className="flex flex-col gap-4">
+        <Card
+          title="Authenticator"
+          actions={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setChanging(true);
+              }}
+            >
+              Change authenticator
+            </button>
+          }
+        >
+          <p className="text-zinc-600 dark:text-zinc-400">
+            The authenticator app confirms admin actions. Moving to a new phone? Change it here with
+            your password and a current code (or a recovery code): you get new recovery codes, and
+            every other session is signed out.
+          </p>
+        </Card>
         <Card title="Sessions">
           {sessions.isPending ? (
             <Spinner />
@@ -95,6 +117,17 @@ export function AccountPage() {
           )}
         </Card>
       </div>
+      {changing && (
+        <ChangeAuthenticatorDialog
+          onClose={() => {
+            setChanging(false);
+          }}
+          onChanged={() => {
+            void qc.invalidateQueries({ queryKey: ['sessions'] });
+            void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
+          }}
+        />
+      )}
     </>
   );
 }

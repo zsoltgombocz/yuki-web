@@ -12,6 +12,8 @@ const EVENT_TONE: Record<string, Tone> = {
   rate_limited: 'warn',
   setup_failure: 'bad',
   step_up_failure: 'bad',
+  totp_change: 'warn',
+  totp_change_failure: 'bad',
 };
 
 /** The login audit. Client strings (user agents) are rendered as text. */
@@ -31,7 +33,7 @@ export function AuditTable({ items }: { items: AuditEntry[] }) {
           <tr key={e.id}>
             <td className="whitespace-nowrap">{formatDateTime(e.time)}</td>
             <td>
-              <Badge tone={EVENT_TONE[e.event] ?? 'neutral'}>{e.event.replace('_', ' ')}</Badge>
+              <Badge tone={EVENT_TONE[e.event] ?? 'neutral'}>{e.event.replaceAll('_', ' ')}</Badge>
             </td>
             <td className="max-w-xs">
               <div>{e.client}</div>

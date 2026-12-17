@@ -18,6 +18,7 @@ import { createApiProxy } from './proxy.js';
 import { createRateLimiter } from './rate-limiter.js';
 import { createRequestStore } from './request-store.js';
 import { createSessionStore } from './session-store.js';
+import { createVoicelabRatingsStore } from './voicelab-ratings.js';
 import { createSetupTokenFile } from './setup-token.js';
 import { createStaticFiles } from './static-files.js';
 
@@ -74,6 +75,7 @@ const admin = createAdminRoutes({
   auth,
   audit,
   requests,
+  ratings: createVoicelabRatingsStore({ db }),
   // The live persona comes through the core API; history and results from root's admin dir.
   files:
     config.adminDir !== null

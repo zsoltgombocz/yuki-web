@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { unifiedDiff } from '../lib/diff';
 import {
   createdSchema,
   draftChanges,
-  fileNameProblem,
   formatBytes,
   PERSONA_MAX_FILE_BYTES,
   PERSONA_MAX_FILES,
@@ -17,6 +16,7 @@ import { isDraftDirty, personaDraft, usePersonaDraft } from '../lib/persona-draf
 import { personaKeys, sameBase } from '../lib/persona-queries';
 import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
+import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
 import { Badge, Card, EmptyState } from './ui';
 
@@ -80,8 +80,6 @@ export function PersonaEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const current = selected !== null && names.includes(selected) ? selected : (names[0] ?? null);
   const [mode, setMode] = useState<'edit' | 'review'>('edit');
-  const [newName, setNewName] = useState('');
-  const [newNameError, setNewNameError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -90,7 +88,6 @@ export function PersonaEditor({
   const request = useAdminRequest(requestId);
   const handled = useRef<string | null>(null);
   const editorId = useId();
-  const newNameId = useId();
 
   // React once to the request's outcome: applied → start over from the new live files.
   const outcome = request.data;
@@ -154,18 +151,6 @@ export function PersonaEditor({
     } finally {
       setReloading(false);
     }
-  };
-
-  const addFile = (e: SyntheticEvent): void => {
-    e.preventDefault();
-    const name = newName.trim();
-    const problem = fileNameProblem(name, names);
-    setNewNameError(problem);
-    if (problem !== null) return;
-    personaDraft.setFile(name, '');
-    setSelected(name);
-    setNewName('');
-    setMode('edit');
   };
 
   const pending = outcome?.status === 'pending' || apply.isPending;
@@ -273,113 +258,26 @@ export function PersonaEditor({
           )}
         </section>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-          <div className="flex flex-col gap-3">
-            <nav aria-label="Persona files">
-              <ul className="flex flex-col gap-0.5">
-                {names.map((name) => {
-                  const isNew = liveContent(name) === null;
-                  const changed = changes.some((c) => c.name === name);
-                  return (
-                    <li key={name}>
-                      <button
-                        type="button"
-                        aria-current={name === current ? 'true' : undefined}
-                        onClick={() => {
-                          setSelected(name);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left ${
-                          name === current
-                            ? 'bg-accent-50 text-accent-700 dark:bg-accent-900/40 dark:text-accent-200'
-                            : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                        }`}
-                      >
-                        <span className="truncate font-mono text-xs">{name}</span>
-                        {isNew && <Badge tone="good">new</Badge>}
-                        {changed && !isNew && (
-                          <span
-                            className="size-2 shrink-0 rounded-full bg-amber-500"
-                            title="Changed"
-                          >
-                            <span className="sr-only">(changed)</span>
-                          </span>
-                        )}
-                        <span className="ml-auto shrink-0 text-xs text-zinc-500">
-                          {formatBytes(utf8Bytes(contentOf(name)))}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-            <form onSubmit={addFile} className="flex flex-col gap-1" noValidate>
-              <label htmlFor={newNameId} className="label">
-                New file
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id={newNameId}
-                  type="text"
-                  placeholder="notes.md"
-                  value={newName}
-                  aria-invalid={newNameError !== null}
-                  aria-describedby={newNameError !== null ? `${newNameId}-error` : undefined}
-                  onChange={(e) => {
-                    setNewName(e.target.value);
-                    setNewNameError(null);
-                  }}
-                  className="min-w-0 flex-1 font-mono text-xs"
-                />
-                <button type="submit" className="btn">
-                  Add
-                </button>
-              </div>
-              {newNameError !== null && (
-                <p id={`${newNameId}-error`} className="text-xs text-red-600 dark:text-red-400">
-                  {newNameError}
-                </p>
-              )}
-            </form>
-          </div>
-          {current === null ? (
-            <EmptyState>No persona files yet. Add one.</EmptyState>
-          ) : (
-            <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor={editorId} className="font-mono text-xs font-semibold">
-                  {current}
-                </label>
-                <span
-                  className={`text-xs ${utf8Bytes(contentOf(current)) > PERSONA_MAX_FILE_BYTES ? 'text-red-600' : 'text-zinc-500'}`}
-                >
-                  {formatBytes(utf8Bytes(contentOf(current)))} of{' '}
-                  {formatBytes(PERSONA_MAX_FILE_BYTES)}
-                </span>
-                {draft.files[current] !== undefined && (
-                  <button
-                    type="button"
-                    className="btn ml-auto px-2 py-1 text-xs"
-                    onClick={() => {
-                      personaDraft.revertFile(current);
-                    }}
-                  >
-                    {liveContent(current) === null ? 'Remove new file' : 'Revert file'}
-                  </button>
-                )}
-              </div>
-              <textarea
-                id={editorId}
-                value={contentOf(current)}
-                spellCheck={false}
-                onChange={(e) => {
-                  personaDraft.setFile(current, e.target.value);
-                }}
-                className="min-h-[60vh] w-full resize-y font-mono text-xs leading-relaxed"
-              />
-            </div>
-          )}
-        </div>
+        <PersonaFilesEditor
+          names={names}
+          current={current}
+          onSelect={setSelected}
+          liveContent={liveContent}
+          contentOf={contentOf}
+          isChanged={(name) => changes.some((c) => c.name === name)}
+          isEdited={(name) => draft.files[name] !== undefined}
+          onChange={(name, content) => {
+            personaDraft.setFile(name, content);
+          }}
+          onRevert={(name) => {
+            personaDraft.revertFile(name);
+          }}
+          onAdd={(name) => {
+            personaDraft.setFile(name, '');
+            setSelected(name);
+            setMode('edit');
+          }}
+        />
       )}
 
       {dialogOpen && (

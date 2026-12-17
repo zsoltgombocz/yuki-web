@@ -397,3 +397,17 @@ export const setupDoneSchema = z.object({
   recoveryCodes: z.array(z.string()),
   purpose: z.enum(['setup', 'reset']),
 });
+
+/** A started authenticator change: the new secret to scan, valid for a few minutes. */
+export const totpChangeStartSchema = z.object({
+  enrolmentId: z.string(),
+  secret: z.string(),
+  otpauthUri: z.string(),
+  expiresAt: z.number(),
+});
+export type TotpChangeStart = z.infer<typeof totpChangeStartSchema>;
+
+export const totpChangeDoneSchema = z.object({
+  recoveryCodes: z.array(z.string()),
+  sessionsEnded: z.number(),
+});

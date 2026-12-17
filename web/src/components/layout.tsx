@@ -24,6 +24,7 @@ import {
   IconSearch,
   IconSun,
   IconUpdate,
+  IconVoicelab,
   type IconProps,
 } from './icons';
 
@@ -44,6 +45,7 @@ const NAV: NavItem[] = [
   { to: '/export', label: 'Export', icon: IconExport },
   { to: '/persona', label: 'Persona', icon: IconPersona },
   { to: '/update', label: 'Update', icon: IconUpdate },
+  { to: '/voicelab', label: 'Voicelab', icon: IconVoicelab },
 ];
 
 /** Which top-bar filters a page supports. */

@@ -7,6 +7,40 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Requires yuki-core with contract `^2.8.0` (voicelab requests).
+
+### Added
+
+- **Voicelab page** (sidebar: Voicelab): replay a day of your DM with Yuki through other model
+  variants or edited copies of the persona files, then rank the replies blind. A new run takes a
+  day and a from/to time, up to 6 variants from the server's list, 1–3 samples and a spend cap
+  (default 2 USD, at most 20).
+- **Estimate** before a run (no authenticator code; at most 6 per minute): turns, model calls,
+  approximate cost, models without a known price, and a warning when it is above the cap.
+- **Start run** with an authenticator code; refused while another run waits or runs. The progress
+  survives a reload, and the Runs list shows status, span, variants, cost and how many situations
+  are rated.
+- **Blind rating** one situation at a time: the last lines before it, your turn, and the replies
+  as A, B, … in the report's shuffled order; rank them by dragging, with arrow buttons or with
+  Alt+↑/↓, add a note; what Yuki actually said stays folded until you open it. Rankings are kept
+  in `web.db` and can be changed.
+- **Results** once every situation is ranked: per variant the average rank, wins, average reply
+  length and the share of replies that ask about you or open a new topic, plus each situation's
+  ranking with the variants revealed, clearly marked as unblinded. Reports hold private DM content
+  and are shown only to the signed-in owner; they never leave the server.
+- **Change authenticator** on the Account page: confirm with your password and a current code (or
+  a recovery code), scan the new secret and confirm it with a code from the new device. The old
+  device and the old recovery codes stop working, new recovery codes are shown once (copy or
+  download), and every other session is signed out. Both steps are audited.
+
+### Changed
+
+- Built against yuki-core contract 2.8.0 (`yukiContract: ^2.8.0`); the copied contracts include
+  `voicelab-params` and `voicelab-variants`. The Requests lists show voicelab estimates and runs
+  with their span, variants, estimate and cost.
+- The persona editor's file list and text editor are shared with the voicelab's persona copies.
+- Recovery codes can be downloaded as a text file, also at setup.
+
 ## [0.2.0] - 2026-12-15
 
 Requires yuki-core 0.3.0 or later (contract `^2.7.0`) (the release list and update requests).

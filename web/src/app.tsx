@@ -17,6 +17,8 @@ import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
 import { SetupPage } from './pages/setup';
 import { UpdatePage } from './pages/update';
+import { VoicelabPage } from './pages/voicelab';
+import { VoicelabRunPage } from './pages/voicelab-run';
 
 function NotFound() {
   return (
@@ -64,6 +66,8 @@ export function App() {
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
         <Route path="update" element={<UpdatePage />} />
+        <Route path="voicelab" element={<VoicelabPage />} />
+        <Route path="voicelab/runs/:id" element={<VoicelabRunPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -10,15 +10,27 @@ import {
   PERSONA_MAX_FILE_BYTES,
   personaHistorySchema,
   releasesSchema,
+  voicelabVariantsSchema,
   type AdminResult,
   type PersonaHistory,
   type Releases,
+  type VoicelabVariants,
 } from './admin-contracts.js';
 import { z } from 'zod';
 import { err, ok, type Result } from './result.js';
+import {
+  blindReportSchema,
+  voicelabKeySchema,
+  voicelabMetricsSchema,
+  type BlindReport,
+  type VoicelabKey,
+  type VoicelabMetrics,
+} from './voicelab-report.js';
 
 /** Largest index.json or result file read (they are small; anything bigger is not root's). */
 const MAX_META_BYTES = 1024 * 1024;
+/** Largest voicelab run file read (a report holds every reply of every variant). */
+const MAX_VOICELAB_BYTES = 32 * 1024 * 1024;
 
 /** One persona file with its content. */
 export interface PersonaFile {
@@ -55,7 +67,34 @@ export type AdminFsError =
   | { code: 'bad_id'; message: string }
   | { code: 'result_invalid'; message: string }
   | { code: 'releases_invalid'; message: string }
+  | { code: 'voicelab_invalid'; message: string }
   | { code: 'io'; message: string };
+
+/** The HTTP status for an {@link AdminFsError}: root's file unreadable is a bad gateway. */
+export function adminFsErrorStatus(e: AdminFsError): number {
+  switch (e.code) {
+    case 'bad_id':
+      return 400;
+    case 'unknown_history':
+      return 404;
+    case 'history_invalid':
+    case 'result_invalid':
+    case 'releases_invalid':
+    case 'voicelab_invalid':
+      return 502;
+    case 'persona_dir_missing':
+      return 503;
+    case 'io':
+      return 500;
+  }
+}
+
+/** The files of a finished voicelab run, by what they hold. */
+export interface VoicelabRunFiles {
+  report: BlindReport;
+  key: VoicelabKey;
+  metrics: VoicelabMetrics;
+}
 
 /**
  * Reads the live persona, root's persona history, root's release list and root's request
@@ -73,6 +112,16 @@ export interface AdminFiles {
   readResult(id: string): Promise<Result<AdminResult | null, AdminFsError>>;
   /** Root's release list (`releases.json`), or null while root has not written one. */
   readReleases(): Promise<Result<Releases | null, AdminFsError>>;
+  /** The voicelab variants root allows (`voicelab/variants.json`), or null while there is none. */
+  readVoicelabVariants(): Promise<Result<VoicelabVariants | null, AdminFsError>>;
+  /**
+   * One file of a finished voicelab run (`voicelab/<request id>/<kind>.json`), or null while
+   * root has not published it. The id must be a request id.
+   */
+  readVoicelabFile<K extends keyof VoicelabRunFiles>(
+    id: string,
+    kind: K,
+  ): Promise<Result<VoicelabRunFiles[K] | null, AdminFsError>>;
 }
 
 type ReadError = 'missing' | 'symlink' | 'not_regular' | 'too_large' | 'io';
@@ -257,6 +306,12 @@ export function createApiLiveReader(deps: {
   };
 }
 
+const voicelabSchemas: { [K in keyof VoicelabRunFiles]: z.ZodType<VoicelabRunFiles[K]> } = {
+  report: blindReportSchema,
+  key: voicelabKeySchema,
+  metrics: voicelabMetricsSchema,
+};
+
 /** Creates {@link AdminFiles}: the live persona from `readLive`, history and results from root's admin dir. */
 export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader }): AdminFiles {
   const { adminDir } = deps;
@@ -327,6 +382,68 @@ export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader 
         return err({
           code: 'releases_invalid',
           message: 'The release list does not match the contract.',
+        });
+      return ok(parsed.data);
+    },
+
+    async readVoicelabVariants() {
+      const r = await readRegularFile(join(adminDir, 'voicelab', 'variants.json'), MAX_META_BYTES);
+      if (!r.ok) {
+        if (r.error === 'missing') return ok(null);
+        return err({
+          code: 'voicelab_invalid',
+          message: `The voicelab variant list could not be read (${r.error}).`,
+        });
+      }
+      let json: unknown;
+      try {
+        json = JSON.parse(r.value.buf.toString('utf8'));
+      } catch {
+        return err({ code: 'voicelab_invalid', message: 'The voicelab variant list is not JSON.' });
+      }
+      const parsed = voicelabVariantsSchema.safeParse(json);
+      if (!parsed.success)
+        return err({
+          code: 'voicelab_invalid',
+          message: 'The voicelab variant list does not match the contract.',
+        });
+      return ok(parsed.data);
+    },
+
+    async readVoicelabFile(id, kind) {
+      if (!ADMIN_REQUEST_ID.test(id)) return err({ code: 'bad_id', message: 'Not a request id.' });
+      const dir = join(adminDir, 'voicelab', id);
+      // The run directory itself must not be a symlink (O_NOFOLLOW guards only the file).
+      try {
+        const st = await lstat(dir);
+        if (!st.isDirectory())
+          return err({
+            code: 'voicelab_invalid',
+            message: 'The run directory is not a directory.',
+          });
+      } catch (e) {
+        if (errnoCode(e) === 'ENOENT') return ok(null);
+        return err({ code: 'io', message: 'The run directory could not be read.' });
+      }
+      const r = await readRegularFile(join(dir, `${kind}.json`), MAX_VOICELAB_BYTES);
+      if (!r.ok) {
+        if (r.error === 'missing') return ok(null);
+        return err({
+          code: 'voicelab_invalid',
+          message: `The run's ${kind} file could not be read (${r.error}).`,
+        });
+      }
+      let json: unknown;
+      try {
+        json = JSON.parse(r.value.buf.toString('utf8'));
+      } catch {
+        return err({ code: 'voicelab_invalid', message: `The run's ${kind} file is not JSON.` });
+      }
+      const parsed = voicelabSchemas[kind].safeParse(json);
+      if (!parsed.success)
+        return err({
+          code: 'voicelab_invalid',
+          message: `The run's ${kind} file is not in the expected form.`,
         });
       return ok(parsed.data);
     },

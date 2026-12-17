@@ -5,6 +5,7 @@ import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { enrolmentSchema, setupDoneSchema, type Enrolment } from '../lib/schemas';
 import { AuthFrame } from './login';
+import { groupSecret, RecoveryCodes } from '../components/recovery-codes';
 
 const MIN_PASSWORD = 12;
 
@@ -13,11 +14,6 @@ function takeTokenFromHash(): string {
   const token = decodeURIComponent(window.location.hash.replace(/^#/, ''));
   if (token !== '') window.history.replaceState(null, '', window.location.pathname);
   return token;
-}
-
-/** Groups a base32 secret in fours for typing. */
-function groupSecret(s: string): string {
-  return s.replace(/(.{4})/g, '$1 ').trim();
 }
 
 /**
@@ -101,24 +97,8 @@ export function SetupPage() {
           Each code works once, in place of an authenticator code, for confirming admin actions.
           They are shown <strong>only now</strong>: store them somewhere safe.
         </p>
-        <ol className="mb-4 grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-5">
-          {codes.map((c) => (
-            <li
-              key={c}
-              className="rounded-md bg-zinc-100 px-2 py-1.5 text-center select-all dark:bg-zinc-800"
-            >
-              {c}
-            </li>
-          ))}
-        </ol>
-        <div className="mb-4 flex gap-2">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void navigator.clipboard.writeText(codes.join('\n'))}
-          >
-            Copy all
-          </button>
+        <div className="mb-4">
+          <RecoveryCodes codes={codes} />
         </div>
         <label className="mb-4 flex items-center gap-2">
           <input

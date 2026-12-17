@@ -23,6 +23,10 @@ import { TurnsTable } from '../src/components/turns';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
 import { UpdateProgressBody } from '../src/components/update-progress';
 import { initialProgress } from '../src/lib/update-progress';
+import { RunProgressBody } from '../src/components/voicelab-new-run';
+import { RankingList, SituationView } from '../src/components/voicelab-rate';
+import { ResultsView, VoicelabRunsTable } from '../src/components/voicelab-results';
+import type { ReportSituation, VoicelabResults, VoicelabRun } from '../src/lib/voicelab';
 import type { AdminRequest } from '../src/lib/persona';
 import type {
   ActivityEntry,
@@ -439,6 +443,96 @@ const updateRequest = (status: 'running' | 'failed'): AdminRequest => ({
   hint: evil(),
 });
 
+const situation = (): ReportSituation => ({
+  id: evil(),
+  date: evil(),
+  time: evil(),
+  turn: evil(),
+  lookFor: evil(),
+  history: [
+    { from: 'person', text: evil(), at: evil() },
+    { from: 'yuki', text: evil(), at: null },
+  ],
+  reference: evil(),
+  cells: [
+    { label: evil(), reply: evil(), mood: evil(), expression: evil(), failed: false },
+    { label: evil(), reply: evil(), mood: null, expression: null, failed: true },
+  ],
+});
+
+const voicelabResult = (status: 'running' | 'applied' | 'failed'): AdminRequest => ({
+  id: evil(),
+  action: 'voicelab_run',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  summary: { span: evil(), variants: [evil(), evil()] },
+  result: {
+    id: evil(),
+    action: 'voicelab_run',
+    status,
+    code: evil(),
+    message: evil(),
+    processedAt: '2026-12-15T10:00:30.000Z',
+    voicelab: {
+      turns: 3,
+      estimate: { calls: 9, usd: 0.4, unpriced: [evil(), evil()] },
+      run: evil(),
+      costUsd: 0.3,
+    },
+  },
+  resultError: null,
+  hint: evil(),
+});
+
+const voicelabRun = (status: VoicelabRun['status']): VoicelabRun => ({
+  id: evil(),
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  params: {
+    from: evil(),
+    to: evil(),
+    variants: [evil(), evil()],
+    samples: 2,
+    maxUsd: 2,
+    personaFiles: [evil()],
+  },
+  result: voicelabResult(status === 'pending' ? 'running' : 'failed').result,
+  resultError: { code: evil(), message: evil() },
+  hint: evil(),
+  report: status === 'applied' ? { situations: 2 } : null,
+  reportError: status === 'failed' ? { code: evil(), message: evil() } : null,
+  rated: 2,
+});
+
+const results = (): VoicelabResults => ({
+  run: evil(),
+  variants: [
+    {
+      variant: evil(),
+      model: evil(),
+      avgRank: 1.5,
+      wins: 1,
+      situations: 2,
+      avgChars: 40,
+      askShare: 0.25,
+      newTopicShare: null,
+    },
+  ],
+  situations: [
+    {
+      id: evil(),
+      date: evil(),
+      time: evil(),
+      turn: evil(),
+      note: evil(),
+      order: [
+        { rank: 1, label: evil(), variant: evil(), sample: 0 },
+        { rank: 2, label: evil(), variant: evil(), sample: 1 },
+      ],
+    },
+  ],
+});
+
 /** Every component that shows data from yuki-core, from the web or from a login attempt. */
 const RENDERERS: [string, () => ReactElement][] = [
   ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
@@ -536,6 +630,55 @@ const RENDERERS: [string, () => ReactElement][] = [
     ),
   ],
   [
+    'SituationView (reference shown)',
+    () => (
+      <SituationView situation={situation()} showReference onToggleReference={() => undefined} />
+    ),
+  ],
+  [
+    'SituationView (reference folded)',
+    () => (
+      <SituationView
+        situation={situation()}
+        showReference={false}
+        onToggleReference={() => undefined}
+      />
+    ),
+  ],
+  [
+    'RankingList',
+    () => {
+      const s = situation();
+      return (
+        <RankingList
+          cells={s.cells}
+          order={s.cells.map((c) => c.label)}
+          onAction={() => undefined}
+        />
+      );
+    },
+  ],
+  ['ResultsView', () => <ResultsView results={results()} />],
+  [
+    'VoicelabRunsTable',
+    () => (
+      <VoicelabRunsTable
+        items={[voicelabRun('applied'), voicelabRun('pending'), voicelabRun('failed')]}
+      />
+    ),
+  ],
+  [
+    'RunProgressBody',
+    () => (
+      <>
+        <RunProgressBody request={voicelabResult('running')} />
+        <RunProgressBody request={voicelabResult('applied')} />
+        <RunProgressBody request={voicelabResult('failed')} />
+      </>
+    ),
+  ],
+  ['RequestOutcome (voicelab)', () => <RequestOutcome request={voicelabResult('failed')} />],
+  [
     'SessionsTable',
     () => (
       <SessionsTable
@@ -558,6 +701,28 @@ describe('untrusted content is rendered inert', () => {
   it('shows the payload text escaped, not as markup', () => {
     const html = render(<TextBlock text={'<script>alert("xss")</script>'} />);
     expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+  });
+
+  it('keeps what she actually said folded until asked for', () => {
+    const s = { ...situation(), reference: 'the real reply' };
+    const folded = render(
+      <SituationView situation={s} showReference={false} onToggleReference={() => undefined} />,
+    );
+    expect(folded).not.toContain('the real reply');
+    expect(folded).toContain('aria-expanded="false"');
+    const shown = render(
+      <SituationView situation={s} showReference onToggleReference={() => undefined} />,
+    );
+    expect(shown).toContain('the real reply');
+  });
+
+  it('marks voicelab results as unblinded and links runs by encoded id only', () => {
+    expect(render(<ResultsView results={results()} />)).toContain('unblinded');
+    const html = render(
+      <VoicelabRunsTable items={[{ ...voicelabRun('applied'), id: 'javascript:alert(1)' }]} />,
+    );
+    expect(html).toContain('href="/voicelab/runs/javascript%3Aalert(1)"');
+    expect(html).not.toContain('href="javascript:');
   });
 
   it('builds run links from ids only, encoded', () => {

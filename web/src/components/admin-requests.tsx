@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getJson } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatUsd } from '../lib/format';
 import {
   adminRequestListSchema,
   adminRequestSchema,
@@ -29,6 +29,8 @@ const ACTION_LABEL: Record<string, string> = {
   persona_rollback: 'Persona rollback',
   update: 'Update',
   refresh_releases: 'Release check',
+  voicelab_estimate: 'Voicelab estimate',
+  voicelab_run: 'Voicelab run',
 };
 
 /** A readable name for an admin action. */
@@ -71,7 +73,11 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
         <p className="text-zinc-600 dark:text-zinc-400">
           {request.action === 'refresh_releases'
             ? 'Waiting for the server to fetch the release list (usually within seconds).'
-            : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+            : request.action === 'voicelab_estimate'
+              ? 'Waiting for the server to count the calls (usually within a minute).'
+              : request.action === 'voicelab_run'
+                ? 'Waiting for the server to start the run.'
+                : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && (
@@ -83,33 +89,37 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             <span className="font-mono text-xs text-zinc-500">{r.code}</span> {r.message}
           </p>
           {r.action === 'update' && <UpdateDetails result={r} />}
-          {r.status === 'applied' && r.action !== 'update' && r.action !== 'refresh_releases' && (
-            <>
-              {r.changed !== undefined && r.changed.length > 0 && (
-                <p>
-                  Written: <span className="font-mono text-xs">{r.changed.join(', ')}</span>
-                </p>
-              )}
-              {r.removed !== undefined && r.removed.length > 0 && (
-                <p>
-                  Removed: <span className="font-mono text-xs">{r.removed.join(', ')}</span>
-                </p>
-              )}
-              {r.historyId !== undefined && (
+          {r.voicelab !== undefined && <VoicelabDetails result={r} />}
+          {r.status === 'applied' &&
+            r.action !== 'update' &&
+            r.action !== 'refresh_releases' &&
+            !r.action.startsWith('voicelab_') && (
+              <>
+                {r.changed !== undefined && r.changed.length > 0 && (
+                  <p>
+                    Written: <span className="font-mono text-xs">{r.changed.join(', ')}</span>
+                  </p>
+                )}
+                {r.removed !== undefined && r.removed.length > 0 && (
+                  <p>
+                    Removed: <span className="font-mono text-xs">{r.removed.join(', ')}</span>
+                  </p>
+                )}
+                {r.historyId !== undefined && (
+                  <p className="text-zinc-600 dark:text-zinc-400">
+                    The previous version was saved as{' '}
+                    <span className="font-mono text-xs">{r.historyId}</span> (History tab).
+                  </p>
+                )}
                 <p className="text-zinc-600 dark:text-zinc-400">
-                  The previous version was saved as{' '}
-                  <span className="font-mono text-xs">{r.historyId}</span> (History tab).
+                  {r.restarted === true
+                    ? 'Yuki is restarting with the new persona.'
+                    : r.restarted === false
+                      ? 'Yuki was not restarted; restart the daemon to load the new persona.'
+                      : 'Yuki restarts to load the new persona.'}
                 </p>
-              )}
-              <p className="text-zinc-600 dark:text-zinc-400">
-                {r.restarted === true
-                  ? 'Yuki is restarting with the new persona.'
-                  : r.restarted === false
-                    ? 'Yuki was not restarted; restart the daemon to load the new persona.'
-                    : 'Yuki restarts to load the new persona.'}
-              </p>
-            </>
-          )}
+              </>
+            )}
           {r.problems !== undefined && r.problems.length > 0 && (
             <ul className="list-disc pl-5 font-mono text-xs text-red-700 dark:text-red-300">
               {r.problems.map((p, i) => (
@@ -120,6 +130,35 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The voicelab part of a result: turns, the estimate and the cost. Every value is text. */
+export function VoicelabDetails({ result }: { result: AdminResult }) {
+  const v = result.voicelab;
+  if (v === undefined) return null;
+  return (
+    <ul className="flex flex-col gap-0.5 text-zinc-700 dark:text-zinc-300">
+      {v.turns !== undefined && <li>Turns: {v.turns}</li>}
+      {v.estimate !== undefined && (
+        <li>
+          Estimate: {v.estimate.calls} calls, about {formatUsd(v.estimate.usd)}
+          {v.estimate.unpriced.length > 0 && (
+            <span className="text-amber-700 dark:text-amber-300">
+              {' '}
+              (no price for:{' '}
+              <span className="font-mono text-xs">{v.estimate.unpriced.join(', ')}</span>)
+            </span>
+          )}
+        </li>
+      )}
+      {v.costUsd !== undefined && <li>Spent: {formatUsd(v.costUsd)}</li>}
+      {v.run !== undefined && (
+        <li>
+          Run: <span className="font-mono text-xs">{v.run}</span>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -291,6 +330,12 @@ export function RequestsTable({
               )}
               {r.summary.tag !== undefined && (
                 <div className="font-mono text-xs">to {r.summary.tag}</div>
+              )}
+              {r.summary.span !== undefined && <div className="text-xs">{r.summary.span}</div>}
+              {r.summary.variants !== undefined && (
+                <div className="truncate font-mono text-xs" title={r.summary.variants.join(', ')}>
+                  {r.summary.variants.join(', ')}
+                </div>
               )}
               {r.summary.note !== undefined && (
                 <div className="truncate text-xs text-zinc-500" title={r.summary.note}>

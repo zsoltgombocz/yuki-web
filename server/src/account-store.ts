@@ -29,6 +29,16 @@ export interface AccountStore {
     recoveryCodeHashes: readonly string[];
     now: number;
   }): void;
+  /**
+   * Replaces the TOTP secret (a new authenticator device): the last accepted step becomes the
+   * step the new device confirmed with, and the recovery codes are replaced. The password stays.
+   */
+  replaceTotp(input: {
+    totpSecret: string;
+    totpLastStep: number;
+    recoveryCodeHashes: readonly string[];
+    now: number;
+  }): void;
   /** Records the outcome of a login attempt. */
   setLoginState(state: { failedStreak: number; lockedUntil: number | null; now: number }): void;
   /** Stores the last accepted TOTP step. */
@@ -74,6 +84,16 @@ export function createAccountStore(deps: { db: Db }): AccountStore {
           `INSERT INTO account (id, password_hash, totp_secret, totp_last_step, failed_streak, locked_until, created_at, updated_at)
            VALUES (1, ?, ?, NULL, 0, NULL, ?, ?)`,
         ).run(passwordHash, totpSecret, now, now);
+        db.prepare('DELETE FROM recovery_codes').run();
+        const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
+        for (const h of recoveryCodeHashes) ins.run(h);
+      })();
+    },
+    replaceTotp({ totpSecret, totpLastStep, recoveryCodeHashes, now }) {
+      db.transaction(() => {
+        db.prepare(
+          'UPDATE account SET totp_secret = ?, totp_last_step = ?, updated_at = ? WHERE id = 1',
+        ).run(totpSecret, totpLastStep, now);
         db.prepare('DELETE FROM recovery_codes').run();
         const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
         for (const h of recoveryCodeHashes) ins.run(h);

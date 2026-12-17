@@ -94,6 +94,30 @@ export async function postJson<S extends z.ZodType>(
   return parsed.data;
 }
 
+/** PUTs JSON with the CSRF header and validates the answer. */
+export async function putJson<S extends z.ZodType>(
+  path: string,
+  body: unknown,
+  schema: S,
+  csrfToken?: string,
+): Promise<z.infer<S>> {
+  const res = await fetch(path, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      ...(csrfToken !== undefined ? { 'x-csrf-token': csrfToken } : {}),
+    },
+    body: JSON.stringify(body ?? {}),
+  });
+  if (res.status === 401) onUnauthorized?.();
+  if (!res.ok) throw await toError(res);
+  const parsed = schema.safeParse(await res.json());
+  if (!parsed.success) throw new ApiError(res.status, 'bad_response', 'Unexpected response.');
+  return parsed.data;
+}
+
 /** A readable message for any thrown value. */
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.message;

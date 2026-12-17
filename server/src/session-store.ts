@@ -39,6 +39,8 @@ export interface SessionStore {
   revokeId(id: string): boolean;
   /** Ends every session. @returns how many. */
   revokeAll(): number;
+  /** Ends every session except the one with this cookie value. @returns how many. */
+  revokeOthers(token: string): number;
   /** Live sessions, newest activity first. */
   list(): SessionInfo[];
   /** Checks a CSRF header value against the session's token in constant time. */
@@ -128,6 +130,9 @@ export function createSessionStore(deps: { db: Db; clock: Clock }): SessionStore
     },
     revokeAll() {
       return db.prepare('DELETE FROM sessions').run().changes;
+    },
+    revokeOthers(token) {
+      return db.prepare('DELETE FROM sessions WHERE id_hash <> ?').run(sha256Hex(token)).changes;
     },
     list() {
       sweep(clock.now());

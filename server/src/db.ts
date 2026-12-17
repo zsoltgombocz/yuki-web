@@ -45,6 +45,19 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX login_audit_time ON login_audit (time DESC);
     `,
   },
+  {
+    version: 2,
+    sql: `
+      CREATE TABLE voicelab_ratings (
+        request_id TEXT NOT NULL,
+        situation TEXT NOT NULL,
+        ordering TEXT NOT NULL,
+        note TEXT,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (request_id, situation)
+      );
+    `,
+  },
 ];
 
 /**

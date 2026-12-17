@@ -19,6 +19,8 @@ export const LOCKOUT_MS = 15 * 60 * 1000;
 export const RECOVERY_CODE_COUNT = 10;
 /** How long a started enrolment (secret shown, not yet confirmed) stays valid. */
 const ENROLMENT_TTL_MS = 30 * 60 * 1000;
+/** How long a started authenticator change (new secret shown, not yet confirmed) stays valid. */
+export const TOTP_CHANGE_TTL_MS = 10 * 60 * 1000;
 const MAX_PASSWORD_LENGTH = 1024;
 
 /** Who is asking (for the audit and rate limits). */
@@ -45,6 +47,27 @@ export type SetupError =
 
 /** Why a TOTP step-up failed. */
 export type StepUpError = 'no_account' | 'bad_code' | 'rate_limited';
+
+/** Why a step of an authenticator change failed. */
+export type TotpChangeError =
+  | { code: 'rate_limited'; retryAfterSeconds: number }
+  | { code: 'no_account' }
+  | { code: 'wrong_password' }
+  /** The current code (or recovery code) is wrong or was already used. */
+  | { code: 'bad_code' }
+  /** The change expired, was replaced, or belongs to another session. */
+  | { code: 'unknown_enrolment' }
+  /** The code from the new device does not match. */
+  | { code: 'bad_totp' };
+
+/** A started authenticator change: show the new secret, then confirm with a code from the new device. */
+export interface TotpChangeStart {
+  enrolmentId: string;
+  secret: string;
+  otpauthUri: string;
+  /** When the change expires (ms). */
+  expiresAt: number;
+}
 
 /** A started TOTP enrolment: show the QR code and the secret, then confirm with a code. */
 export interface Enrolment {
@@ -85,6 +108,24 @@ export interface AuthService {
     meta: ClientMeta,
     purpose?: string,
   ): Result<{ method: 'totp' | 'recovery' }, StepUpError>;
+  /**
+   * Starts replacing the authenticator: checks the password and a current code (or a recovery
+   * code, replay-protected like a step-up), then creates a new secret bound to this session for
+   * {@link TOTP_CHANGE_TTL_MS}. Nothing changes until {@link totpChangeComplete}.
+   */
+  totpChangeBegin(
+    input: { password: string; code: string; sessionId: string },
+    meta: ClientMeta,
+  ): Promise<Result<TotpChangeStart, TotpChangeError>>;
+  /**
+   * Finishes the change with a code from the new device: replaces the secret, regenerates the
+   * recovery codes and ends every other session (the one with `keepToken` stays).
+   * @returns the new recovery codes, shown once.
+   */
+  totpChangeComplete(
+    input: { enrolmentId: string; code: string; sessionId: string; keepToken: string },
+    meta: ClientMeta,
+  ): Result<{ recoveryCodes: string[]; sessionsEnded: number }, TotpChangeError>;
 }
 
 /** Dependencies of {@link createAuthService}. */
@@ -123,6 +164,8 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   const { clock, accounts, sessions, audit, setupToken, logger } = deps;
   const issuer = deps.issuer ?? 'Yuki web';
   const enrolments = new Map<string, { secret: string; createdAt: number }>();
+  /** Started authenticator changes by id; at most one per session. */
+  const changes = new Map<string, { secret: string; createdAt: number; sessionId: string }>();
 
   const record = (
     event: Parameters<AuditStore['record']>[0]['event'],
@@ -141,6 +184,42 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   const pruneEnrolments = (now: number): void => {
     for (const [id, e] of enrolments)
       if (e.createdAt + ENROLMENT_TTL_MS <= now) enrolments.delete(id);
+  };
+
+  const pruneChanges = (now: number): void => {
+    for (const [id, c] of changes) if (c.createdAt + TOTP_CHANGE_TTL_MS <= now) changes.delete(id);
+  };
+
+  /**
+   * Checks a current TOTP code (a time step later than any accepted before) or an unused
+   * recovery code, and uses it up. The code itself is never recorded.
+   */
+  const useCode = (
+    code: string,
+    now: number,
+  ): { ok: true; method: 'totp' | 'recovery'; detail: string } | { ok: false; failure: string } => {
+    const account = accounts.get();
+    if (account === null) return { ok: false, failure: 'no account' };
+    const clean = code.trim();
+    if (/^\d{6}$/.test(clean.replace(/\s/g, ''))) {
+      const step = verifyTotp(account.totpSecret, clean, now);
+      if (step !== null && (account.totpLastStep === null || step > account.totpLastStep)) {
+        accounts.setTotpLastStep(step, now);
+        return { ok: true, method: 'totp', detail: 'totp' };
+      }
+      return { ok: false, failure: step !== null ? 'code already used' : 'wrong code' };
+    }
+    if (
+      clean.length >= 10 &&
+      clean.length <= 20 &&
+      accounts.useRecoveryCode(hashRecoveryCode(clean), now)
+    )
+      return {
+        ok: true,
+        method: 'recovery',
+        detail: `recovery code (${accounts.remainingRecoveryCodes()} left)`,
+      };
+    return { ok: false, failure: 'wrong code' };
   };
 
   return {
@@ -276,30 +355,94 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         record('rate_limited', meta, `step-up${why}`);
         return err('rate_limited');
       }
-      const account = accounts.get();
-      if (account === null) return err('no_account');
-      const now = clock.now();
-      const clean = code.trim();
-      let failure = 'wrong code';
-      if (/^\d{6}$/.test(clean.replace(/\s/g, ''))) {
-        const step = verifyTotp(account.totpSecret, clean, now);
-        if (step !== null && (account.totpLastStep === null || step > account.totpLastStep)) {
-          accounts.setTotpLastStep(step, now);
-          record('step_up', meta, `totp${why}`);
-          return ok({ method: 'totp' });
-        }
-        if (step !== null) failure = 'code already used';
-      } else if (
-        clean.length >= 10 &&
-        clean.length <= 20 &&
-        accounts.useRecoveryCode(hashRecoveryCode(clean), now)
-      ) {
-        record('step_up', meta, `recovery code${why} (${accounts.remainingRecoveryCodes()} left)`);
-        return ok({ method: 'recovery' });
+      if (accounts.get() === null) return err('no_account');
+      const used = useCode(code, clock.now());
+      if (used.ok) {
+        record('step_up', meta, `${used.detail}${why}`);
+        return ok({ method: used.method });
       }
-      // The code itself is never recorded.
-      record('step_up_failure', meta, `${failure}${why}`);
+      record('step_up_failure', meta, `${used.failure}${why}`);
       return err('bad_code');
+    },
+
+    async totpChangeBegin(input, meta) {
+      const limited = deps.stepUpLimiter.hit(meta.client);
+      if (!limited.allowed) {
+        record('rate_limited', meta, 'authenticator change');
+        return err({ code: 'rate_limited', retryAfterSeconds: limited.retryAfterSeconds });
+      }
+      const account = accounts.get();
+      if (account === null) return err({ code: 'no_account' });
+      const good =
+        input.password.length > 0 &&
+        input.password.length <= MAX_PASSWORD_LENGTH &&
+        (await verifyPassword(input.password, account.passwordHash));
+      if (!good) {
+        record('totp_change_failure', meta, 'wrong password');
+        return err({ code: 'wrong_password' });
+      }
+      // Checked after the password, so a wrong password does not use up a good code.
+      const now = clock.now();
+      const used = useCode(input.code, now);
+      if (!used.ok) {
+        record('totp_change_failure', meta, used.failure);
+        return err({ code: 'bad_code' });
+      }
+      pruneChanges(now);
+      for (const [id, c] of changes) if (c.sessionId === input.sessionId) changes.delete(id);
+      while (changes.size >= 5) {
+        const first = changes.keys().next();
+        if (first.done === true) break;
+        changes.delete(first.value);
+      }
+      const secret = generateTotpSecret();
+      const enrolmentId = randomToken(16);
+      changes.set(enrolmentId, { secret, createdAt: now, sessionId: input.sessionId });
+      record('totp_change', meta, `started (confirmed with ${used.detail})`);
+      return ok({
+        enrolmentId,
+        secret,
+        otpauthUri: otpauthUri(secret, 'owner', issuer),
+        expiresAt: now + TOTP_CHANGE_TTL_MS,
+      });
+    },
+
+    totpChangeComplete(input, meta) {
+      const limited = deps.stepUpLimiter.hit(meta.client);
+      if (!limited.allowed) {
+        record('rate_limited', meta, 'authenticator change');
+        return err({ code: 'rate_limited', retryAfterSeconds: limited.retryAfterSeconds });
+      }
+      if (accounts.get() === null) return err({ code: 'no_account' });
+      const now = clock.now();
+      pruneChanges(now);
+      const change = changes.get(input.enrolmentId);
+      if (change?.sessionId !== input.sessionId) {
+        record('totp_change_failure', meta, 'unknown or expired change');
+        return err({ code: 'unknown_enrolment' });
+      }
+      const step = verifyTotp(change.secret, input.code, now);
+      if (step === null) {
+        // The change stays open: the next code from the new device can still finish it.
+        record('totp_change_failure', meta, 'wrong code from the new authenticator');
+        return err({ code: 'bad_totp' });
+      }
+      changes.delete(input.enrolmentId);
+      const recoveryCodes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
+      accounts.replaceTotp({
+        totpSecret: change.secret,
+        totpLastStep: step,
+        recoveryCodeHashes: recoveryCodes.map(hashRecoveryCode),
+        now,
+      });
+      const sessionsEnded = sessions.revokeOthers(input.keepToken);
+      record(
+        'totp_change',
+        meta,
+        `authenticator replaced, new recovery codes, ${sessionsEnded} other sessions ended`,
+      );
+      logger.info('authenticator replaced', { sessionsEnded });
+      return ok({ recoveryCodes, sessionsEnded });
     },
   };
 }

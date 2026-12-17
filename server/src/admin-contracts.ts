@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.7.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.8.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
- * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json` and
- * `releases.schema.json`. A test checks this mirror against the copied JSON Schemas. Root
+ * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
+ * `releases.schema.json`, `voicelab-params.schema.json` and `voicelab-variants.schema.json`. A test checks this mirror against the copied JSON Schemas. Root
  * re-validates every request; this is the web's own gate.
  */
 
@@ -21,6 +21,16 @@ export const ADMIN_REQUEST_ID =
 export const PERSONA_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 /** A release tag, e.g. `v0.3.0`. */
 export const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
+/** A local time of a voicelab span, `YYYY-MM-DD HH:MM`. */
+export const VOICELAB_LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+/** A voicelab variant id. */
+export const VOICELAB_VARIANT_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
+/** Most variants in one voicelab run. */
+export const VOICELAB_MAX_VARIANTS = 6;
+/** Most samples per variant and turn. */
+export const VOICELAB_MAX_SAMPLES = 3;
+/** Highest spend cap of one voicelab run, in USD. */
+export const VOICELAB_MAX_USD = 20;
 /** Most files in one `persona_apply`. */
 export const PERSONA_MAX_FILES = 20;
 /** Longest note of a `persona_apply`. */
@@ -64,6 +74,8 @@ export const adminActionSchema = z.enum([
   'persona_rollback',
   'update',
   'refresh_releases',
+  'voicelab_estimate',
+  'voicelab_run',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -95,6 +107,7 @@ export const adminResultCodeSchema = z.enum([
   'busy',
   'update_failed',
   'rolled_back',
+  'voicelab_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -121,6 +134,18 @@ export const adminResultSchema = z.strictObject({
   doctor: z.strictObject({ passed: z.number().int(), failed: z.array(z.string()) }).optional(),
   /** update: the previous release was restored. */
   rolledBack: z.boolean().optional(),
+  /** voicelab_estimate / voicelab_run: the estimate and the run. */
+  voicelab: z
+    .strictObject({
+      turns: z.number().int().optional(),
+      estimate: z
+        .strictObject({ calls: z.number().int(), usd: z.number(), unpriced: z.array(z.string()) })
+        .optional(),
+      /** The run's name; its files are in `<admin_dir>/voicelab/<request id>/`. */
+      run: z.string().optional(),
+      costUsd: z.number().optional(),
+    })
+    .optional(),
 });
 export type AdminResult = z.infer<typeof adminResultSchema>;
 
@@ -161,3 +186,26 @@ export const releasesSchema = z.strictObject({
   error: z.string().optional(),
 });
 export type Releases = z.infer<typeof releasesSchema>;
+
+/**
+ * `voicelab_estimate` / `voicelab_run` params: a replay of the owner's DM over one local day
+ * with the chosen variants, and optionally persona files that replace the live ones for this
+ * run only.
+ */
+export const voicelabParamsSchema = z.strictObject({
+  /** Local time. */
+  from: z.string().regex(VOICELAB_LOCAL_TIME),
+  to: z.string().regex(VOICELAB_LOCAL_TIME),
+  variants: z.array(z.string().regex(VOICELAB_VARIANT_ID)).min(1).max(VOICELAB_MAX_VARIANTS),
+  samples: z.number().int().min(1).max(VOICELAB_MAX_SAMPLES),
+  /** Spend cap of the run. */
+  maxUsd: z.number().positive().max(VOICELAB_MAX_USD),
+  persona: z.array(personaFileSchema).max(PERSONA_MAX_FILES).optional(),
+});
+export type VoicelabParams = z.infer<typeof voicelabParamsSchema>;
+
+/** `<admin_dir>/voicelab/variants.json`: the voicelab variants a run may use. */
+export const voicelabVariantsSchema = z.strictObject({
+  variants: z.array(z.strictObject({ id: z.string(), model: z.string() })),
+});
+export type VoicelabVariants = z.infer<typeof voicelabVariantsSchema>;

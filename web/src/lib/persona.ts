@@ -85,6 +85,16 @@ export const adminResultSchema = z.object({
   steps: z.array(z.object({ name: z.string(), ok: z.boolean() })).optional(),
   doctor: z.object({ passed: z.number(), failed: z.array(z.string()) }).optional(),
   rolledBack: z.boolean().optional(),
+  voicelab: z
+    .object({
+      turns: z.number().optional(),
+      estimate: z
+        .object({ calls: z.number(), usd: z.number(), unpriced: z.array(z.string()) })
+        .optional(),
+      run: z.string().optional(),
+      costUsd: z.number().optional(),
+    })
+    .optional(),
 });
 export type AdminResult = z.infer<typeof adminResultSchema>;
 
@@ -98,6 +108,8 @@ export const adminRequestSchema = z.object({
     note: z.string().optional(),
     historyId: z.string().optional(),
     tag: z.string().optional(),
+    span: z.string().optional(),
+    variants: z.array(z.string()).optional(),
   }),
   result: adminResultSchema.nullable(),
   resultError: z.object({ code: z.string(), message: z.string() }).nullable(),

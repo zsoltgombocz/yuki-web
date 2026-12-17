@@ -17,8 +17,8 @@ yuki-core release (and the yuki-web release it pins) the same way, with automati
 
 ## Requirements
 
-- A host running yuki-core with contract **2.7.0 or later in the 2.x line**
-  (`yukiContract: ^2.7.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.8.0 or later in the 2.x line**
+  (`yukiContract: ^2.8.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -59,14 +59,14 @@ prints a new link; using it replaces the password and the authenticator and ends
 
 Set by systemd from `/etc/yuki/web.env` (written by `yukictl web enable`):
 
-| Variable         | Default             | Meaning                                                           |
-| ---------------- | ------------------- | ----------------------------------------------------------------- |
-| `YUKI_API_URL`   | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                    |
-| `YUKI_API_TOKEN` | (required)          | The owner token of the daemon's API (never sent onwards)          |
-| `YUKI_WEB_BIND`  | `127.0.0.1`         | One IP address to listen on (wildcards are refused)               |
-| `YUKI_WEB_PORT`  | `8790`              | The port                                                          |
-| `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, audit), `requests.db`, `setup-token` |
-| `YUKI_ADMIN_DIR` | (unset)             | Root's admin directory: request results, persona history          |
+| Variable         | Default             | Meaning                                                                              |
+| ---------------- | ------------------- | ------------------------------------------------------------------------------------ |
+| `YUKI_API_URL`   | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                                       |
+| `YUKI_API_TOKEN` | (required)          | The owner token of the daemon's API (never sent onwards)                             |
+| `YUKI_WEB_BIND`  | `127.0.0.1`         | One IP address to listen on (wildcards are refused)                                  |
+| `YUKI_WEB_PORT`  | `8790`              | The port                                                                             |
+| `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, audit, voicelab rankings), `requests.db`, `setup-token` |
+| `YUKI_ADMIN_DIR` | (unset)             | Root's admin directory: request results, persona history                             |
 
 The service runs as `yuki-web` with systemd hardening (read-only system, no capabilities, only
 `/var/lib/yuki-web` writable). The unit ships with yuki-core (`deploy/systemd/yuki-web.service`)
@@ -145,7 +145,8 @@ address without a TLS proxy in front.
 | Export           | A day or up to 31 days as one gzip JSON download, traces optional                         |
 | Persona          | Edit the persona files, review the diff, apply; history with rollback; admin requests     |
 | Update           | Installed versions, newer releases with their notes, update with progress and rollback    |
-| Account          | Login audit, sessions (end one or all), log out                                           |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results    |
+| Account          | Login audit, sessions (end one or all), log out, change the authenticator                 |
 
 The search box and the date range in the top bar filter the current page; every filter lives in
 the URL, so a filtered view can be bookmarked. Deep links: `/runs/<run id>` and
@@ -231,10 +232,66 @@ A `running` update gets no "processor not running" hint; after 30 minutes it poi
 update endpoints answer 503 `admin_not_configured`. Release notes, tags and codes are never
 logged; every update request, refusal and step-up is in the audit on the Account page.
 
+## Voicelab
+
+The Voicelab page replays a day of your DM with Yuki through other model variants (or an edited
+persona) and lets you rank the replies **blind**, so you can tell which variant sounds most like
+her without knowing which one wrote what. As with updates, **root does the work**: yuki-web files
+requests; root runs `yukictl voicelab job` as Yuki's user and publishes the finished run's files.
+
+1. **New run:** choose a day and a from/to time (server-local, on one day), the variants (from the
+   list root publishes in `YUKI_ADMIN_DIR/voicelab/variants.json`; up to 6), 1–3 samples per turn
+   and a **spend cap** (default 2 USD, at most 20). Every message you wrote in the span becomes a
+   turn; each variant answers it with the real history and only the memories from before it.
+   **Persona:** the live persona, or edited copies of its files for this run only (the persona
+   editor's file list; only the changed files are sent, and the live persona is never touched).
+2. **Estimate** files a `voicelab_estimate` request (no authenticator code: it spends nothing;
+   at most 6 per minute). The page shows the turns, the model calls and the approximate cost, warns
+   about models without a known price, and says when the estimate is above the cap.
+3. **Start run** opens the confirm dialog with the cost and the cap and needs your
+   **authenticator code**. yuki-web checks the params again (the span, the variants against
+   root's list, sizes) and refuses while another run waits or runs (`busy`). The cap is the run's
+   own budget: the run stops when it reaches it, and root refuses a run whose estimate is above
+   it before any call. A run takes minutes; the progress survives a reload in the same tab.
+4. **Rate:** one situation at a time: the time, the last lines before it (you and Yuki), your
+   turn, then the candidate replies labelled A, B, … in the report's own shuffled order. Rank them
+   best to worst by dragging, with the arrow buttons, or with Alt+↑/↓ on a focused reply, and add
+   an optional note. What Yuki actually said is folded away until you open it, so it does not
+   steer you. Rankings are stored in `web.db`; you can change them later.
+5. **Results** appear only when every situation is ranked: per variant the average rank (1 is
+   best), wins (situations where it was ranked first), the average reply length and the share of
+   replies that ask about you or open a new topic, and each situation's ranking with the variants
+   revealed. The page marks them as unblinded.
+
+**Privacy:** a run's report holds your private DM content. Root publishes `report.json`,
+`key.json` and `metrics.json` to `YUKI_ADMIN_DIR/voicelab/<request id>/`, readable only by root
+and the web's group; yuki-web shows them only to the signed-in owner, never sends the key before
+everything is rated, and never logs their content. Nothing leaves the server. Every estimate, run,
+refusal and step-up is in the audit on the Account page (without times or persona contents).
+Without `YUKI_ADMIN_DIR` the voicelab endpoints answer 503 `admin_not_configured`.
+
+## Account
+
+The Account page lists the login audit and the sessions (end one, or log out everywhere).
+
+**Change authenticator** moves the authenticator to a new device without the server:
+
+1. Confirm with your password and a code from the current authenticator (or a recovery code if
+   the old device is gone). The code is used up like a step-up; 5 attempts per minute.
+2. Scan the new QR code (or copy the secret) and enter a code from the new device. The new secret
+   is valid for 10 minutes and only in this browser session; until it is confirmed the old
+   authenticator keeps working.
+3. The new secret replaces the old one, **new recovery codes** are shown once (copy or download
+   them), and every other session is signed out. The old device and the old recovery codes no
+   longer work.
+
+Both steps (and every failure) are in the audit; passwords, codes and secrets never are. A lost
+password still needs `sudo yukictl web reset-password` on the server.
+
 ## Security model
 
 - **Login:** password only (the authenticator confirms admin actions: persona apply and rollback,
-  updates).
+  updates, voicelab runs, and changing the authenticator).
   5 attempts per minute per client address; after 10 failures in a row the account locks for 15
   minutes. Every login, failure and lockout is in the login audit on the Account page. Behind a
   reverse proxy all clients share the proxy's address, so the per-address limit acts as a global
@@ -243,13 +300,14 @@ logged; every update request, refusal and step-up is in the audit on the Account
   compared in constant time. Recovery codes and session tokens are stored hashed.
 - **Sessions:** 32 random bytes in the `__Host-yuki_session` cookie (`Secure`, `HttpOnly`,
   `SameSite=Strict`, `Path=/`), 12 hours idle and 7 days at most.
-- **Writes:** `POST` only, with a per-session CSRF token header and a same-origin request
+- **Writes:** `POST` (and `PUT` for voicelab rankings) only, with a per-session CSRF token header and a same-origin request
   (`Sec-Fetch-Site: same-origin`, or a matching `Origin`); anything else is refused with 403.
-- **Admin actions** (persona apply and rollback, update) also need a TOTP code (or a recovery code) every
+- **Admin actions** (persona apply and rollback, update, voicelab run) also need a TOTP code (or a recovery code) every
   time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
   (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
-  it again before anything changes. Asking root to fetch the release list again needs no code (it
-  changes nothing) but still the session, the CSRF token and a same-origin request.
+  it again before anything changes. Asking root to fetch the release list again or to estimate a
+  voicelab run needs no code (neither changes nor spends anything) but still the session, the
+  CSRF token and a same-origin request.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);
   anything else is 404, other methods 405.
@@ -260,7 +318,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.7.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.8.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.
@@ -290,6 +348,9 @@ locally, so after applying run the processor yourself in yuki-core (and restart 
 pnpm yukictl admin process-requests --config config/local.yaml
 ```
 
+The same applies to voicelab runs and estimates: run the processor yourself after filing one
+(it starts the job and, on a later run, publishes the finished run's files).
+
 ```bash
 pnpm check              # typecheck + lint + format check + tests
 pnpm test               # vitest
@@ -311,7 +372,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.7.0)
+contracts/       the yuki-core contract documents this version is built against (2.8.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```
@@ -323,10 +384,10 @@ release it targets); responses are validated with zod.
 
 Runtime (shipped in the tarball's `node_modules`):
 
-| Package          | Why                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `better-sqlite3` | `web.db` (account, sessions, audit) and `requests.db`: synchronous, like yuki-core |
-| `zod`            | Validation at every boundary (environment, request bodies, files, API responses)   |
+| Package          | Why                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `better-sqlite3` | `web.db` (account, sessions, audit, rankings) and `requests.db`: synchronous, like yuki-core |
+| `zod`            | Validation at every boundary (environment, request bodies, files, API responses)             |
 
 Everything else on the server is Node's standard library: `node:http`, `node:crypto` (scrypt,
 HMAC for TOTP), `fetch` for the proxy. Logging is a small JSON-lines logger, semver range checks

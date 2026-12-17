@@ -12,7 +12,7 @@ import {
   type AdminResult,
   type Releases,
 } from './admin-contracts.js';
-import type { AdminFiles, AdminFsError } from './admin-files.js';
+import { adminFsErrorStatus as fsErrorStatus, type AdminFiles } from './admin-files.js';
 import type { AuditStore } from './audit-store.js';
 import type { AuthService, ClientMeta } from './auth-service.js';
 import type { Clock } from './clock.js';
@@ -20,6 +20,8 @@ import { readJsonBody, sendError, sendJson } from './http-util.js';
 import type { Logger } from './logger.js';
 import { createRateLimiter, type RateLimiter } from './rate-limiter.js';
 import type { RequestStore, StoredRequest } from './request-store.js';
+import type { VoicelabRatingsStore } from './voicelab-ratings.js';
+import { createVoicelabRoutes, type AdminRequestOps } from './voicelab-routes.js';
 
 /** After this long without a result, a pending request gets a hint about the processor. */
 export const PENDING_HINT_AFTER_MS = 3 * 60 * 1000;
@@ -44,6 +46,12 @@ const PENDING_HINT =
 const RUNNING_HINT =
   'Still running after 30 minutes. Check `systemctl status yuki-update` and `journalctl -u yuki-update` on the server.';
 
+/** After this long `running`, a voicelab run gets a hint about its unit (long spans take a while). */
+export const VOICELAB_RUNNING_HINT_AFTER_MS = 2 * 60 * 60 * 1000;
+
+const VOICELAB_RUNNING_HINT =
+  'Still running after 2 hours. Check `systemctl status yuki-voicelab` and `journalctl -u yuki-voicelab` on the server.';
+
 /** Dependencies of {@link createAdminRoutes}. */
 export interface AdminRoutesDeps {
   clock: Clock;
@@ -53,15 +61,20 @@ export interface AdminRoutesDeps {
   requests: RequestStore;
   /** Null when YUKI_ADMIN_DIR is not set. */
   files: AdminFiles | null;
+  /** The owner's voicelab rankings (web.db). */
+  ratings: VoicelabRatingsStore;
   /** Limits release-list refresh requests; defaults to 1 per 30 s per client. */
   refreshLimiter?: RateLimiter;
+  /** Limits voicelab estimate requests; defaults to 6 per minute per client. */
+  estimateLimiter?: RateLimiter;
 }
 
 /**
  * The admin endpoints under `/admin/`: the persona editor's reads, apply and rollback requests
  * (TOTP step-up, written to `requests.db` for root), the history, root's release list, the
- * refresh and update requests, and the request status. The caller has already checked the
- * session and, for POST, the CSRF token and the origin.
+ * refresh and update requests, the voicelab runs and their ratings, and the request status. The
+ * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
+ * origin.
  */
 export interface AdminRoutes {
   handle(req: IncomingMessage, res: ServerResponse, url: URL, meta: ClientMeta): Promise<void>;
@@ -87,7 +100,15 @@ export interface RequestView {
   action: AdminAction;
   createdAt: string;
   status: RequestStatus;
-  summary: { files?: string[]; note?: string; historyId?: string; tag?: string };
+  summary: {
+    files?: string[];
+    note?: string;
+    historyId?: string;
+    tag?: string;
+    /** voicelab: `from – to` (local) and the variant ids. */
+    span?: string;
+    variants?: string[];
+  };
   result: AdminResult | null;
   resultError: { code: string; message: string } | null;
   hint: string | null;
@@ -98,6 +119,9 @@ const summarySchema = z.object({
   note: z.string().optional(),
   historyId: z.string().optional(),
   tag: z.string().regex(RELEASE_TAG).optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  variants: z.array(z.string()).optional(),
 });
 
 function summarize(params: string): RequestView['summary'] {
@@ -114,6 +138,10 @@ function summarize(params: string): RequestView['summary'] {
     ...(p.data.note !== undefined ? { note: p.data.note } : {}),
     ...(p.data.historyId !== undefined ? { historyId: p.data.historyId } : {}),
     ...(p.data.tag !== undefined ? { tag: p.data.tag } : {}),
+    ...(p.data.from !== undefined && p.data.to !== undefined
+      ? { span: `${p.data.from} – ${p.data.to.slice(11)}` }
+      : {}),
+    ...(p.data.variants !== undefined ? { variants: p.data.variants } : {}),
   };
 }
 
@@ -153,23 +181,6 @@ function issuesText(error: z.ZodError): string {
     .join('; ');
 }
 
-function fsErrorStatus(e: AdminFsError): number {
-  switch (e.code) {
-    case 'bad_id':
-      return 400;
-    case 'unknown_history':
-      return 404;
-    case 'history_invalid':
-    case 'result_invalid':
-    case 'releases_invalid':
-      return 502;
-    case 'persona_dir_missing':
-      return 503;
-    case 'io':
-      return 500;
-  }
-}
-
 /** Creates the {@link AdminRoutes}. */
 export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
   const { clock, logger, auth, audit, requests, files } = deps;
@@ -198,10 +209,14 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
           : Number.isFinite(created) && clock.now() - created > PENDING_HINT_AFTER_MS
             ? PENDING_HINT
             : null
-        : status === 'running' &&
-            Number.isFinite(processed) &&
-            clock.now() - processed > RUNNING_HINT_AFTER_MS
-          ? RUNNING_HINT
+        : status === 'running' && Number.isFinite(processed)
+          ? r.action === 'voicelab_run'
+            ? clock.now() - processed > VOICELAB_RUNNING_HINT_AFTER_MS
+              ? VOICELAB_RUNNING_HINT
+              : null
+            : clock.now() - processed > RUNNING_HINT_AFTER_MS
+              ? RUNNING_HINT
+              : null
           : null;
     return {
       id: r.id,
@@ -286,6 +301,17 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     }
     insertRequest(res, meta, action, params, detail);
   };
+
+  const ops: AdminRequestOps = { view, auditRefused, insertRequest, createRequest };
+  const voicelab = createVoicelabRoutes({
+    clock,
+    files,
+    requests,
+    ratings: deps.ratings,
+    ops,
+    estimateLimiter:
+      deps.estimateLimiter ?? createRateLimiter({ clock, limit: 6, windowMs: 60_000 }),
+  });
 
   /** Whether an update request is still waiting for root or running. */
   const updateInProgress = async (): Promise<boolean> => {
@@ -577,6 +603,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       const route = `${req.method ?? ''} ${url.pathname}`;
       if (await persona(req, res, route, meta)) return;
       if (await releases(req, res, route, meta)) return;
+      if (await voicelab(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
