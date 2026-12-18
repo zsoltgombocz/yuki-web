@@ -15,7 +15,6 @@ import {
 } from '../lib/update-progress';
 import { RequestOutcome } from './admin-requests';
 import { ErrorState } from './ui';
-import { usePersonaName } from '../lib/persona-name';
 
 /** Where the tracked update request's id is kept, so a reload or a new login resumes it. */
 const TRACKED_KEY = 'yuki-web.update-request';
@@ -141,7 +140,6 @@ export function UpdateProgressView({
 
 /** The view of an {@link UpdateProgress} (no fetching; tested directly). */
 export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; now: number }) {
-  const name = usePersonaName();
   return (
     <div className="flex flex-col gap-3">
       {s.phase === 'restarting' && (
@@ -156,8 +154,8 @@ export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; n
           <div>
             <p className="font-medium">The web is restarting…</p>
             <p>
-              {name} and the web restart during the update, so the connection is gone for a while.
-              This page reconnects by itself
+              Yuki-core and the web restart during the update, so the connection is gone for a
+              while. This page reconnects by itself
               {s.lostAt !== null ? ` (offline for ${formatDuration(now - s.lostAt)})` : ''}.
             </p>
             {s.lostAt !== null && now - s.lostAt > RESTART_SLOW_MS && (

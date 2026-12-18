@@ -214,7 +214,6 @@ function fromTo(r: Pick<AdminResult, 'from' | 'to'>): string | null {
  * prominently, a rollback. Every value is rendered as text.
  */
 export function UpdateDetails({ result }: { result: AdminResult }) {
-  const name = usePersonaName();
   const versions = fromTo(result);
   return (
     <div className="flex flex-col gap-2">
@@ -226,7 +225,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
       )}
       {result.status === 'running' && (
         <p className="text-zinc-600 dark:text-zinc-400">
-          The update is running. {name} and the web restart during it; this takes a few minutes.
+          The update is running. Yuki-core and the web restart during it; this takes a few minutes.
         </p>
       )}
       {result.rolledBack === true && (
@@ -252,7 +251,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
       )}
       {result.status === 'applied' && result.code === 'ok' && (
         <p className="text-emerald-700 dark:text-emerald-300">
-          Updated{result.to !== undefined ? ` to ${result.to}` : ''}. {name} and the web were
+          Updated{result.to !== undefined ? ` to ${result.to}` : ''}. Yuki-core and the web were
           restarted.
         </p>
       )}
