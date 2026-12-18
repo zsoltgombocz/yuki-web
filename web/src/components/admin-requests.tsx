@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getJson } from '../lib/api';
+import { epochCountsLine } from '../lib/epoch';
 import { formatDateTime, formatUsd } from '../lib/format';
 import {
   adminRequestListSchema,
@@ -9,6 +10,7 @@ import {
   type AdminRequest,
   type AdminResult,
 } from '../lib/persona';
+import { usePersonaName } from '../lib/persona-name';
 import { personaKeys } from '../lib/persona-queries';
 import { Badge, Card, EmptyState, ErrorState, Spinner, type Tone } from './ui';
 
@@ -31,6 +33,8 @@ const ACTION_LABEL: Record<string, string> = {
   refresh_releases: 'Release check',
   voicelab_estimate: 'Voicelab estimate',
   voicelab_run: 'Voicelab run',
+  persona_epoch_new: 'Clean start',
+  persona_epoch_revert: 'Clean start revert',
 };
 
 /** A readable name for an admin action. */
@@ -53,6 +57,7 @@ export function RequestStatusBadge({ status }: { status: AdminRequest['status'] 
  * (code, message and the validation problems). Every value is rendered as text.
  */
 export function RequestOutcome({ request }: { request: AdminRequest }) {
+  const name = usePersonaName();
   const r = request.result;
   return (
     <div className="flex flex-col gap-2" aria-live="polite">
@@ -77,7 +82,10 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
               ? 'Waiting for the server to count the calls (usually within a minute).'
               : request.action === 'voicelab_run'
                 ? 'Waiting for the server to start the run.'
-                : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                : request.action === 'persona_epoch_new' ||
+                    request.action === 'persona_epoch_revert'
+                  ? 'Waiting for the server to run it (root checks it again, usually within seconds).'
+                  : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && (
@@ -90,10 +98,12 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
           </p>
           {r.action === 'update' && <UpdateDetails result={r} />}
           {r.voicelab !== undefined && <VoicelabDetails result={r} />}
+          {r.epoch !== undefined && <EpochDetails result={r} />}
           {r.status === 'applied' &&
             r.action !== 'update' &&
             r.action !== 'refresh_releases' &&
-            !r.action.startsWith('voicelab_') && (
+            !r.action.startsWith('voicelab_') &&
+            !r.action.startsWith('persona_epoch_') && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
                   <p>
@@ -113,10 +123,10 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                 )}
                 <p className="text-zinc-600 dark:text-zinc-400">
                   {r.restarted === true
-                    ? 'Yuki is restarting with the new persona.'
+                    ? `${name} is restarting with the new persona.`
                     : r.restarted === false
-                      ? 'Yuki was not restarted; restart the daemon to load the new persona.'
-                      : 'Yuki restarts to load the new persona.'}
+                      ? `${name} was not restarted; restart the daemon to load the new persona.`
+                      : `${name} restarts to load the new persona.`}
                 </p>
               </>
             )}
@@ -127,6 +137,37 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
               ))}
             </ul>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The clean-start part of a result: the epoch, what was archived or restored and, after a
+ * revert, the notes left in the archive. Every value is rendered as text.
+ */
+export function EpochDetails({ result }: { result: AdminResult }) {
+  const e = result.epoch;
+  if (e === undefined) return null;
+  const counts = epochCountsLine(result);
+  return (
+    <div className="flex flex-col gap-1 text-zinc-700 dark:text-zinc-300">
+      <p>
+        {e.name}, clean start of {formatDateTime(e.startedAt)}{' '}
+        <span className="font-mono text-xs text-zinc-500">{e.id}</span>
+      </p>
+      {counts !== null && <p>{counts}</p>}
+      {e.kept !== undefined && e.kept.length > 0 && (
+        <div>
+          <p className="text-amber-700 dark:text-amber-300">
+            Left in the archive because a note with the same path exists now:
+          </p>
+          <ul className="list-disc pl-5 font-mono text-xs">
+            {e.kept.map((k, i) => (
+              <li key={i}>{k}</li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
@@ -173,6 +214,7 @@ function fromTo(r: Pick<AdminResult, 'from' | 'to'>): string | null {
  * prominently, a rollback. Every value is rendered as text.
  */
 export function UpdateDetails({ result }: { result: AdminResult }) {
+  const name = usePersonaName();
   const versions = fromTo(result);
   return (
     <div className="flex flex-col gap-2">
@@ -184,7 +226,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
       )}
       {result.status === 'running' && (
         <p className="text-zinc-600 dark:text-zinc-400">
-          The update is running. Yuki and the web restart during it; this takes a few minutes.
+          The update is running. {name} and the web restart during it; this takes a few minutes.
         </p>
       )}
       {result.rolledBack === true && (
@@ -210,7 +252,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
       )}
       {result.status === 'applied' && result.code === 'ok' && (
         <p className="text-emerald-700 dark:text-emerald-300">
-          Updated{result.to !== undefined ? ` to ${result.to}` : ''}. Yuki and the web were
+          Updated{result.to !== undefined ? ` to ${result.to}` : ''}. {name} and the web were
           restarted.
         </p>
       )}
@@ -332,6 +374,10 @@ export function RequestsTable({
                 <div className="font-mono text-xs">to {r.summary.tag}</div>
               )}
               {r.summary.span !== undefined && <div className="text-xs">{r.summary.span}</div>}
+              {r.summary.name !== undefined && <div className="text-xs">for {r.summary.name}</div>}
+              {r.summary.epochId !== undefined && (
+                <div className="font-mono text-xs">of {r.summary.epochId}</div>
+              )}
               {r.summary.variants !== undefined && (
                 <div className="truncate font-mono text-xs" title={r.summary.variants.join(', ')}>
                   {r.summary.variants.join(', ')}

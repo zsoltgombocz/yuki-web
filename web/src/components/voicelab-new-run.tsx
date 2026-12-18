@@ -35,6 +35,7 @@ import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
 import { Card, EmptyState, ErrorState, Spinner } from './ui';
+import { usePersonaName } from '../lib/persona-name';
 
 /** What a run's progress card says for a request. Every value is rendered as text. */
 export function RunProgressBody({ request }: { request: AdminRequest }) {
@@ -231,6 +232,7 @@ function runErrorMessage(e: unknown): string {
  */
 export function NewRunPanel() {
   const auth = useAuth();
+  const name = usePersonaName();
   const qc = useQueryClient();
   const variants = useQuery({
     queryKey: voicelabKeys.variants,
@@ -389,7 +391,7 @@ export function NewRunPanel() {
           </div>
         </div>
         <p className="mt-2 text-xs text-zinc-500">
-          Server-local time. Every message you wrote to Yuki in this span becomes a turn; each
+          Server-local time. Every message you wrote to {name} in this span becomes a turn; each
           variant answers it with the real history and only the memories from before it.
         </p>
       </Card>

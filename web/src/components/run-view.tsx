@@ -3,6 +3,7 @@ import { formatDateTime, formatDuration, formatInt, formatTime, formatUsd } from
 import type { LlmCall, RunDetail, RunMessage, ToolCall } from '../lib/schemas';
 import { ArgsBlock, TextBlock } from './text';
 import { Badge, KeyValues, outcomeTone } from './ui';
+import { usePersonaName } from '../lib/persona-name';
 
 /** The run's summary. */
 export function RunSummaryView({ detail }: { detail: RunDetail }) {
@@ -63,6 +64,7 @@ export function RunSummaryView({ detail }: { detail: RunDetail }) {
 
 /** The messages of a run, as a conversation. */
 export function MessagesList({ messages }: { messages: RunMessage[] }) {
+  const name = usePersonaName();
   if (messages.length === 0) return <p className="text-zinc-500">No messages.</p>;
   return (
     <ol className="flex flex-col gap-3">
@@ -74,7 +76,7 @@ export function MessagesList({ messages }: { messages: RunMessage[] }) {
             <div
               className={`mb-1 text-xs ${m.role === 'yuki' ? 'text-accent-100' : 'text-zinc-500'}`}
             >
-              {m.role === 'yuki' ? 'Yuki' : (m.personId ?? 'user')} · {formatTime(m.time)}
+              {m.role === 'yuki' ? name : (m.personId ?? 'user')} · {formatTime(m.time)}
               {m.platformMessageId !== null ? ` · ${m.platformMessageId}` : ''}
             </div>
             <TextBlock text={m.text} maxChars={3000} />

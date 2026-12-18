@@ -5,10 +5,14 @@ import {
   ADMIN_REQUEST_ID,
   adminRequestSchema,
   adminResultSchema,
+  EPOCH_ID_MAX,
   PERSONA_FILE_NAME,
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
+  PERSONA_NAME_MAX,
   personaApplyParamsSchema,
+  personaEpochNewParamsSchema,
+  personaEpochRevertParamsSchema,
   personaHistorySchema,
   personaRollbackParamsSchema,
   RELEASE_TAG,
@@ -37,6 +41,7 @@ interface Node {
   const?: string;
   minItems?: number;
   maxItems?: number;
+  minLength?: number;
   maxLength?: number;
   minimum?: number;
   maximum?: number;
@@ -73,7 +78,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.8.0', () => {
+  it('copies contract 2.9.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -84,8 +89,31 @@ describe('admin contract mirror', () => {
       'releases.schema.json',
       'voicelab-params.schema.json',
       'voicelab-variants.schema.json',
+      'persona-epoch-new-params.schema.json',
+      'persona-epoch-revert-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.8.0');
+      expect(load(f)['x-contract-version']).toBe('2.9.0');
+  });
+
+  it('mirrors the persona epoch params and the epoch result field', () => {
+    const create = load('persona-epoch-new-params.schema.json');
+    expectSameShape(create, personaEpochNewParamsSchema);
+    expect(prop(create, 'name').minLength).toBe(1);
+    expect(prop(create, 'name').maxLength).toBe(PERSONA_NAME_MAX);
+
+    const revert = load('persona-epoch-revert-params.schema.json');
+    expectSameShape(revert, personaEpochRevertParamsSchema);
+    expect(prop(revert, 'epochId').minLength).toBe(1);
+    expect(prop(revert, 'epochId').maxLength).toBe(EPOCH_ID_MAX);
+
+    const epoch = prop(load('admin-result.schema.json'), 'epoch');
+    expect(epoch.additionalProperties).toBe(false);
+    const shape = adminResultSchema.shape.epoch.unwrap().shape;
+    expect(Object.keys(epoch.properties ?? {}).sort()).toEqual(Object.keys(shape).sort());
+    expect(epoch.required?.slice().sort()).toEqual(
+      ['id', 'memories', 'name', 'notes', 'shares', 'startedAt'].sort(),
+    );
+    expect(prop(epoch, 'kept').items?.type).toBe('string');
   });
 
   it('mirrors the voicelab params, the variant list and the voicelab result fields', () => {
@@ -336,6 +364,49 @@ describe('update params and release list', () => {
         rolledBack: true,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('persona epoch params', () => {
+  it('accepts a name and an epoch id within the limits', () => {
+    expect(personaEpochNewParamsSchema.safeParse({ name: 'Morgan' }).success).toBe(true);
+    expect(personaEpochNewParamsSchema.safeParse({ name: 'n'.repeat(40) }).success).toBe(true);
+    expect(personaEpochRevertParamsSchema.safeParse({ epochId: 'ep-1' }).success).toBe(true);
+  });
+  it.each([
+    ['an empty name', personaEpochNewParamsSchema, { name: '' }],
+    ['a long name', personaEpochNewParamsSchema, { name: 'n'.repeat(41) }],
+    ['a name that is not text', personaEpochNewParamsSchema, { name: 7 }],
+    ['an extra key', personaEpochNewParamsSchema, { name: 'Morgan', totpCode: '123456' }],
+    ['an empty epoch id', personaEpochRevertParamsSchema, { epochId: '' }],
+    ['a long epoch id', personaEpochRevertParamsSchema, { epochId: 'e'.repeat(41) }],
+    ['an extra revert key', personaEpochRevertParamsSchema, { epochId: 'e', force: true }],
+  ])('refuses %s', (_label, schema: z.ZodType, params) => {
+    expect(schema.safeParse(params).success).toBe(false);
+  });
+
+  it('parses an epoch result, with kept paths on a revert', () => {
+    expect(
+      adminResultSchema.safeParse({
+        id: uuid,
+        action: 'persona_epoch_revert',
+        status: 'applied',
+        code: 'ok',
+        message: 'epoch reverted',
+        processedAt: '2026-12-15T10:00:00.000Z',
+        epoch: {
+          id: 'ep-1',
+          startedAt: '2026-12-14T10:00:00.000Z',
+          name: 'Morgan',
+          memories: 12,
+          shares: 3,
+          notes: 2,
+          kept: ['notes/a.md'],
+        },
+      }).success,
+    ).toBe(true);
+    for (const code of ['no_epoch', 'epoch_failed'])
+      expect(adminResultSchema.shape.code.safeParse(code).success).toBe(true);
   });
 });
 

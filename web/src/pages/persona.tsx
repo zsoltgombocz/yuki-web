@@ -2,22 +2,29 @@ import { useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { RequestsPanel } from '../components/admin-requests';
 import { PersonaEditor } from '../components/persona-editor';
+import { PersonaEpochPanel } from '../components/persona-epoch';
 import { PersonaHistory } from '../components/persona-history';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
+import { usePersonaName } from '../lib/persona-name';
 import { useLivePersona } from '../lib/persona-queries';
 
 const TABS = [
   { id: 'editor', label: 'Editor' },
   { id: 'history', label: 'History' },
+  { id: 'epoch', label: 'Clean start' },
   { id: 'requests', label: 'Requests' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-/** Persona: edit the files with a diff review, apply with TOTP, history and rollback, requests. */
+/**
+ * Persona: edit the files with a diff review, apply with TOTP, history and rollback, the clean
+ * start, requests.
+ */
 export function PersonaPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
-  const tab: TabId = raw === 'history' || raw === 'requests' ? raw : 'editor';
+  const tab: TabId = raw === 'history' || raw === 'requests' || raw === 'epoch' ? raw : 'editor';
+  const name = usePersonaName();
   const live = useLivePersona();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -57,7 +64,7 @@ export function PersonaPage() {
     <>
       <PageHeader
         title="Persona"
-        description="Yuki's character and rules files. Changes go to the server as a request: root checks them again, saves the current version, installs them and restarts Yuki."
+        description={`${name}'s character and rules files. Changes go to the server as a request: root checks them again, saves the current version, installs them and restarts ${name}.`}
       />
       <div
         role="tablist"
@@ -93,6 +100,8 @@ export function PersonaPage() {
       <div role="tabpanel" id={`persona-panel-${tab}`} aria-labelledby={`persona-tab-${tab}`}>
         {tab === 'requests' ? (
           <RequestsPanel />
+        ) : tab === 'epoch' ? (
+          <PersonaEpochPanel />
         ) : live.isPending ? (
           <Spinner />
         ) : live.isError ? (

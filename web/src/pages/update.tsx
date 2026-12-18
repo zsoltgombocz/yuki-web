@@ -33,6 +33,7 @@ import {
   type Releases,
 } from '../lib/releases';
 import { statusSchema } from '../lib/schemas';
+import { usePersonaName } from '../lib/persona-name';
 
 /** One release newer than the installed one: version, date, pinned web, notes, update button. */
 export function ReleaseItem({
@@ -197,6 +198,7 @@ function InstalledCard({ list }: { list: Releases }) {
 /** Update: installed versions, newer releases with their notes, the update and its progress. */
 export function UpdatePage() {
   const auth = useAuth();
+  const name = usePersonaName();
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: releaseKeys.list,
@@ -337,7 +339,7 @@ export function UpdatePage() {
             .
           </p>
           <ul className="list-disc pl-5 text-zinc-600 dark:text-zinc-400">
-            <li>Yuki and this web console restart; the page reconnects by itself.</li>
+            <li>{name} and this web console restart; the page reconnects by itself.</li>
             <li>It takes a few minutes. A backup is made first.</li>
             <li>
               If the checks after installing fail, the previous release is restored automatically.

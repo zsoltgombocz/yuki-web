@@ -26,10 +26,11 @@ import {
   type ReportSituation,
 } from '../lib/voicelab';
 import { Badge, EmptyState, ErrorState, Meter, Spinner } from './ui';
+import { usePersonaName } from '../lib/persona-name';
 
 /**
  * One situation of the blind report: when it happened, the last lines before it (the person and
- * Yuki), the owner's turn and what to look for. What Yuki actually answered is folded away by
+ * the persona), the owner's turn and what to look for. What the persona actually answered is folded away by
  * default so it does not steer the ranking. Every value is rendered as text.
  */
 export function SituationView({
@@ -42,6 +43,7 @@ export function SituationView({
   onToggleReference: () => void;
 }) {
   const referenceId = useId();
+  const name = usePersonaName();
   const when = [situation.date, situation.time].filter((x) => x !== null).join(' ');
   return (
     <section className="flex flex-col gap-3" aria-label="Situation">
@@ -58,7 +60,7 @@ export function SituationView({
               }`}
             >
               <span className="block text-xs text-zinc-500">
-                {line.from === 'yuki' ? 'Yuki' : 'You'}
+                {line.from === 'yuki' ? name : 'You'}
                 {line.at !== null ? ` · ${line.at}` : ''}
               </span>
               <span className="pre font-sans text-sm">{line.text}</span>

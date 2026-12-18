@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.8.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.9.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
- * `releases.schema.json`, `voicelab-params.schema.json` and `voicelab-variants.schema.json`. A test checks this mirror against the copied JSON Schemas. Root
- * re-validates every request; this is the web's own gate.
+ * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
+ * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`. A test
+ * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
+ * the web's own gate.
  */
 
 /** A persona file name: top level, Markdown or YAML. */
@@ -35,6 +37,10 @@ export const VOICELAB_MAX_USD = 20;
 export const PERSONA_MAX_FILES = 20;
 /** Longest note of a `persona_apply`. */
 export const PERSONA_MAX_NOTE = 200;
+/** Longest persona name a `persona_epoch_new` may confirm. */
+export const PERSONA_NAME_MAX = 40;
+/** Longest epoch id a `persona_epoch_revert` may name. */
+export const EPOCH_ID_MAX = 40;
 
 const iso = z.iso.datetime({ offset: true });
 const personaFileName = z.string().regex(PERSONA_FILE_NAME);
@@ -76,6 +82,8 @@ export const adminActionSchema = z.enum([
   'refresh_releases',
   'voicelab_estimate',
   'voicelab_run',
+  'persona_epoch_new',
+  'persona_epoch_revert',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -108,6 +116,8 @@ export const adminResultCodeSchema = z.enum([
   'update_failed',
   'rolled_back',
   'voicelab_failed',
+  'no_epoch',
+  'epoch_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -144,6 +154,22 @@ export const adminResultSchema = z.strictObject({
       /** The run's name; its files are in `<admin_dir>/voicelab/<request id>/`. */
       run: z.string().optional(),
       costUsd: z.number().optional(),
+    })
+    .optional(),
+  /** persona_epoch_new / persona_epoch_revert: what changed. */
+  epoch: z
+    .strictObject({
+      id: z.string(),
+      startedAt: iso,
+      name: z.string(),
+      /** Memories archived (new) or restored (revert). */
+      memories: z.number().int(),
+      /** Share pool items archived or restored. */
+      shares: z.number().int(),
+      /** Note files moved to the archive or back. */
+      notes: z.number().int(),
+      /** revert: archived notes left in the archive because a note with that path exists now. */
+      kept: z.array(z.string()).optional(),
     })
     .optional(),
 });
@@ -209,3 +235,21 @@ export const voicelabVariantsSchema = z.strictObject({
   variants: z.array(z.strictObject({ id: z.string(), model: z.string() })),
 });
 export type VoicelabVariants = z.infer<typeof voicelabVariantsSchema>;
+
+/**
+ * `persona_epoch_new` params: the live persona's name (its character.md title) the owner
+ * confirmed. Root refuses the request as `stale` when the live persona has another name.
+ */
+export const personaEpochNewParamsSchema = z.strictObject({
+  name: z.string().min(1).max(PERSONA_NAME_MAX),
+});
+export type PersonaEpochNewParams = z.infer<typeof personaEpochNewParamsSchema>;
+
+/**
+ * `persona_epoch_revert` params: the active epoch the owner chose to revert. Root refuses it as
+ * `stale` when another epoch is active, and as `no_epoch` when none is.
+ */
+export const personaEpochRevertParamsSchema = z.strictObject({
+  epochId: z.string().min(1).max(EPOCH_ID_MAX),
+});
+export type PersonaEpochRevertParams = z.infer<typeof personaEpochRevertParamsSchema>;

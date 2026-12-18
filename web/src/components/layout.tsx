@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { getJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePersonaDirty } from '../lib/persona-draft';
-import { statusSchema } from '../lib/schemas';
+import { PersonaNameProvider, useStatus } from '../lib/persona-name';
 import { useTheme, type ThemePref } from '../lib/theme';
 import {
   IconAccount,
@@ -149,11 +147,7 @@ function ThemeSwitch() {
 }
 
 function CoreStatus() {
-  const q = useQuery({
-    queryKey: ['status'],
-    queryFn: ({ signal }) => getJson('/api/v1/status', statusSchema, {}, signal),
-    refetchInterval: 30_000,
-  });
+  const q = useStatus();
   if (q.isError)
     return (
       <span className="flex items-center gap-1.5 text-xs text-red-600">
@@ -266,54 +260,56 @@ export function Layout({ panel }: { panel?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { state } = useAuth();
   return (
-    <div
-      className={`min-h-screen lg:grid ${panel !== undefined ? 'lg:grid-cols-[15rem_1fr_22rem]' : 'lg:grid-cols-[15rem_1fr]'}`}
-    >
-      <aside className="sticky top-0 hidden h-screen border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">
-        <Sidebar />
-      </aside>
-      {menuOpen && (
-        <div
-          className="fixed inset-0 z-30 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu"
-        >
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="absolute inset-0 bg-zinc-950/40"
-            onClick={() => {
-              setMenuOpen(false);
-            }}
-          />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl dark:bg-zinc-900">
-            <Sidebar
-              onNavigate={() => {
+    <PersonaNameProvider>
+      <div
+        className={`min-h-screen lg:grid ${panel !== undefined ? 'lg:grid-cols-[15rem_1fr_22rem]' : 'lg:grid-cols-[15rem_1fr]'}`}
+      >
+        <aside className="sticky top-0 hidden h-screen border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">
+          <Sidebar />
+        </aside>
+        {menuOpen && (
+          <div
+            className="fixed inset-0 z-30 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+          >
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="absolute inset-0 bg-zinc-950/40"
+              onClick={() => {
                 setMenuOpen(false);
               }}
             />
+            <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl dark:bg-zinc-900">
+              <Sidebar
+                onNavigate={() => {
+                  setMenuOpen(false);
+                }}
+              />
+            </div>
           </div>
+        )}
+        <div className="min-w-0">
+          <TopBar
+            onMenu={() => {
+              setMenuOpen(true);
+            }}
+          />
+          <main className="mx-auto max-w-7xl p-4 sm:p-6" data-session={state?.state}>
+            <Outlet />
+          </main>
         </div>
-      )}
-      <div className="min-w-0">
-        <TopBar
-          onMenu={() => {
-            setMenuOpen(true);
-          }}
-        />
-        <main className="mx-auto max-w-7xl p-4 sm:p-6" data-session={state?.state}>
-          <Outlet />
-        </main>
+        {panel !== undefined && (
+          <aside
+            aria-label="Avatar"
+            className="sticky top-0 hidden h-screen border-l border-zinc-200 lg:block dark:border-zinc-800"
+          >
+            {panel}
+          </aside>
+        )}
       </div>
-      {panel !== undefined && (
-        <aside
-          aria-label="Avatar"
-          className="sticky top-0 hidden h-screen border-l border-zinc-200 lg:block dark:border-zinc-800"
-        >
-          {panel}
-        </aside>
-      )}
-    </div>
+    </PersonaNameProvider>
   );
 }

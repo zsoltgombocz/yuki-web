@@ -14,6 +14,14 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 /** The daemon's live status. */
 export function StatusView({ status }: { status: Status }) {
+  const p = status.persona;
+  const persona: [string, string][] =
+    p === undefined
+      ? []
+      : [
+          ['Persona', p.name],
+          ['Clean start', p.epoch === null ? 'none' : `since ${formatDateTime(p.epoch.startedAt)}`],
+        ];
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -34,6 +42,7 @@ export function StatusView({ status }: { status: Status }) {
               ['Contract', status.contractVersion],
               ['Log store', status.logStore ? 'on' : 'off'],
               ['Traces', status.traces ? 'on' : 'off'],
+              ...persona,
             ]}
           />
         </Card>

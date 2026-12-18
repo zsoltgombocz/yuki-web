@@ -19,6 +19,7 @@ import { FileDiffView } from './diff-view';
 import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
 import { Badge, Card, EmptyState } from './ui';
+import { usePersonaName } from '../lib/persona-name';
 
 const SKIP_REASON: Record<string, string> = {
   symlink: 'a symbolic link',
@@ -58,6 +59,7 @@ export function PersonaEditor({
   reloadLive: () => Promise<LivePersona | undefined>;
 }) {
   const auth = useAuth();
+  const name = usePersonaName();
   const qc = useQueryClient();
   const draft = usePersonaDraft();
   const started = draft.startedFrom ?? live;
@@ -298,7 +300,7 @@ export function PersonaEditor({
           <ChangeSummary changes={changes} />
           <p className="mt-3 text-zinc-600 dark:text-zinc-400">
             The server checks the files again, saves the current persona as a version you can roll
-            back to, installs the change and restarts Yuki.
+            back to, installs the change and restarts {name}.
           </p>
         </StepUpDialog>
       )}

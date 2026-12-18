@@ -95,6 +95,17 @@ export const adminResultSchema = z.object({
       costUsd: z.number().optional(),
     })
     .optional(),
+  epoch: z
+    .object({
+      id: z.string(),
+      startedAt: z.string(),
+      name: z.string(),
+      memories: z.number(),
+      shares: z.number(),
+      notes: z.number(),
+      kept: z.array(z.string()).optional(),
+    })
+    .optional(),
 });
 export type AdminResult = z.infer<typeof adminResultSchema>;
 
@@ -110,6 +121,8 @@ export const adminRequestSchema = z.object({
     tag: z.string().optional(),
     span: z.string().optional(),
     variants: z.array(z.string()).optional(),
+    name: z.string().optional(),
+    epochId: z.string().optional(),
   }),
   result: adminResultSchema.nullable(),
   resultError: z.object({ code: z.string(), message: z.string() }).nullable(),

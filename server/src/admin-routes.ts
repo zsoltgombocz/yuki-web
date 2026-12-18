@@ -5,6 +5,8 @@ import {
   ADMIN_MAX_PARAMS_BYTES,
   ADMIN_REQUEST_ID,
   personaApplyParamsSchema,
+  personaEpochNewParamsSchema,
+  personaEpochRevertParamsSchema,
   personaRollbackParamsSchema,
   RELEASE_TAG,
   updateParamsSchema,
@@ -71,7 +73,8 @@ export interface AdminRoutesDeps {
 
 /**
  * The admin endpoints under `/admin/`: the persona editor's reads, apply and rollback requests
- * (TOTP step-up, written to `requests.db` for root), the history, root's release list, the
+ * (TOTP step-up, written to `requests.db` for root), the persona's clean start and its revert
+ * (TOTP step-up), the history, root's release list, the
  * refresh and update requests, the voicelab runs and their ratings, and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
@@ -89,6 +92,8 @@ const applyBody = z.object({
 });
 const rollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpCode });
 const updateBody = z.object({ tag: z.unknown().optional(), totpCode });
+const epochNewBody = z.object({ name: z.unknown(), totpCode });
+const epochRevertBody = z.object({ epochId: z.unknown(), totpCode });
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 
 /** Status of a request as the UI shows it. */
@@ -108,6 +113,10 @@ export interface RequestView {
     /** voicelab: `from – to` (local) and the variant ids. */
     span?: string;
     variants?: string[];
+    /** persona_epoch_new: the persona name the owner confirmed. */
+    name?: string;
+    /** persona_epoch_revert: the epoch to revert. */
+    epochId?: string;
   };
   result: AdminResult | null;
   resultError: { code: string; message: string } | null;
@@ -122,6 +131,8 @@ const summarySchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   variants: z.array(z.string()).optional(),
+  name: z.string().optional(),
+  epochId: z.string().optional(),
 });
 
 function summarize(params: string): RequestView['summary'] {
@@ -142,6 +153,8 @@ function summarize(params: string): RequestView['summary'] {
       ? { span: `${p.data.from} – ${p.data.to.slice(11)}` }
       : {}),
     ...(p.data.variants !== undefined ? { variants: p.data.variants } : {}),
+    ...(p.data.name !== undefined ? { name: p.data.name } : {}),
+    ...(p.data.epochId !== undefined ? { epochId: p.data.epochId } : {}),
   };
 }
 
@@ -450,6 +463,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       route !== 'POST /admin/persona/apply' &&
       route !== 'POST /admin/persona/rollback' &&
       route !== 'GET /admin/persona/history' &&
+      route !== 'POST /admin/persona/epoch' &&
+      route !== 'POST /admin/persona/epoch/revert' &&
       historyMatch === null
     )
       return false;
@@ -548,6 +563,54 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       return true;
     }
 
+    if (route === 'POST /admin/persona/epoch') {
+      const body = await readJsonBody(req, epochNewBody);
+      if (!body.ok) {
+        sendError(res, body.error.status, 'bad_request', body.error.message);
+        return true;
+      }
+      const parsed = personaEpochNewParamsSchema.safeParse({ name: body.value.name });
+      if (!parsed.success) {
+        auditRefused(meta, 'persona_epoch_new', '(invalid_params)');
+        sendError(res, 400, 'invalid_params', issuesText(parsed.error));
+        return true;
+      }
+      // Root compares the name with the live persona and refuses a stale one.
+      createRequest(
+        res,
+        meta,
+        'persona_epoch_new',
+        parsed.data,
+        body.value.totpCode,
+        `for ${JSON.stringify(parsed.data.name)}`,
+      );
+      return true;
+    }
+
+    if (route === 'POST /admin/persona/epoch/revert') {
+      const body = await readJsonBody(req, epochRevertBody);
+      if (!body.ok) {
+        sendError(res, body.error.status, 'bad_request', body.error.message);
+        return true;
+      }
+      const parsed = personaEpochRevertParamsSchema.safeParse({ epochId: body.value.epochId });
+      if (!parsed.success) {
+        auditRefused(meta, 'persona_epoch_revert', '(invalid_params)');
+        sendError(res, 400, 'invalid_params', issuesText(parsed.error));
+        return true;
+      }
+      // Root refuses it when another epoch, or none, is active.
+      createRequest(
+        res,
+        meta,
+        'persona_epoch_revert',
+        parsed.data,
+        body.value.totpCode,
+        `of ${JSON.stringify(parsed.data.epochId)}`,
+      );
+      return true;
+    }
+
     // POST /admin/persona/rollback
     const body = await readJsonBody(req, rollbackBody);
     if (!body.ok) {
@@ -635,6 +698,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/persona/rollback' ||
         p === '/admin/persona/history' ||
         p.startsWith('/admin/persona/history/') ||
+        p === '/admin/persona/epoch' ||
+        p === '/admin/persona/epoch/revert' ||
         p === '/admin/releases' ||
         p === '/admin/releases/refresh' ||
         p === '/admin/update' ||

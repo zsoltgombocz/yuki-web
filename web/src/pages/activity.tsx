@@ -5,12 +5,14 @@ import { Card, EmptyState, ErrorState, Field, PageHeader, Spinner } from '../com
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { usePagedList } from '../lib/paged';
 import { ACTIVITY_CATEGORIES, activityEntrySchema } from '../lib/schemas';
+import { usePersonaName } from '../lib/persona-name';
 
 const KEYS = ['category', 'lane', 'run_id', 'q', 'from', 'to'] as const;
 
 /** The activity log with category, lane, run, text and date filters. */
 export function ActivityPage() {
   const { filters, setFilters } = useUrlFilters(KEYS);
+  const name = usePersonaName();
   const list = usePagedList(
     '/api/v1/activity-log',
     activityEntrySchema,
@@ -18,7 +20,7 @@ export function ActivityPage() {
   );
   return (
     <>
-      <PageHeader title="Activity" description="What Yuki did and decided, newest first." />
+      <PageHeader title="Activity" description={`What ${name} did and decided, newest first.`} />
       <Card>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <Field label="Category">

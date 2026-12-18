@@ -7,6 +7,28 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Requires yuki-core with contract `^2.9.0` (persona name and clean starts).
+
+### Added
+
+- **Clean start** tab on the Persona page: shows the persona's name and whether a clean start is
+  active (and since when). Starting one explains first what happens (the old persona's own
+  memories, unused share pool items and her notes folder are archived, never deleted; what she
+  knows about people stays; her earlier messages then reach the model only as summaries; it can be
+  reverted), then asks you to type the persona's name and an authenticator code. While one is
+  active, **Revert** (authenticator code) brings the archived memories, share items and notes
+  back; notes whose path is taken again stay in the archive and are listed. The result shows what
+  was archived or restored. Both requests are audited, and the server checks the code and the
+  parameters again before filing them for root.
+
+### Changed
+
+- The persona's name comes from the core: her messages in a run, the voicelab history lines and
+  texts such as "restarts …" use the name the core reports (the title of `character.md`), with
+  "Yuki" as the fallback. The overview shows the persona and its clean start.
+- Built against yuki-core contract 2.9.0 (`yukiContract: ^2.9.0`); the copied contracts include
+  the clean-start requests and results and the persona in the status.
+
 ## [0.3.0] - 2026-12-17
 
 Requires yuki-core 0.5.0 or later (contract `^2.8.0`: voicelab requests).

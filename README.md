@@ -17,8 +17,8 @@ yuki-core release (and the yuki-web release it pins) the same way, with automati
 
 ## Requirements
 
-- A host running yuki-core with contract **2.8.0 or later in the 2.x line**
-  (`yukiContract: ^2.8.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.9.0 or later in the 2.x line**
+  (`yukiContract: ^2.9.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -132,21 +132,21 @@ address without a TLS proxy in front.
 
 ## Using it
 
-| Page             | What it shows                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------- |
-| Overview         | Mode, lanes, queue, outbox, today's budget and the latest activity                        |
-| Activity         | The activity log: category, lane and text filters, date range, infinite scroll            |
-| Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person     |
-| Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines |
-| Heartbeats       | Heartbeat runs and the outreach decisions with their reasons                              |
-| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume      |
-| Costs            | Spend per day and role against the daily budget                                           |
-| Jobs & reminders | Background jobs with their state; reminders by status                                     |
-| Export           | A day or up to 31 days as one gzip JSON download, traces optional                         |
-| Persona          | Edit the persona files, review the diff, apply; history with rollback; admin requests     |
-| Update           | Installed versions, newer releases with their notes, update with progress and rollback    |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results    |
-| Account          | Login audit, sessions (end one or all), log out, change the authenticator                 |
+| Page             | What it shows                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| Overview         | Mode, lanes, queue, outbox, today's budget and the latest activity                           |
+| Activity         | The activity log: category, lane and text filters, date range, infinite scroll               |
+| Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person        |
+| Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines    |
+| Heartbeats       | Heartbeat runs and the outreach decisions with their reasons                                 |
+| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume         |
+| Costs            | Spend per day and role against the daily budget                                              |
+| Jobs & reminders | Background jobs with their state; reminders by status                                        |
+| Export           | A day or up to 31 days as one gzip JSON download, traces optional                            |
+| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests |
+| Update           | Installed versions, newer releases with their notes, update with progress and rollback       |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results       |
+| Account          | Login audit, sessions (end one or all), log out, change the authenticator                    |
 
 The search box and the date range in the top bar filter the current page; every filter lives in
 the URL, so a filtered view can be bookmarked. Deep links: `/runs/<run id>` and
@@ -193,6 +193,30 @@ audit on the Account page. Request parameters, file contents and codes are never
 
 When `YUKI_ADMIN_DIR` is not set, the persona endpoints answer 503 `persona_not_configured` and the
 page says so: run `sudo yukictl web enable` again (it writes it into `/etc/yuki/web.env`).
+
+### Clean start
+
+The **Clean start** tab lets a new persona begin without the old one's life (a persona epoch in
+yuki-core). It shows the persona's name, as the core reports it (the title of `character.md`), and
+whether a clean start is active and since when. Starting one:
+
+- archives the old persona's own memories (what she learned about herself, journal, lessons,
+  notes, lore, day log, her own curiosities), the unused items of her share pool and her notes
+  folder. Nothing is deleted;
+- keeps what she knows about people: person facts, threads, promises and shared history;
+- from then on, her earlier messages reach the model only as summaries.
+
+To confirm, type the persona's name exactly and give an authenticator code. yuki-web checks the
+name's length and the code and files a `persona_epoch_new` request with that name; root refuses
+it as `stale` when the live persona has another name by then (reload the page). While a clean
+start is active, **Revert** (authenticator code) files a `persona_epoch_revert` request for that
+epoch: the archived memories, share items and notes come back, except notes whose path is taken
+again, which stay in the archive and are listed in the result. The result shows how many
+memories, share items and notes were archived or restored. With a core that does not report the
+persona's name, the tab says so and offers nothing.
+
+Labels that mean the persona (her messages in a run, voicelab history lines, "restarts …") use the
+name from the core's status, or "Yuki" when the core reports none.
 
 ## Update
 
@@ -291,7 +315,7 @@ password still needs `sudo yukictl web reset-password` on the server.
 ## Security model
 
 - **Login:** password only (the authenticator confirms admin actions: persona apply and rollback,
-  updates, voicelab runs, and changing the authenticator).
+  clean start and its revert, updates, voicelab runs, and changing the authenticator).
   5 attempts per minute per client address; after 10 failures in a row the account locks for 15
   minutes. Every login, failure and lockout is in the login audit on the Account page. Behind a
   reverse proxy all clients share the proxy's address, so the per-address limit acts as a global
@@ -302,7 +326,7 @@ password still needs `sudo yukictl web reset-password` on the server.
   `SameSite=Strict`, `Path=/`), 12 hours idle and 7 days at most.
 - **Writes:** `POST` (and `PUT` for voicelab rankings) only, with a per-session CSRF token header and a same-origin request
   (`Sec-Fetch-Site: same-origin`, or a matching `Origin`); anything else is refused with 403.
-- **Admin actions** (persona apply and rollback, update, voicelab run) also need a TOTP code (or a recovery code) every
+- **Admin actions** (persona apply and rollback, clean start and its revert, update, voicelab run) also need a TOTP code (or a recovery code) every
   time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
   (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
   it again before anything changes. Asking root to fetch the release list again or to estimate a
@@ -318,7 +342,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.8.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.9.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.
@@ -372,7 +396,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.8.0)
+contracts/       the yuki-core contract documents this version is built against (2.9.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

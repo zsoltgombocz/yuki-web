@@ -28,6 +28,8 @@ import { RankingList, SituationView } from '../src/components/voicelab-rate';
 import { ResultsView, VoicelabRunsTable } from '../src/components/voicelab-results';
 import type { ReportSituation, VoicelabResults, VoicelabRun } from '../src/lib/voicelab';
 import type { AdminRequest } from '../src/lib/persona';
+import { PersonaNameContext } from '../src/lib/persona-name';
+import { CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
   ActivityEntry,
   AuditEntry,
@@ -373,6 +375,7 @@ const status = (): Status => ({
   budget: budget(),
   logStore: true,
   traces: true,
+  persona: { name: evil(), epoch: { id: evil(), startedAt: '2026-12-15T09:00:00.000Z' } },
 });
 const audit = (): AuditEntry => ({
   id: n,
@@ -416,6 +419,38 @@ const adminRequest = (status: AdminRequest['status']): AdminRequest => ({
   resultError: status === 'pending' ? { code: evil(), message: evil() } : null,
   hint: evil(),
 });
+
+const epochRequest = (status: 'applied' | 'refused'): AdminRequest => ({
+  id: evil(),
+  action: 'persona_epoch_revert',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  summary: { epochId: evil(), name: evil() },
+  result: {
+    id: evil(),
+    action: 'persona_epoch_revert',
+    status,
+    code: evil(),
+    message: evil(),
+    processedAt: '2026-12-15T10:00:30.000Z',
+    epoch: {
+      id: evil(),
+      startedAt: '2026-12-14T10:00:00.000Z',
+      name: evil(),
+      memories: 12,
+      shares: 1,
+      notes: 2,
+      kept: [evil(), evil()],
+    },
+  },
+  resultError: null,
+  hint: null,
+});
+
+/** Renders with an untrusted persona name (the core reads it from character.md). */
+const named = (el: ReactElement): ReactElement => (
+  <PersonaNameContext.Provider value={evil()}>{el}</PersonaNameContext.Provider>
+);
 
 const updateRequest = (status: 'running' | 'failed'): AdminRequest => ({
   id: evil(),
@@ -679,6 +714,33 @@ const RENDERERS: [string, () => ReactElement][] = [
   ],
   ['RequestOutcome (voicelab)', () => <RequestOutcome request={voicelabResult('failed')} />],
   [
+    'RequestOutcome (clean start revert)',
+    () => <RequestOutcome request={epochRequest('applied')} />,
+  ],
+  [
+    'RequestOutcome (persona name)',
+    () => named(<RequestOutcome request={adminRequest('applied')} />),
+  ],
+  [
+    'RequestsTable (clean start)',
+    () => (
+      <RequestsTable
+        items={[epochRequest('applied'), epochRequest('refused')]}
+        selected={null}
+        onSelect={() => undefined}
+      />
+    ),
+  ],
+  ['MessagesList (persona name)', () => named(<MessagesList messages={detail().messages} />)],
+  [
+    'SituationView (persona name)',
+    () =>
+      named(
+        <SituationView situation={situation()} showReference onToggleReference={() => undefined} />,
+      ),
+  ],
+  ['CleanStartExplanation', () => <CleanStartExplanation name={evil()} />],
+  [
     'SessionsTable',
     () => (
       <SessionsTable
@@ -783,6 +845,49 @@ describe('untrusted content is rendered inert', () => {
     );
     expect(html).toContain('The web is restarting');
     expect(html).not.toContain('role="alert"');
+  });
+
+  it('labels the persona’s messages with her name, and Yuki without one', () => {
+    const messages = detail().messages;
+    expect(render(<MessagesList messages={messages} />)).toContain('Yuki · ');
+    const html = render(
+      <PersonaNameContext.Provider value="Morgan">
+        <MessagesList messages={messages} />
+      </PersonaNameContext.Provider>,
+    );
+    expect(html).toContain('Morgan · ');
+    expect(html).not.toContain('Yuki');
+  });
+
+  it('shows a clean start revert with its counts and the notes left in the archive', () => {
+    const r = epochRequest('applied');
+    const html = render(
+      <RequestOutcome
+        request={{
+          ...r,
+          result:
+            r.result === null
+              ? null
+              : {
+                  ...r.result,
+                  epoch: {
+                    id: 'ep-1',
+                    startedAt: '2026-12-14T10:00:00.000Z',
+                    name: 'Morgan',
+                    memories: 1,
+                    shares: 3,
+                    notes: 2,
+                    kept: ['notes/today.md'],
+                  },
+                },
+        }}
+      />,
+    );
+    expect(html).toContain('Restored: 1 memory, 3 share items, 2 notes.');
+    expect(html).toContain('notes/today.md');
+    expect(html).toContain('Clean start revert');
+    // Not mistaken for a persona file change.
+    expect(html).not.toContain('restarts to load the new persona');
   });
 
   it('labels the rationale as the model’s own unverified explanation', () => {

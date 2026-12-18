@@ -11,6 +11,7 @@ export function StepUpDialog({
   children,
   confirmLabel,
   withNote = false,
+  confirmDisabled = false,
   busy,
   error,
   onConfirm,
@@ -20,6 +21,8 @@ export function StepUpDialog({
   children: ReactNode;
   confirmLabel: string;
   withNote?: boolean;
+  /** Keeps the confirm button disabled (an extra confirmation in `children` is not done yet). */
+  confirmDisabled?: boolean;
   busy: boolean;
   /** The last error (rendered as text), or null. */
   error: string | null;
@@ -47,7 +50,7 @@ export function StepUpDialog({
 
   const submit = (e: SyntheticEvent): void => {
     e.preventDefault();
-    if (busy || code.trim() === '') return;
+    if (busy || confirmDisabled || code.trim() === '') return;
     onConfirm(code.trim(), note.trim());
   };
 
@@ -116,7 +119,11 @@ export function StepUpDialog({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || code.trim() === ''}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || confirmDisabled || code.trim() === ''}
+          >
             {busy ? 'Sending…' : confirmLabel}
           </button>
         </div>

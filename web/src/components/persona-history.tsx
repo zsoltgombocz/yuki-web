@@ -15,6 +15,7 @@ import { FileDiffView } from './diff-view';
 import { ChangeSummary } from './persona-editor';
 import { StepUpDialog } from './step-up-dialog';
 import { Card, EmptyState, ErrorState, Spinner } from './ui';
+import { usePersonaName } from '../lib/persona-name';
 
 /** What restoring `version` would change in the live set: before = live, after = version. */
 export function rollbackChanges(
@@ -53,6 +54,7 @@ function VersionDiff({ id, live }: { id: string; live: LivePersona }) {
 /** Saved versions with compare and rollback (TOTP confirm and status polling). */
 export function PersonaHistory({ live }: { live: LivePersona }) {
   const auth = useAuth();
+  const name = usePersonaName();
   const qc = useQueryClient();
   const history = usePersonaHistory();
   const [compare, setCompare] = useState<string | null>(null);
@@ -231,7 +233,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
             <ChangeSummary changes={rollbackChanges(live.files, targetFiles.data.files)} />
           )}
           <p className="mt-3 text-zinc-600 dark:text-zinc-400">
-            The current persona is saved as a version first, so this can be undone. Yuki restarts
+            The current persona is saved as a version first, so this can be undone. {name} restarts
             afterwards.
           </p>
         </StepUpDialog>

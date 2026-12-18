@@ -4,15 +4,12 @@ import { ActivityList } from '../components/activity';
 import { StatusView } from '../components/status-view';
 import { Card, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { getJson } from '../lib/api';
-import { activityEntrySchema, pageSchema, statusSchema } from '../lib/schemas';
+import { activityEntrySchema, pageSchema } from '../lib/schemas';
+import { useStatus } from '../lib/persona-name';
 
 /** Live status and the latest activity. */
 export function OverviewPage() {
-  const status = useQuery({
-    queryKey: ['status'],
-    queryFn: ({ signal }) => getJson('/api/v1/status', statusSchema, {}, signal),
-    refetchInterval: 30_000,
-  });
+  const status = useStatus();
   const recent = useQuery({
     queryKey: ['recent-activity'],
     queryFn: ({ signal }) =>

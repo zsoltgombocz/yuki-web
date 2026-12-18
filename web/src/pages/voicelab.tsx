@@ -6,6 +6,7 @@ import { VoicelabRunsTable } from '../components/voicelab-results';
 import { EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { getJson } from '../lib/api';
 import { voicelabKeys, voicelabRunsSchema } from '../lib/voicelab';
+import { usePersonaName } from '../lib/persona-name';
 
 const TABS = [
   { id: 'new', label: 'New run' },
@@ -42,6 +43,7 @@ export function VoicelabPage() {
   const [params, setParams] = useSearchParams();
   const tab: TabId = params.get('tab') === 'runs' ? 'runs' : 'new';
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const name = usePersonaName();
 
   const select = (id: TabId): void => {
     setParams(
@@ -77,7 +79,7 @@ export function VoicelabPage() {
     <>
       <PageHeader
         title="Voicelab"
-        description="Replay a day of your DM with Yuki through other models or an edited persona, rate the replies without knowing which is which, and see which variant did best. Runs cost real money, up to the spend cap you set."
+        description={`Replay a day of your DM with ${name} through other models or an edited persona, rate the replies without knowing which is which, and see which variant did best. Runs cost real money, up to the spend cap you set.`}
       />
       <div
         role="tablist"

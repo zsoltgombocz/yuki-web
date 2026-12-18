@@ -337,6 +337,16 @@ export const statusSchema = z.object({
   budget: budgetSchema,
   logStore: z.boolean(),
   traces: z.boolean(),
+  /**
+   * The persona the daemon loaded and its active clean start (contract 2.9.0; absent on an older
+   * core).
+   */
+  persona: z
+    .object({
+      name: z.string(),
+      epoch: z.object({ id: z.string(), startedAt: z.string() }).nullable(),
+    })
+    .optional(),
 });
 export type Status = z.infer<typeof statusSchema>;
 
