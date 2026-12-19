@@ -5,6 +5,7 @@ import {
   ADMIN_REQUEST_ID,
   adminRequestSchema,
   adminResultSchema,
+  backupRunParamsSchema,
   EPOCH_ID_MAX,
   PERSONA_FILE_NAME,
   PERSONA_HISTORY_ID,
@@ -78,7 +79,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.9.0', () => {
+  it('copies contract 2.10.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -91,8 +92,16 @@ describe('admin contract mirror', () => {
       'voicelab-variants.schema.json',
       'persona-epoch-new-params.schema.json',
       'persona-epoch-revert-params.schema.json',
+      'backup-status.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.9.0');
+      expect(load(f)['x-contract-version']).toBe('2.10.0');
+  });
+
+  it('knows the backup_run action and the backup_failed code', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('backup_run');
+    expect(prop(load('admin-result.schema.json'), 'code').enum).toContain('backup_failed');
+    expect(adminRequestSchema.shape.action.safeParse('backup_run').success).toBe(true);
+    expect(adminResultSchema.shape.code.safeParse('backup_failed').success).toBe(true);
   });
 
   it('mirrors the persona epoch params and the epoch result field', () => {
@@ -407,6 +416,41 @@ describe('persona epoch params', () => {
     ).toBe(true);
     for (const code of ['no_epoch', 'epoch_failed'])
       expect(adminResultSchema.shape.code.safeParse(code).success).toBe(true);
+  });
+});
+
+describe('backup_run params', () => {
+  it('accepts exactly an empty object', () => {
+    expect(backupRunParamsSchema.safeParse({}).success).toBe(true);
+  });
+  it.each([
+    ['an extra key', { force: true }],
+    ['a target', { target: 'offsite' }],
+    ['null', null],
+    ['an array', []],
+    ['a string', ''],
+  ])('refuses %s', (_label, params) => {
+    expect(backupRunParamsSchema.safeParse(params).success).toBe(false);
+  });
+
+  it('parses the result of a started backup and of one that could not start', () => {
+    const base = { id: uuid, action: 'backup_run', processedAt: '2026-12-15T10:00:00.000Z' };
+    expect(
+      adminResultSchema.safeParse({
+        ...base,
+        status: 'applied',
+        code: 'ok',
+        message: 'backup started; its result appears on the backup page and in the activity log',
+      }).success,
+    ).toBe(true);
+    expect(
+      adminResultSchema.safeParse({
+        ...base,
+        status: 'failed',
+        code: 'backup_failed',
+        message: 'the backup could not be started',
+      }).success,
+    ).toBe(true);
   });
 });
 

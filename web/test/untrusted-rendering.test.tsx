@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuditTable, SessionsTable } from '../src/components/account-view';
+import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';
 import { ChangeSummary } from '../src/components/persona-editor';
@@ -28,6 +29,7 @@ import { RankingList, SituationView } from '../src/components/voicelab-rate';
 import { ResultsView, VoicelabRunsTable } from '../src/components/voicelab-results';
 import type { ReportSituation, VoicelabResults, VoicelabRun } from '../src/lib/voicelab';
 import type { AdminRequest } from '../src/lib/persona';
+import type { BackupStatus, BackupTarget } from '../src/lib/backup';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import { CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
@@ -447,6 +449,49 @@ const epochRequest = (status: 'applied' | 'refused'): AdminRequest => ({
   hint: null,
 });
 
+const BACKUP_NOW = Date.parse('2026-12-15T12:00:00.000Z');
+
+const backupTarget = (): BackupTarget => ({
+  name: evil(),
+  backup: {
+    at: '2026-12-15T11:00:00.000Z',
+    ok: false,
+    snapshot: evil(),
+    files: 1234,
+    error: evil(),
+  },
+  check: { at: '2026-12-15T03:00:00.000Z', ok: false, error: evil() },
+  restoreTest: { at: '2026-12-14T04:00:00.000Z', ok: true, snapshot: evil() },
+});
+
+const backupStatus = (): BackupStatus => ({
+  lastRunAt: '2026-12-15T11:00:00.000Z',
+  local: { exportFiles: 3 },
+  jobs: [
+    { name: 'backup', lastRunAt: '2026-12-15T11:00:00.000Z', outcome: evil() },
+    { name: evil(), lastRunAt: null, outcome: null },
+  ],
+  targets: [backupTarget(), { name: evil(), backup: null, check: null, restoreTest: null }],
+});
+
+const backupRequest = (status: 'applied' | 'refused' | 'failed'): AdminRequest => ({
+  id: evil(),
+  action: 'backup_run',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status,
+  summary: {},
+  result: {
+    id: evil(),
+    action: 'backup_run',
+    status,
+    code: status === 'applied' ? 'ok' : status === 'refused' ? 'busy' : 'backup_failed',
+    message: evil(),
+    processedAt: '2026-12-15T10:00:30.000Z',
+  },
+  resultError: null,
+  hint: null,
+});
+
 /** Renders with an untrusted persona name (the core reads it from character.md). */
 const named = (el: ReactElement): ReactElement => (
   <PersonaNameContext.Provider value={evil()}>{el}</PersonaNameContext.Provider>
@@ -740,6 +785,18 @@ const RENDERERS: [string, () => ReactElement][] = [
       ),
   ],
   ['CleanStartExplanation', () => <CleanStartExplanation name={evil()} />],
+  ['BackupStatusView', () => <BackupStatusView status={backupStatus()} now={BACKUP_NOW} />],
+  ['TargetCard', () => <TargetCard target={backupTarget()} now={BACKUP_NOW} />],
+  [
+    'RequestOutcome (backup)',
+    () => (
+      <>
+        <RequestOutcome request={backupRequest('applied')} />
+        <RequestOutcome request={backupRequest('refused')} />
+        <RequestOutcome request={backupRequest('failed')} />
+      </>
+    ),
+  ],
   [
     'SessionsTable',
     () => (
@@ -888,6 +945,38 @@ describe('untrusted content is rendered inert', () => {
     expect(html).toContain('Clean start revert');
     // Not mistaken for a persona file change.
     expect(html).not.toContain('restarts to load the new persona');
+  });
+
+  it('shows backup targets with ok/failed states, never for missing steps, and errors as text', () => {
+    const html = render(<BackupStatusView status={backupStatus()} now={BACKUP_NOW} />);
+    expect(html).toContain('1 h ago');
+    expect(html).toContain('3 export files');
+    expect(html).toContain('1,234 files');
+    expect(html).toContain('needs attention');
+    expect(html).toContain('>failed<');
+    expect(html).toContain('>ok<');
+    expect(html).toContain('>never<');
+    expect(html).toContain('Repository check');
+    expect(html).toContain('Restore test');
+    expect(html).not.toContain('No restic targets');
+  });
+
+  it('says when there are no targets (local backup only) and when nothing ran yet', () => {
+    const html = render(
+      <BackupStatusView
+        status={{ lastRunAt: null, local: null, jobs: [], targets: [] }}
+        now={BACKUP_NOW}
+      />,
+    );
+    expect(html).toContain('No restic targets are configured');
+    expect(html).toContain('never');
+    expect(html).toContain('none yet');
+  });
+
+  it('shows a started backup without persona restart texts', () => {
+    const html = render(<RequestOutcome request={backupRequest('applied')} />);
+    expect(html).toContain('Backup');
+    expect(html).not.toContain('persona');
   });
 
   it('labels the rationale as the model’s own unverified explanation', () => {

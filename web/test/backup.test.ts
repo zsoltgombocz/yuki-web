@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BACKUP_WATCH_MAX_MS,
+  backupJobLabel,
+  backupStatusSchema,
+  backupWatchPhase,
+  formatRelative,
+  targetHealth,
+  watchOf,
+  type BackupTarget,
+} from '../src/lib/backup';
+import type { AdminRequest } from '../src/lib/persona';
+
+const T0 = Date.parse('2026-12-15T12:00:00.000Z');
+const ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+
+const request = (
+  result: Pick<NonNullable<AdminRequest['result']>, 'status' | 'code'> | null,
+): Pick<AdminRequest, 'id' | 'createdAt' | 'result'> => ({
+  id: ID,
+  createdAt: '2026-12-15T11:59:58.000Z',
+  result:
+    result === null
+      ? null
+      : {
+          id: ID,
+          action: 'backup_run',
+          message: 'm',
+          processedAt: '2026-12-15T12:00:00.000Z',
+          ...result,
+        },
+});
+
+describe('backupWatchPhase', () => {
+  const watch = { since: T0, baseline: '2026-12-14T03:00:00.000Z' };
+  it('runs until the last run changes', () => {
+    expect(backupWatchPhase(watch, undefined, T0)).toBe('running');
+    expect(backupWatchPhase(watch, watch.baseline, T0 + 60_000)).toBe('running');
+    expect(backupWatchPhase(watch, '2026-12-15T12:03:00.000Z', T0 + 180_000)).toBe('finished');
+  });
+  it('finishes on the first run ever', () => {
+    const first = { since: T0, baseline: null };
+    expect(backupWatchPhase(first, null, T0 + 10_000)).toBe('running');
+    expect(backupWatchPhase(first, '2026-12-15T12:01:00.000Z', T0 + 70_000)).toBe('finished');
+  });
+  it('times out after the longest wait', () => {
+    expect(backupWatchPhase(watch, watch.baseline, T0 + BACKUP_WATCH_MAX_MS - 1)).toBe('running');
+    expect(backupWatchPhase(watch, watch.baseline, T0 + BACKUP_WATCH_MAX_MS)).toBe('timed_out');
+    // A run that shows up late still counts as finished.
+    expect(
+      backupWatchPhase(watch, '2026-12-15T12:20:00.000Z', T0 + BACKUP_WATCH_MAX_MS + 10_000),
+    ).toBe('finished');
+  });
+});
+
+describe('watchOf', () => {
+  const run = { id: ID, baseline: '2026-12-14T03:00:00.000Z' };
+  it('follows a started backup from root’s answer', () => {
+    expect(watchOf(run, request({ status: 'applied', code: 'ok' }))).toEqual({
+      since: T0,
+      baseline: run.baseline,
+    });
+  });
+  it('follows the backup that is already running when root says busy', () => {
+    expect(watchOf(run, request({ status: 'refused', code: 'busy' }))).not.toBeNull();
+  });
+  it('follows nothing while waiting, after a refusal or failure, or for another request', () => {
+    expect(watchOf(null, request({ status: 'applied', code: 'ok' }))).toBeNull();
+    expect(watchOf(run, undefined)).toBeNull();
+    expect(watchOf(run, request(null))).toBeNull();
+    expect(watchOf(run, request({ status: 'failed', code: 'backup_failed' }))).toBeNull();
+    expect(watchOf(run, request({ status: 'refused', code: 'not_supported' }))).toBeNull();
+    expect(watchOf({ ...run, id: 'other' }, request({ status: 'applied', code: 'ok' }))).toBeNull();
+  });
+});
+
+describe('formatRelative', () => {
+  it.each([
+    ['2026-12-15T11:59:30.000Z', 'just now'],
+    ['2026-12-15T11:55:00.000Z', '5 min ago'],
+    ['2026-12-15T09:00:00.000Z', '3 h ago'],
+    ['2026-12-13T12:00:00.000Z', '2 d ago'],
+    ['2026-12-15T12:10:00.000Z', 'in 10 min'],
+    ['not a time', 'not a time'],
+  ])('%s → %s', (iso, expected) => {
+    expect(formatRelative(iso, T0)).toBe(expected);
+  });
+});
+
+describe('targetHealth and job labels', () => {
+  const at = '2026-12-15T11:00:00.000Z';
+  const base: BackupTarget = { name: 'offsite', backup: null, check: null, restoreTest: null };
+  it('is never, ok or failed', () => {
+    expect(targetHealth(base)).toBe('never');
+    expect(targetHealth({ ...base, backup: { at, ok: true } })).toBe('ok');
+    expect(
+      targetHealth({ ...base, backup: { at, ok: true }, check: { at, ok: false, error: 'x' } }),
+    ).toBe('failed');
+  });
+  it('names the jobs', () => {
+    expect(backupJobLabel('backup_check')).toBe('Repository check');
+    expect(backupJobLabel('restore_test')).toBe('Restore test');
+    expect(backupJobLabel('other')).toBe('other');
+  });
+});
+
+describe('backupStatusSchema', () => {
+  it('reads the contract example and ignores unknown fields', () => {
+    expect(
+      backupStatusSchema.safeParse({
+        lastRunAt: null,
+        local: null,
+        jobs: [{ name: 'backup', lastRunAt: null, outcome: null }],
+        targets: [{ name: 'a', backup: null, check: null, restoreTest: null, extra: 1 }],
+        future: true,
+      }).success,
+    ).toBe(true);
+    expect(backupStatusSchema.safeParse({ lastRunAt: null }).success).toBe(false);
+  });
+});

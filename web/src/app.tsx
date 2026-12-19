@@ -4,6 +4,7 @@ import { EmptyState, PageHeader, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { AccountPage } from './pages/account';
 import { ActivityPage } from './pages/activity';
+import { BackupPage } from './pages/backup';
 import { CostsPage } from './pages/costs';
 import { ExportPage } from './pages/export';
 import { HeartbeatsPage } from './pages/heartbeats';
@@ -65,6 +66,7 @@ export function App() {
         <Route path="jobs" element={<JobsPage />} />
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
+        <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
         <Route path="voicelab" element={<VoicelabPage />} />
         <Route path="voicelab/runs/:id" element={<VoicelabRunPage />} />

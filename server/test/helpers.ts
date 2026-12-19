@@ -108,7 +108,7 @@ function build(
             readLive: createFsLiveReader(persona.personaDir),
           }),
   });
-  const contract = createContractMonitor({ clock, logger, supports: '^2.9.0', read });
+  const contract = createContractMonitor({ clock, logger, supports: '^2.10.0', read });
   const proxy = createApiProxy({
     apiUrl: 'http://core.test:8787',
     apiToken: API_TOKEN,
@@ -153,7 +153,7 @@ export async function startHarness(opts: { persona?: boolean } = {}): Promise<Ha
   const fetchCalls: Harness['fetchCalls'] = [];
   let upstream: (url: string, init: RequestInit | undefined) => Response | Promise<Response> = () =>
     Response.json({ items: [], nextCursor: null });
-  let status: StatusReader = () => Promise.resolve(ok('2.9.0'));
+  let status: StatusReader = () => Promise.resolve(ok('2.10.0'));
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;

@@ -17,8 +17,8 @@ yuki-core release (and the yuki-web release it pins) the same way, with automati
 
 ## Requirements
 
-- A host running yuki-core with contract **2.9.0 or later in the 2.x line**
-  (`yukiContract: ^2.9.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.10.0 or later in the 2.x line**
+  (`yukiContract: ^2.10.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -132,21 +132,22 @@ address without a TLS proxy in front.
 
 ## Using it
 
-| Page             | What it shows                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| Overview         | Mode, lanes, queue, outbox, today's budget and the latest activity                           |
-| Activity         | The activity log: category, lane and text filters, date range, infinite scroll               |
-| Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person        |
-| Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines    |
-| Heartbeats       | Heartbeat runs and the outreach decisions with their reasons                                 |
-| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume         |
-| Costs            | Spend per day and role against the daily budget                                              |
-| Jobs & reminders | Background jobs with their state; reminders by status                                        |
-| Export           | A day or up to 31 days as one gzip JSON download, traces optional                            |
-| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests |
-| Update           | Installed versions, newer releases with their notes, update with progress and rollback       |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results       |
-| Account          | Login audit, sessions (end one or all), log out, change the authenticator                    |
+| Page             | What it shows                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| Overview         | Mode, lanes, queue, outbox, today's budget and the latest activity                             |
+| Activity         | The activity log: category, lane and text filters, date range, infinite scroll                 |
+| Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person          |
+| Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines      |
+| Heartbeats       | Heartbeat runs and the outreach decisions with their reasons                                   |
+| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume           |
+| Costs            | Spend per day and role against the daily budget                                                |
+| Jobs & reminders | Background jobs with their state; reminders by status                                          |
+| Export           | A day or up to 31 days as one gzip JSON download, traces optional                              |
+| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests   |
+| Backup           | Last run, local copy, scheduled jobs, per-target snapshot, check and restore test; back up now |
+| Update           | Installed versions, newer releases with their notes, update with progress and rollback         |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results         |
+| Account          | Login audit, sessions (end one or all), log out, change the authenticator                      |
 
 The search box and the date range in the top bar filter the current page; every filter lives in
 the URL, so a filtered view can be bookmarked. Deep links: `/runs/<run id>` and
@@ -217,6 +218,25 @@ persona's name, the tab says so and offers nothing.
 
 Labels that mean the persona (her messages in a run, voicelab history lines, "restarts …") use the
 name from the core's status, or "Yuki" when the core reports none.
+
+## Backup
+
+The Backup page shows the state of yuki-core's backups (`GET /api/v1/backup`): when the last
+backup ran, the local copy (database copy and export), the scheduled backup, repository check and
+restore test jobs, and per restic target (by name only; repository addresses never reach the web)
+the last snapshot with its file count or its error, the last repository check and the last
+restore test, each ok or failed, or "never". Without targets the page says the backups stay on
+the server.
+
+**Back up now** files a `backup_run` request (params `{}`) for root, which starts
+`yukictl backup run` in the background and answers at once. It needs no authenticator code (a
+backup changes nothing that is live), but the session, the CSRF token and a same-origin request,
+like every write; it is audited. While a request waits for root, a second one is refused as busy;
+root refuses one while a backup runs. After root started it, the page re-reads the backup state
+every 10 seconds, for up to 15 minutes, until the last run changes; the backup's own lines also
+appear in the activity log. Restoring is done on the server on purpose (`sudo yukictl backup
+status` shows the details there). A core older than contract 2.10.0 answers 503 and the page says
+so.
 
 ## Update
 
@@ -329,9 +349,9 @@ password still needs `sudo yukictl web reset-password` on the server.
 - **Admin actions** (persona apply and rollback, clean start and its revert, update, voicelab run) also need a TOTP code (or a recovery code) every
   time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
   (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
-  it again before anything changes. Asking root to fetch the release list again or to estimate a
-  voicelab run needs no code (neither changes nor spends anything) but still the session, the
-  CSRF token and a same-origin request.
+  it again before anything changes. Asking root to fetch the release list again, to estimate a
+  voicelab run or to start a backup needs no code (none changes anything live or spends anything)
+  but still the session, the CSRF token and a same-origin request.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);
   anything else is 404, other methods 405.
@@ -342,7 +362,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.9.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.10.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.
@@ -396,7 +416,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.9.0)
+contracts/       the yuki-core contract documents this version is built against (2.10.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

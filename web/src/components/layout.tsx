@@ -8,6 +8,7 @@ import {
   IconAccount,
   IconActivity,
   IconAvatar,
+  IconBackup,
   IconCosts,
   IconExport,
   IconHeart,
@@ -42,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/jobs', label: 'Jobs & reminders', icon: IconJobs },
   { to: '/export', label: 'Export', icon: IconExport },
   { to: '/persona', label: 'Persona', icon: IconPersona },
+  { to: '/backup', label: 'Backup', icon: IconBackup },
   { to: '/update', label: 'Update', icon: IconUpdate },
   { to: '/voicelab', label: 'Voicelab', icon: IconVoicelab },
 ];

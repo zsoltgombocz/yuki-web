@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   ADMIN_MAX_PARAMS_BYTES,
   ADMIN_REQUEST_ID,
+  backupRunParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
@@ -37,6 +38,13 @@ export const RUNNING_HINT_AFTER_MS = 30 * 60 * 1000;
 
 /** An update request without a final result older than this no longer blocks a new one (root expires it). */
 const UPDATE_BUSY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** A `backup_run` request without a result older than this no longer blocks a new one (root expires it). */
+const BACKUP_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The backup endpoint's answer when the admin directory is not configured. */
+export const BACKUP_NOT_CONFIGURED_MESSAGE =
+  'Backups from the web are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 /** The release endpoints' answer when the admin directory is not configured. */
 export const ADMIN_NOT_CONFIGURED_MESSAGE =
@@ -75,7 +83,8 @@ export interface AdminRoutesDeps {
  * The admin endpoints under `/admin/`: the persona editor's reads, apply and rollback requests
  * (TOTP step-up, written to `requests.db` for root), the persona's clean start and its revert
  * (TOTP step-up), the history, root's release list, the
- * refresh and update requests, the voicelab runs and their ratings, and the request status. The
+ * refresh and update requests, the voicelab runs and their ratings, the backup request (no
+ * step-up: a backup changes nothing that is live), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -451,6 +460,57 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** Whether a `backup_run` request is still waiting for root (root itself refuses a running backup). */
+  const backupWaiting = async (): Promise<boolean> => {
+    for (const r of requests.listByAction('backup_run', 5)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > BACKUP_BUSY_MAX_AGE_MS) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  const backup = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/backup/run') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', BACKUP_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = backupRunParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'backup_run', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A backup request takes no parameters.');
+      return true;
+    }
+    if (await backupWaiting()) {
+      auditRefused(meta, 'backup_run', '(busy)');
+      sendError(
+        res,
+        409,
+        'busy',
+        'A backup request is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // A backup only copies data and changes nothing that is live, so no step-up (like the
+    // voicelab estimate); the session, CSRF token and same-origin checks still apply.
+    insertRequest(res, meta, 'backup_run', parsed.data, '');
+    return true;
+  };
+
   const persona = async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -667,6 +727,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await persona(req, res, route, meta)) return;
       if (await releases(req, res, route, meta)) return;
       if (await voicelab(req, res, route, meta)) return;
+      if (await backup(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -703,6 +764,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/releases' ||
         p === '/admin/releases/refresh' ||
         p === '/admin/update' ||
+        p === '/admin/backup/run' ||
         p === '/admin/requests' ||
         p.startsWith('/admin/requests/');
       if (known) sendError(res, 405, 'method_not_allowed', 'method not allowed');

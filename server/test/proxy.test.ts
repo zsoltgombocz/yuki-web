@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.9.0');
+    expect(openapi.info.version).toBe('2.10.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -129,6 +129,25 @@ describe('proxy forwarding', () => {
     const r = await req(h.port, 'GET', '/api/v1/status', { headers: { cookie } });
     expect(r.status).toBe(502);
     expect(r.json().error.code).toBe('upstream_auth');
+  });
+
+  it('proxies the backup state and passes the 503 of an older core through', async () => {
+    const state = { lastRunAt: null, local: null, jobs: [], targets: [] };
+    h.setUpstream(() => Response.json(state));
+    const r = await req(h.port, 'GET', '/api/v1/backup', { headers: { cookie } });
+    expect(r.status).toBe(200);
+    expect(r.json()).toEqual(state);
+    expect(h.fetchCalls[0]?.url).toBe('http://core.test:8787/api/v1/backup');
+    expect(h.fetchCalls[0]?.init?.method).toBe('GET');
+
+    h.setUpstream(() =>
+      Response.json({ error: { code: 'unavailable', message: 'no backups' } }, { status: 503 }),
+    );
+    const old = await req(h.port, 'GET', '/api/v1/backup', { headers: { cookie } });
+    expect(old.status).toBe(503);
+    expect(old.json().error.code).toBe('unavailable');
+    expect((await req(h.port, 'POST', '/api/v1/backup', { headers: { cookie } })).status).toBe(405);
+    expect((await req(h.port, 'GET', '/api/v1/backup')).status).toBe(401);
   });
 
   it('gives 502 when the API is down', async () => {

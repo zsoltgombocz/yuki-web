@@ -7,6 +7,27 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Requires yuki-core with contract `^2.10.0` (backups from the web).
+
+### Added
+
+- **Backup page** (sidebar: Backup): when the last backup ran (relative and absolute time), the
+  local copy (database copy and export file count), the scheduled backup, repository check and
+  restore test jobs with their last run and outcome, and a card per off-site target with its last
+  snapshot (id, time, files) or error, its last repository check and its last restore test, each
+  marked ok or failed ("never" when it has not run). Without targets the page says backups stay on
+  the server only. **Back up now** asks root to start a backup (no authenticator code: a backup
+  changes nothing that is live; the session, CSRF token and same-origin checks still apply; one at
+  a time, audited). The request shows as started, refused (for example because a backup is
+  already running) or failed; the page then re-reads the backup state every 10 seconds for up to
+  15 minutes and shows "running…" until the new run appears. Restoring stays on the server on
+  purpose. With a core that does not report backups, the page says so.
+
+### Changed
+
+- Built against yuki-core contract 2.10.0 (`yukiContract: ^2.10.0`); the copied contracts include
+  the backup state route, the `backup_run` request and its `backup_failed` result code.
+
 ## [0.4.0] - 2026-12-19
 
 Requires yuki-core 0.7.0 or later (contract `^2.9.0`: persona name and clean starts).

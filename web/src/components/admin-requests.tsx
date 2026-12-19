@@ -35,6 +35,7 @@ const ACTION_LABEL: Record<string, string> = {
   voicelab_run: 'Voicelab run',
   persona_epoch_new: 'Clean start',
   persona_epoch_revert: 'Clean start revert',
+  backup_run: 'Backup',
 };
 
 /** A readable name for an admin action. */
@@ -85,7 +86,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                 : request.action === 'persona_epoch_new' ||
                     request.action === 'persona_epoch_revert'
                   ? 'Waiting for the server to run it (root checks it again, usually within seconds).'
-                  : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                  : request.action === 'backup_run'
+                    ? 'Waiting for the server to start the backup (usually within seconds).'
+                    : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && (
@@ -103,7 +106,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'update' &&
             r.action !== 'refresh_releases' &&
             !r.action.startsWith('voicelab_') &&
-            !r.action.startsWith('persona_epoch_') && (
+            !r.action.startsWith('persona_epoch_') &&
+            r.action !== 'backup_run' && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
                   <p>

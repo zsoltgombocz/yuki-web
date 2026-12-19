@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.9.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.10.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
- * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`. A test
+ * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`, and the
+ * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -84,6 +85,7 @@ export const adminActionSchema = z.enum([
   'voicelab_run',
   'persona_epoch_new',
   'persona_epoch_revert',
+  'backup_run',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -118,6 +120,7 @@ export const adminResultCodeSchema = z.enum([
   'voicelab_failed',
   'no_epoch',
   'epoch_failed',
+  'backup_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -253,3 +256,11 @@ export const personaEpochRevertParamsSchema = z.strictObject({
   epochId: z.string().min(1).max(EPOCH_ID_MAX),
 });
 export type PersonaEpochRevertParams = z.infer<typeof personaEpochRevertParamsSchema>;
+
+/**
+ * `backup_run` params: exactly an empty object. Root starts `yukictl backup run` in the
+ * background and answers at once; the backup's own outcome shows in `GET /api/v1/backup` and in
+ * the activity log.
+ */
+export const backupRunParamsSchema = z.strictObject({});
+export type BackupRunParams = z.infer<typeof backupRunParamsSchema>;
