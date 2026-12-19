@@ -7,7 +7,9 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
-Requires yuki-core with contract `^2.10.0` (backups from the web).
+## [0.5.0] - 2026-12-19
+
+Requires yuki-core 0.8.0 or later (contract `^2.10.0`: backups from the web).
 
 ### Added
 
@@ -170,7 +172,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.1.1...v0.2.0
