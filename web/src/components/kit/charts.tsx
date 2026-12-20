@@ -81,6 +81,37 @@ export function Ring({ value, max, label }: { value: number; max: number; label:
   );
 }
 
+/**
+ * A thin horizontal meter: `fill` (0–1) of the track, violet when fine, amber when `warn`, red when
+ * `bad` (the inner-life spend against its cap).
+ */
+export function Meter({
+  fill,
+  tone,
+  label,
+}: {
+  fill: number;
+  tone: 'ok' | 'warn' | 'bad';
+  label: string;
+}) {
+  const w = Math.max(0, Math.min(1, fill)) * 100;
+  return (
+    <svg
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+      className="y-meter h-1.5 w-full"
+      data-tone={tone}
+      role="img"
+      aria-label={label}
+    >
+      <rect className="y-share-track" x="0" y="0" width="100" height="6" rx="3" />
+      {w > 0 && (
+        <rect className="y-meter-value" x="0" y="0" width={Math.max(2, w)} height="6" rx="3" />
+      )}
+    </svg>
+  );
+}
+
 /** One part of a {@link BalanceBar}. */
 export interface BalancePart {
   key: string;

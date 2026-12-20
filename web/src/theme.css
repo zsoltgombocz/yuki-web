@@ -703,6 +703,15 @@ html.dark {
   .y-share-value {
     fill: var(--y-accent);
   }
+  .y-meter-value {
+    fill: var(--y-accent);
+  }
+  .y-meter[data-tone='warn'] .y-meter-value {
+    fill: var(--y-warn);
+  }
+  .y-meter[data-tone='bad'] .y-meter-value {
+    fill: var(--y-bad);
+  }
   .y-cost-0 {
     fill: #8b7cf6;
   }

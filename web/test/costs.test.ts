@@ -4,7 +4,11 @@ import {
   dailyStacks,
   dayBefore,
   fallbacks,
+  innerLifeMeter,
   modelTotals,
+  originLabel,
+  originRows,
+  originSeries,
   roleSeries,
   spendBetween,
   topRuns,
@@ -101,5 +105,64 @@ describe('cost aggregation', () => {
     expect(axisMax(2.6)).toBe(5);
     expect(axisMax(1.9)).toBe(2);
     expect(axisMax(0.31)).toBe(0.5);
+  });
+});
+
+describe('spend by origin', () => {
+  const byOrigin = [
+    { day: '2026-12-20', origin: 'upkeep', calls: 1, costUsd: 0.1 },
+    { day: '2026-12-20', origin: 'chat', calls: 4, costUsd: 0.5 },
+    { day: '2026-12-20', origin: 'inner_life', calls: 3, costUsd: 0.4 },
+    { day: '2026-12-19', origin: 'inner_life', calls: 1, costUsd: 0.2 },
+    { day: '2026-12-19', origin: 'dreams', calls: 1, costUsd: 0.05 },
+  ];
+
+  it('is absent on an older core', () => {
+    expect(originRows(undefined)).toBeNull();
+    expect(originRows([])).toEqual([]);
+  });
+
+  it('names the origins', () => {
+    expect(originLabel('inner_life')).toBe('inner life');
+    expect(originLabel('chat')).toBe('chat');
+    expect(originLabel('upkeep')).toBe('upkeep');
+    expect(originLabel('some_new_origin')).toBe('some new origin');
+  });
+
+  it('stacks chat, inner life and upkeep in that order, newer origins after them', () => {
+    const rows = originRows(byOrigin) ?? [];
+    const series = originSeries(rows);
+    expect(series.map((s) => s.role)).toEqual(['chat', 'inner life', 'upkeep', 'dreams']);
+    expect(series.map((s) => s.layer)).toEqual([0, 1, 2, 3]);
+    expect(series.map((s) => s.percent)).toEqual([40, 48, 8, 4]);
+    const days = dailyStacks(rows, series, NOW, 2);
+    expect(days.map((d) => d.day)).toEqual(['2026-12-19', '2026-12-20']);
+    expect(days[1]?.parts.map((p) => p.usd)).toEqual([0.5, 0.4, 0.1, 0]);
+    expect(days[1]?.total).toBeCloseTo(1);
+    expect(days[0]?.parts.map((p) => p.usd)).toEqual([0, 0.2, 0, 0.05]);
+  });
+});
+
+describe('the inner-life meter', () => {
+  const meter = (spentUsd: number, capUsd: number) =>
+    innerLifeMeter({ innerLife: { spentUsd, capUsd } });
+
+  it('is absent when the core does not report it', () => {
+    expect(innerLifeMeter(undefined)).toBeNull();
+    expect(innerLifeMeter({})).toBeNull();
+  });
+
+  it('turns amber over 80 % of the cap and red at the cap', () => {
+    expect(meter(0, 0.75)).toMatchObject({ percent: 0, fill: 0, tone: 'ok' });
+    expect(meter(0.6, 0.75)).toMatchObject({ percent: 80, tone: 'ok' });
+    expect(meter(0.61, 0.75)).toMatchObject({ percent: 81, tone: 'warn' });
+    expect(meter(0.749, 0.75)).toMatchObject({ tone: 'warn' });
+    expect(meter(0.75, 0.75)).toMatchObject({ percent: 100, fill: 1, tone: 'bad' });
+    expect(meter(1.5, 0.75)).toMatchObject({ percent: 200, fill: 1, tone: 'bad' });
+  });
+
+  it('handles a zero cap', () => {
+    expect(meter(0, 0)).toMatchObject({ percent: null, fill: 0, tone: 'ok' });
+    expect(meter(0.01, 0)).toMatchObject({ percent: null, fill: 1, tone: 'bad' });
   });
 });

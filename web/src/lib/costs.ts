@@ -1,5 +1,5 @@
 import { localDay } from './format';
-import type { CostItem, TurnSummary } from './schemas';
+import type { Budget, CostItem, CostOriginRow, TurnSummary } from './schemas';
 
 /*
  * The Costs page's numbers, from `GET /api/v1/costs` (spend per local day, role and model) and the
@@ -19,14 +19,20 @@ export interface RoleSeries {
   layer: number;
 }
 
+/** What the stacked chart needs of a cost row: its day, its series (a role or an origin), its cost. */
+export type StackRow = Pick<CostItem, 'day' | 'role' | 'costUsd'>;
+
 /** The roles of the cost rows: the known ones first, then the rest by spend; six colour slots. */
-export function roleSeries(items: readonly CostItem[]): RoleSeries[] {
+export function roleSeries(
+  items: readonly StackRow[],
+  order: readonly string[] = ROLE_ORDER,
+): RoleSeries[] {
   const byRole = new Map<string, number>();
   for (const it of items) byRole.set(it.role, (byRole.get(it.role) ?? 0) + it.costUsd);
   const total = [...byRole.values()].reduce((s, v) => s + v, 0);
   const roles = [...byRole.keys()].sort((a, b) => {
-    const ia = ROLE_ORDER.indexOf(a);
-    const ib = ROLE_ORDER.indexOf(b);
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     return (byRole.get(b) ?? 0) - (byRole.get(a) ?? 0);
   });
@@ -54,7 +60,7 @@ export interface DayStack {
 
 /** The last `days` local days (oldest first), each with its spend per role. */
 export function dailyStacks(
-  items: readonly CostItem[],
+  items: readonly StackRow[],
   series: readonly RoleSeries[],
   now: number,
   days: number,
@@ -162,4 +168,68 @@ export function axisMax(max: number): number {
   const p = 10 ** Math.floor(Math.log10(max));
   for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
   return 10 * p;
+}
+
+/** How the chart names each origin of spend, in the order it stacks them. */
+const ORIGIN_LABEL: Record<string, string> = {
+  chat: 'chat',
+  inner_life: 'inner life',
+  upkeep: 'upkeep',
+};
+const ORIGIN_ORDER = ['chat', 'inner life', 'upkeep'];
+
+/** A readable name for an origin of spend (an unknown one is shown as it is). */
+export function originLabel(origin: string): string {
+  return ORIGIN_LABEL[origin] ?? origin.replaceAll('_', ' ');
+}
+
+/**
+ * The spend by origin as rows the stacked chart reads (the origin's name in place of a role), or
+ * null when the core does not send it (a core older than contract 2.13.0).
+ */
+export function originRows(byOrigin: readonly CostOriginRow[] | undefined): StackRow[] | null {
+  if (byOrigin === undefined) return null;
+  return byOrigin.map((r) => ({ day: r.day, role: originLabel(r.origin), costUsd: r.costUsd }));
+}
+
+/** The origins' places in the stack: chat, inner life, upkeep, then anything newer by spend. */
+export function originSeries(rows: readonly StackRow[]): RoleSeries[] {
+  return roleSeries(rows, ORIGIN_ORDER);
+}
+
+/** Today's inner-life spend against its cap, for the tile and its meter. */
+export interface InnerLifeMeter {
+  spentUsd: number;
+  capUsd: number;
+  /** Spend as a share of the cap, 0–100 and more (rounded); null without a cap. */
+  percent: number | null;
+  /** The meter's fill, 0–1. */
+  fill: number;
+  /** Amber over 80 % of the cap, red at the cap. */
+  tone: 'ok' | 'warn' | 'bad';
+}
+
+/** The inner-life meter from a budget; null when the core does not report it. */
+export function innerLifeMeter(
+  budget: Pick<Budget, 'innerLife'> | undefined,
+): InnerLifeMeter | null {
+  const il = budget?.innerLife;
+  if (il === undefined) return null;
+  const { spentUsd, capUsd } = il;
+  if (!(capUsd > 0))
+    return {
+      spentUsd,
+      capUsd,
+      percent: null,
+      fill: spentUsd > 0 ? 1 : 0,
+      tone: spentUsd > 0 ? 'bad' : 'ok',
+    };
+  const ratio = Math.max(0, spentUsd / capUsd);
+  return {
+    spentUsd,
+    capUsd,
+    percent: Math.round(ratio * 100),
+    fill: Math.min(1, ratio),
+    tone: ratio >= 1 ? 'bad' : ratio > 0.8 ? 'warn' : 'ok',
+  };
 }

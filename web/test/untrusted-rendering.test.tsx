@@ -60,7 +60,8 @@ import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text
 import { TraceView } from '../src/components/trace-view';
 import { TurnsTable } from '../src/components/turns';
 import { OutreachTable } from '../src/pages/heartbeats';
-import { ModelTable, StackedDays } from '../src/pages/costs';
+import { InnerLifeTile, ModelTable, StackedDays } from '../src/pages/costs';
+import { dailyStacks, innerLifeMeter, originRows, originSeries } from '../src/lib/costs';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
 import { UpdateProgressBody } from '../src/components/update-progress';
 import { initialProgress } from '../src/lib/update-progress';
@@ -1320,6 +1321,25 @@ const RENDERERS: [string, () => ReactElement][] = [
       </>
     ),
   ],
+  [
+    'StackedDays by origin (unknown origin names from the core)',
+    () => {
+      const rows =
+        originRows([
+          { day: '2026-12-20', origin: 'inner_life', calls: 2, costUsd: 0.2 },
+          { day: '2026-12-20', origin: evil(), calls: 1, costUsd: 0.1 },
+        ]) ?? [];
+      const series = originSeries(rows);
+      return (
+        <StackedDays
+          days={dailyStacks(rows, series, Date.parse('2026-12-20T12:00:00Z'), 3)}
+          series={series}
+          budget={2}
+          by="origin"
+        />
+      );
+    },
+  ],
   // (end of renderers)
 ];
 
@@ -1555,6 +1575,44 @@ describe('untrusted content is rendered inert', () => {
 
     const busy = render(<ul>{promiseRow(p, 'busy')}</ul>);
     expect(busy.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it('shows the inner-life tile with its cap, share and tone', () => {
+    const tile = (spentUsd: number, capUsd: number) => {
+      const m = innerLifeMeter({ innerLife: { spentUsd, capUsd } });
+      if (m === null) throw new Error('no meter');
+      return render(<InnerLifeTile meter={m} />);
+    };
+    const fine = tile(0.21, 0.75);
+    expect(fine).toContain('Inner life today');
+    expect(fine).toContain('$0.21');
+    expect(fine).toContain('of $0.75 cap · 28 %');
+    expect(fine).toContain('data-tone="ok"');
+    expect(tile(0.66, 0.75)).toContain('data-tone="warn"');
+    const capped = tile(0.75, 0.75);
+    expect(capped).toContain('data-tone="bad"');
+    expect(capped).toContain('reached');
+  });
+
+  it('labels the origin chart and its legend', () => {
+    const rows =
+      originRows([
+        { day: '2026-12-20', origin: 'chat', calls: 2, costUsd: 0.3 },
+        { day: '2026-12-20', origin: 'inner_life', calls: 2, costUsd: 0.2 },
+        { day: '2026-12-19', origin: 'upkeep', calls: 1, costUsd: 0.1 },
+      ]) ?? [];
+    const series = originSeries(rows);
+    const html = render(
+      <StackedDays
+        days={dailyStacks(rows, series, new Date(2026, 11, 20, 12).getTime(), 7)}
+        series={series}
+        budget={null}
+        by="origin"
+      />,
+    );
+    expect(html).toContain('stacked by origin');
+    expect(html).toContain('inner life');
+    expect(html).toContain('upkeep');
   });
 
   it('shows the run that made a promise and when it last moved', () => {

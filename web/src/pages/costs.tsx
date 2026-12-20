@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Ring, Sparkline } from '../components/kit/charts';
+import { Meter, Ring, Sparkline } from '../components/kit/charts';
 import { Segmented } from '../components/kit/controls';
 import { Cost, costText } from '../components/kit/cost';
 import { DataTable, TableMessage, type Column } from '../components/kit/data-table';
@@ -16,11 +16,15 @@ import {
   dailyStacks,
   dayBefore,
   fallbacks,
+  innerLifeMeter,
   modelTotals,
+  originRows,
+  originSeries,
   roleSeries,
   spendBetween,
   topRuns,
   type DayStack,
+  type InnerLifeMeter,
   type ModelTotal,
   type RoleSeries,
 } from '../lib/costs';
@@ -42,6 +46,8 @@ import { daysAgoStartIso, relativeTime } from '../lib/time';
 
 const KEYS = ['role', 'model'] as const;
 type Span = '7' | '30';
+/** What the daily chart stacks by. */
+type StackBy = 'role' | 'origin';
 
 /** The run kinds whose costs the top list reads (each kind is its own list in the API). */
 const RUN_LISTS: readonly (string | undefined)[] = [
@@ -80,15 +86,17 @@ function Section({
   );
 }
 
-/** Spend per day stacked by role, with the daily budget as a dashed line. */
+/** Spend per day stacked by role (or by origin), with the daily budget as a dashed line. */
 export function StackedDays({
   days,
   series,
   budget,
+  by = 'role',
 }: {
   days: readonly DayStack[];
   series: readonly RoleSeries[];
   budget: number | null;
+  by?: StackBy;
 }) {
   const peak = Math.max(0, ...days.map((d) => d.total), budget ?? 0);
   const top = axisMax(peak * 1.05);
@@ -123,7 +131,7 @@ export function StackedDays({
             preserveAspectRatio="none"
             className="h-56 w-full"
             role="img"
-            aria-label={`Spend per day for the last ${n} days, stacked by role`}
+            aria-label={`Spend per day for the last ${n} days, stacked by ${by}`}
           >
             {[0, 0.5, 1].map((f) => (
               <line key={f} className="y-grid-line" x1="0" x2={W} y1={H * f} y2={H * f} />
@@ -186,6 +194,34 @@ export function StackedDays({
         </p>
       )}
     </div>
+  );
+}
+
+/** Today's inner-life spend against its cap: `$0.21 of $0.75 · 28 %` and a meter. */
+export function InnerLifeTile({ meter }: { meter: InnerLifeMeter }) {
+  const share = meter.percent !== null ? ` · ${meter.percent} %` : '';
+  return (
+    <StatTile
+      label="Inner life today"
+      value={formatUsd(meter.spentUsd)}
+      sub={
+        <div className="flex flex-col gap-1.5">
+          <Meter
+            fill={meter.fill}
+            tone={meter.tone}
+            label={`Inner-life spend today: ${formatUsd(meter.spentUsd)} of ${formatUsd(meter.capUsd)}${share}`}
+          />
+          <span
+            className={
+              meter.tone === 'bad' ? 'text-bad-fg' : meter.tone === 'warn' ? 'text-warn-fg' : ''
+            }
+          >
+            of {formatUsd(meter.capUsd)} cap{share}
+            {meter.tone === 'bad' ? ' · reached' : ''}
+          </span>
+        </div>
+      }
+    />
   );
 }
 
@@ -325,6 +361,7 @@ export function CostsPage() {
   const drawer = useDrawer('run');
   const [params, setParams] = useSearchParams();
   const span: Span = params.get('span') === '7' ? '7' : '30';
+  const wantBy: StackBy = params.get('by') === 'origin' ? 'origin' : 'role';
   const days = Number(span);
   const { filters, setFilters } = useUrlFilters(KEYS);
   // Always 30 days back, so this week, last week and the range come from one answer.
@@ -376,9 +413,16 @@ export function CostsPage() {
   const inRange = all.filter((it) => it.day >= from);
   const series = roleSeries(inRange);
   const stacks = dailyStacks(inRange, series, now, days);
+  // Spend by origin comes with the first page, for every role and model (an older core omits it).
+  const origins = originRows(costs.data?.first?.byOrigin);
+  const by: StackBy = wantBy === 'origin' && origins !== null ? 'origin' : 'role';
+  const originInRange = (origins ?? []).filter((r) => r.day >= from);
+  const oSeries = originSeries(originInRange);
+  const oStacks = dailyStacks(originInRange, oSeries, now, days);
   const models = modelTotals(inRange);
   const fb = fallbacks(runs);
   const budget = costs.data?.first?.budget ?? status.data?.budget;
+  const innerLife = innerLifeMeter(budget);
   const week = spendBetween(all, dayBefore(now, 6), today);
   const lastWeek = spendBetween(all, dayBefore(now, 13), dayBefore(now, 7));
   const rangeTotal = spendBetween(all, from, today);
@@ -443,7 +487,9 @@ export function CostsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div
+          className={`grid grid-cols-2 gap-3 ${innerLife !== null ? 'lg:grid-cols-3 2xl:grid-cols-5' : 'lg:grid-cols-4'}`}
+        >
           <StatTile
             label="Today vs budget"
             value={budget !== undefined ? formatUsd(budget.spentUsd) : '—'}
@@ -482,6 +528,7 @@ export function CostsPage() {
             value={costs.data !== undefined ? formatUsd(rangeTotal) : '—'}
             sub={costs.data !== undefined ? `avg ${formatUsd(rangeTotal / days)} / day` : undefined}
           />
+          {innerLife !== null && <InnerLifeTile meter={innerLife} />}
           <StatTile
             label="Fallbacks"
             value={runsLoading ? '—' : formatInt(fb.total)}
@@ -491,14 +538,48 @@ export function CostsPage() {
 
         <Section
           title="Daily spend"
-          sub={`${days} days · stacked by role · today highlighted${costs.data?.complete === false ? ' · more rows than shown' : ''}`}
+          sub={
+            by === 'origin'
+              ? `${days} days · stacked by origin (every role and model) · today highlighted`
+              : `${days} days · stacked by role · today highlighted${costs.data?.complete === false ? ' · more rows than shown' : ''}`
+          }
+          aside={
+            origins !== null ? (
+              <Segmented<StackBy>
+                label="Stack by"
+                value={by}
+                options={[
+                  { value: 'role', label: 'By role' },
+                  { value: 'origin', label: 'By origin' },
+                ]}
+                onChange={(v) => {
+                  setParams(
+                    (prev) => {
+                      const next = new URLSearchParams(prev);
+                      if (v === 'role') next.delete('by');
+                      else next.set('by', v);
+                      return next;
+                    },
+                    { replace: true },
+                  );
+                }}
+              />
+            ) : undefined
+          }
         >
           {costs.isPending ? (
             <div className="y-skeleton h-64 w-full" aria-label="Loading the costs" />
           ) : costs.isError ? (
             <ErrorState error={costs.error} onRetry={() => void costs.refetch()} />
-          ) : inRange.length === 0 ? (
+          ) : (by === 'origin' ? originInRange : inRange).length === 0 ? (
             <TableMessage icon="empty" title="No spend in this range" />
+          ) : by === 'origin' ? (
+            <StackedDays
+              days={oStacks}
+              series={oSeries}
+              budget={budget?.dailyUsd ?? null}
+              by="origin"
+            />
           ) : (
             <StackedDays days={stacks} series={series} budget={budget?.dailyUsd ?? null} />
           )}
