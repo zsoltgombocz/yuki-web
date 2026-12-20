@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the mind export needs yuki-core 0.12.0 (contract 2.14.0).
+
 The mind export needs yuki-core 0.12.0 (contract 2.14.0); everything else still works with
 contract `^2.10.0`.
 
@@ -477,7 +481,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.2...v0.7.3
