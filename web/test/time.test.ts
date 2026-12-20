@@ -72,3 +72,16 @@ describe('day separators', () => {
     expect(groupByDay([], () => '', NOW)).toEqual([]);
   });
 });
+
+describe('date range presets', () => {
+  it('turns presets into local days and recognises them back', async () => {
+    const { presetRange, rangePreset } = await import('../src/lib/date-range');
+    expect(presetRange('today', NOW)).toEqual({ from: '2026-12-20', to: '' });
+    expect(presetRange('7d', NOW)).toEqual({ from: '2026-12-14', to: '' });
+    expect(presetRange('any', NOW)).toEqual({ from: '', to: '' });
+    expect(rangePreset('2026-12-14', '', NOW)).toBe('7d');
+    expect(rangePreset('2026-12-14', '2026-12-20', NOW)).toBe('7d');
+    expect(rangePreset('2026-12-01', '2026-12-05', NOW)).toBe('custom');
+    expect(rangePreset('', '', NOW)).toBe('any');
+  });
+});

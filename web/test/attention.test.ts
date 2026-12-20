@@ -197,3 +197,42 @@ describe('sidebar badges', () => {
     ).toEqual({});
   });
 });
+
+describe('navigation', () => {
+  it('groups the pages and marks People and Memory as later', async () => {
+    const { NAV_GROUPS, navPages } = await import('../src/lib/nav');
+    expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
+      ['Live', ['Overview', 'Activity', 'Runs', 'Heartbeats', 'Mind']],
+      ['Memory & people', ['Promises', 'People', 'Memory']],
+      ['Operations', ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Export']],
+      ['Persona', ['Persona', 'Voicelab']],
+    ]);
+    expect(navPages().some((p) => p.label === 'People')).toBe(false);
+  });
+
+  it('builds breadcrumbs and picks the top-bar tools per page', async () => {
+    const { breadcrumb, topBarTools } = await import('../src/lib/nav');
+    expect(breadcrumb('/')).toEqual([{ label: 'Overview' }]);
+    expect(breadcrumb('/runs/01MA9QX4ABCDEF')).toEqual([
+      { label: 'Runs', to: '/runs' },
+      { label: '01MA9QX4…' },
+    ]);
+    expect(breadcrumb('/nowhere')).toEqual([{ label: 'Not found' }]);
+    expect(topBarTools('/logs')).toEqual({ search: true, dates: true });
+    expect(topBarTools('/runs')).toEqual({ search: false, dates: true });
+    expect(topBarTools('/mind')).toEqual({ search: false, dates: false });
+  });
+});
+
+describe('command palette', () => {
+  it('offers pages to go to and, with text, searches of runs and activity', async () => {
+    const { paletteActions } = await import('../src/lib/nav');
+    expect(paletteActions('').length).toBe(14);
+    expect(paletteActions('pro').map((a) => a.label)).toEqual([
+      'Search runs for “pro”',
+      'Search activity for “pro”',
+      'Go to Promises',
+    ]);
+    expect(paletteActions('a&b')[0]?.to).toBe('/runs?q=a%26b');
+  });
+});

@@ -1,325 +1,527 @@
-import { useState, type SyntheticEvent, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router';
+import { alertStripItems, attentionItems, navBadges, type NavBadge } from '../lib/attention';
 import { useAuth } from '../lib/auth';
+import { RANGE_OPTIONS, presetRange, rangePreset, type RangePreset } from '../lib/date-range';
+import { formatUptime } from '../lib/format';
+import { breadcrumb, NAV_GROUPS, topBarTools, type NavIcon } from '../lib/nav';
 import { usePersonaDirty } from '../lib/persona-draft';
-import { PersonaNameProvider, useStatus } from '../lib/persona-name';
-import { useTheme, type ThemePref } from '../lib/theme';
-import { HeartbeatBalanceDot } from './heartbeat-balance';
+import { PersonaNameProvider, usePersonaName, useStatus } from '../lib/persona-name';
+import { useBackupStatus, useNow, usePromiseList, useReleaseList } from '../lib/shell-data';
+import { useTheme } from '../lib/theme';
+import { AlertStrip } from './alert-strip';
+import { CommandPalette } from './command-palette';
 import {
-  IconAccount,
   IconActivity,
-  IconAvatar,
   IconBackup,
   IconCosts,
+  IconDatabase,
   IconExport,
   IconHeart,
   IconJobs,
   IconLogs,
   IconMenu,
   IconMind,
-  IconMonitor,
   IconMoon,
   IconOverview,
   IconPersona,
   IconPromise,
   IconRuns,
   IconSearch,
+  IconSidebar,
   IconSun,
   IconUpdate,
+  IconUsers,
   IconVoicelab,
   type IconProps,
 } from './icons';
+import { isTyping, SearchBox, Select } from './kit/controls';
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: (p: IconProps) => ReactNode;
+const ICONS: Record<NavIcon, (p: IconProps) => ReactNode> = {
+  overview: IconOverview,
+  activity: IconActivity,
+  runs: IconRuns,
+  heart: IconHeart,
+  mind: IconMind,
+  promise: IconPromise,
+  people: IconUsers,
+  memory: IconDatabase,
+  costs: IconCosts,
+  jobs: IconJobs,
+  logs: IconLogs,
+  backup: IconBackup,
+  update: IconUpdate,
+  export: IconExport,
+  persona: IconPersona,
+  voicelab: IconVoicelab,
+};
+
+const COLLAPSE_KEY = 'yuki-web-sidebar';
+
+/** Whether the sidebar is collapsed to icons (a display preference kept in local storage). */
+function useCollapsed(): [boolean, (v: boolean) => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === 'icons';
+    } catch {
+      return false;
+    }
+  });
+  const set = (v: boolean): void => {
+    try {
+      if (v) localStorage.setItem(COLLAPSE_KEY, 'icons');
+      else localStorage.removeItem(COLLAPSE_KEY);
+    } catch {
+      // storage unavailable: keep it for this page only
+    }
+    setCollapsed(v);
+  };
+  return [collapsed, set];
 }
 
-const NAV: NavItem[] = [
-  { to: '/', label: 'Overview', icon: IconOverview },
-  { to: '/activity', label: 'Activity', icon: IconActivity },
-  { to: '/runs', label: 'Runs', icon: IconRuns },
-  { to: '/heartbeats', label: 'Heartbeats', icon: IconHeart },
-  { to: '/mind', label: 'Mind', icon: IconMind },
-  { to: '/logs', label: 'Logs', icon: IconLogs },
-  { to: '/costs', label: 'Costs', icon: IconCosts },
-  { to: '/jobs', label: 'Jobs & reminders', icon: IconJobs },
-  { to: '/promises', label: 'Promises', icon: IconPromise },
-  { to: '/export', label: 'Export', icon: IconExport },
-  { to: '/persona', label: 'Persona', icon: IconPersona },
-  { to: '/backup', label: 'Backup', icon: IconBackup },
-  { to: '/update', label: 'Update', icon: IconUpdate },
-  { to: '/voicelab', label: 'Voicelab', icon: IconVoicelab },
-];
-
-/** Which top-bar filters a page supports. */
-const TOPBAR: { prefix: string; search: boolean; dates: boolean }[] = [
-  { prefix: '/activity', search: true, dates: true },
-  { prefix: '/runs', search: true, dates: true },
-  { prefix: '/heartbeats', search: true, dates: true },
-  { prefix: '/logs', search: true, dates: true },
-  { prefix: '/costs', search: false, dates: true },
-];
-
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const personaDirty = usePersonaDirty();
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2.5 rounded-md px-2.5 py-1.5 font-medium transition ${
-      isActive
-        ? 'bg-accent-50 text-accent-700 dark:bg-accent-900/40 dark:text-accent-200'
-        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-    }`;
+function Badge({ badge, collapsed }: { badge: NavBadge; collapsed: boolean }) {
+  if (collapsed)
+    return (
+      <span
+        className={`y-nav-dot ${badge.tone === 'bad' ? 'bg-bad' : badge.tone === 'warn' ? 'bg-warn' : 'bg-brand'}`}
+        aria-hidden="true"
+      />
+    );
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-6 p-3">
-      <div className="flex items-center gap-2 px-2 pt-1">
-        <img src="/favicon.svg" alt="" className="size-7" />
-        <div>
-          <div className="font-semibold leading-tight">Yuki</div>
-          <div className="text-xs text-zinc-500">web console</div>
-        </div>
-      </div>
-      <ul className="flex flex-col gap-0.5">
-        {NAV.map((n) => (
-          <li key={n.to}>
-            <NavLink to={n.to} end={n.to === '/'} className={link} onClick={onNavigate}>
-              <n.icon />
-              {n.label}
-              {n.to === '/persona' && personaDirty && (
-                <span
-                  className="ml-auto size-2 rounded-full bg-amber-500"
-                  title="Unsaved persona changes"
-                >
-                  <span className="sr-only">(unsaved changes)</span>
-                </span>
-              )}
-            </NavLink>
-          </li>
-        ))}
-        <li>
-          {/* Reserved for the 2D avatar viewer and editor (later milestone). */}
-          <span
-            aria-disabled="true"
-            title="Coming later"
-            className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 py-1.5 font-medium text-zinc-400 dark:text-zinc-600"
-          >
-            <IconAvatar />
-            Avatar (later)
+    <span className="y-pill ml-auto" data-tone={badge.tone} aria-hidden="true">
+      {badge.text}
+    </span>
+  );
+}
+
+function Sidebar({
+  collapsed,
+  onCollapse,
+  onNavigate,
+  badges,
+}: {
+  collapsed: boolean;
+  onCollapse?: (v: boolean) => void;
+  onNavigate?: () => void;
+  badges: Record<string, NavBadge>;
+}) {
+  const personaDirty = usePersonaDirty();
+  const name = usePersonaName();
+  const { pref, setPref } = useTheme();
+  const dark =
+    pref === 'dark' ||
+    (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  return (
+    <nav aria-label="Main" className="flex h-full flex-col">
+      <div
+        className={`flex h-14 items-center gap-2.5 ${collapsed ? 'justify-center px-2' : 'px-4'}`}
+      >
+        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand text-[13px] font-bold text-white">
+          {name.charAt(0).toUpperCase()}
+        </span>
+        {!collapsed && (
+          <span className="min-w-0 flex-1 truncate">
+            <span className="text-[14px] font-semibold">{name}</span>
+            <span className="ml-1.5 text-[11px] text-subtle">admin</span>
           </span>
-        </li>
-      </ul>
-      <ul className="mt-auto flex flex-col gap-0.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-        <li>
-          <NavLink to="/account" className={link} onClick={onNavigate}>
-            <IconAccount />
-            Account
-          </NavLink>
-        </li>
-      </ul>
+        )}
+        {onCollapse !== undefined && !collapsed && (
+          <button
+            type="button"
+            className="y-icon-btn border-transparent bg-transparent"
+            data-size="sm"
+            aria-label="Collapse the sidebar"
+            title="Collapse the sidebar"
+            onClick={() => {
+              onCollapse(true);
+            }}
+          >
+            <IconSidebar className="size-4" />
+          </button>
+        )}
+      </div>
+      <div className={`min-h-0 flex-1 overflow-y-auto pb-3 ${collapsed ? 'px-2' : 'px-3'}`}>
+        {onCollapse !== undefined && collapsed && (
+          <button
+            type="button"
+            className="y-nav-link mb-1 w-full justify-center px-0"
+            aria-label="Expand the sidebar"
+            title="Expand the sidebar"
+            onClick={() => {
+              onCollapse(false);
+            }}
+          >
+            <IconSidebar className="size-4" />
+          </button>
+        )}
+        {NAV_GROUPS.map((g, gi) => (
+          <div key={g.label}>
+            {collapsed ? (
+              gi > 0 && <div className="mx-2 my-2 h-px bg-line" aria-hidden="true" />
+            ) : (
+              <div className="y-nav-group">{g.label}</div>
+            )}
+            <ul className="flex flex-col gap-0.5">
+              {g.items.map((n) => {
+                const Icon = ICONS[n.icon];
+                const badge = badges[n.to];
+                const label = `${n.label}${badge !== undefined ? ` (${badge.title})` : ''}`;
+                if (n.later === true)
+                  return (
+                    <li key={n.to}>
+                      <span
+                        className={`y-nav-link ${collapsed ? 'justify-center px-0' : ''}`}
+                        aria-disabled="true"
+                        title={`${n.label}: coming later`}
+                      >
+                        <Icon className="size-4 shrink-0" />
+                        {!collapsed && (
+                          <>
+                            {n.label}
+                            <span className="y-pill ml-auto" data-tone="later">
+                              later
+                            </span>
+                          </>
+                        )}
+                        <span className="sr-only">(coming later)</span>
+                      </span>
+                    </li>
+                  );
+                return (
+                  <li key={n.to}>
+                    <NavLink
+                      to={n.to}
+                      end={n.to === '/'}
+                      className={`y-nav-link relative ${collapsed ? 'justify-center px-0' : ''}`}
+                      title={collapsed ? label : badge?.title}
+                      aria-label={label}
+                      onClick={onNavigate}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      {!collapsed && n.label}
+                      {badge !== undefined && <Badge badge={badge} collapsed={collapsed} />}
+                      {n.to === '/persona' && personaDirty && (
+                        <span
+                          className={
+                            collapsed ? 'y-nav-dot bg-warn' : 'ml-auto size-2 rounded-full bg-warn'
+                          }
+                          title="Unsaved persona changes"
+                        >
+                          <span className="sr-only">(unsaved changes)</span>
+                        </span>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div
+        className={`flex items-center gap-2 border-t border-line py-3 ${collapsed ? 'flex-col px-2' : 'px-3'}`}
+      >
+        <NavLink
+          to="/account"
+          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-control-hover ${collapsed ? 'justify-center' : ''}`}
+          onClick={onNavigate}
+          aria-label="Account"
+          title="Account"
+        >
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
+            O
+          </span>
+          {!collapsed && (
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[13px] font-medium">Owner</span>
+              <span className="block text-[11px] text-muted">Account</span>
+            </span>
+          )}
+        </NavLink>
+        <button
+          type="button"
+          className="y-icon-btn"
+          data-size="sm"
+          aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
+          title={dark ? 'Light theme' : 'Dark theme'}
+          onClick={() => {
+            setPref(dark ? 'light' : 'dark');
+          }}
+        >
+          {dark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
+        </button>
+      </div>
     </nav>
   );
 }
 
-function ThemeSwitch() {
-  const { pref, setPref } = useTheme();
-  const options: { value: ThemePref; label: string; icon: ReactNode }[] = [
-    { value: 'light', label: 'Light theme', icon: <IconSun /> },
-    { value: 'dark', label: 'Dark theme', icon: <IconMoon /> },
-    { value: 'system', label: 'System theme', icon: <IconMonitor /> },
-  ];
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="flex rounded-md border border-zinc-200 p-0.5 dark:border-zinc-700"
-    >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={pref === o.value}
-          aria-label={o.label}
-          title={o.label}
-          onClick={() => {
-            setPref(o.value);
-          }}
-          className={`rounded p-1 ${pref === o.value ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
-        >
-          {o.icon}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function CoreStatus() {
+function StatusPill() {
   const q = useStatus();
   if (q.isError)
     return (
-      <span className="flex items-center gap-1.5 text-xs text-red-600">
-        <span className="size-2 rounded-full bg-red-500" aria-hidden="true" />
-        core unreachable
+      <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line px-3 text-[12px] text-bad-fg">
+        <span className="size-2 rounded-full bg-bad" aria-hidden="true" />
+        yuki-core offline
       </span>
     );
-  if (q.data === undefined) return null;
+  const s = q.data;
+  if (s === undefined) return null;
   return (
-    <>
-      <HeartbeatBalanceDot status={q.data} />
-      <span
-        className="hidden items-center gap-1.5 text-xs text-zinc-500 md:flex"
-        title={`contract ${q.data.contractVersion}`}
-      >
-        <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-        {q.data.mode}
+    <Link
+      to="/"
+      className="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-control px-3 text-[12px] whitespace-nowrap text-muted hover:border-line-strong"
+      title={`Contract ${s.contractVersion} · up ${formatUptime(s.uptimeSeconds)}`}
+    >
+      <span className="size-2 rounded-full bg-ok" aria-hidden="true" />
+      <span className="font-medium text-fg">
+        yuki-core{s.version !== undefined ? ` ${s.version}` : ''}
       </span>
-    </>
+      <span className="hidden sm:inline">· online ·</span>
+      <span>{s.mode}</span>
+    </Link>
   );
 }
 
-function TopBar({ onMenu }: { onMenu: () => void }) {
-  const location = useLocation();
-  const navigate = useNavigate();
+function DateRange() {
   const [params, setParams] = useSearchParams();
-  const features = TOPBAR.find((t) => location.pathname === t.prefix) ?? {
-    search: false,
-    dates: false,
-  };
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [seenQ, setSeenQ] = useState(params.get('q') ?? '');
-  const urlQ = params.get('q') ?? '';
-  if (urlQ !== seenQ) {
-    setSeenQ(urlQ);
-    setQ(urlQ);
-  }
-
-  const setParam = (key: string, value: string): void => {
+  const now = useNow(60_000);
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const preset = rangePreset(from, to, now);
+  const [custom, setCustom] = useState(false);
+  const set = (patch: Record<string, string>): void => {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (value === '') next.delete(key);
-        else next.set(key, value);
+        for (const [k, v] of Object.entries(patch)) {
+          if (v === '') next.delete(k);
+          else next.set(k, v);
+        }
         return next;
       },
       { replace: true },
     );
   };
-
-  const onSearch = (e: SyntheticEvent): void => {
-    e.preventDefault();
-    if (features.search) setParam('q', q.trim());
-    else void navigate(`/runs?q=${encodeURIComponent(q.trim())}`);
-  };
-
+  const showCustom = custom || preset === 'custom';
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-zinc-200 bg-white/80 px-4 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/80">
-      <button type="button" className="btn p-1.5 lg:hidden" aria-label="Open menu" onClick={onMenu}>
-        <IconMenu />
-      </button>
-      <form
-        role="search"
-        onSubmit={onSearch}
-        className="relative flex max-w-md flex-1 items-center"
-      >
-        <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-zinc-400" />
-        <input
-          type="search"
-          aria-label={features.search ? 'Search this page' : 'Search runs'}
-          placeholder={features.search ? 'Search this page…' : 'Search runs…'}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-          }}
-          className="w-full pl-8"
-        />
-      </form>
-      {features.dates && (
-        <div className="hidden items-center gap-1.5 sm:flex">
+    <div className="hidden items-center gap-1.5 md:flex">
+      <Select<RangePreset>
+        label="Date range"
+        value={showCustom ? 'custom' : preset}
+        options={RANGE_OPTIONS}
+        onChange={(v) => {
+          if (v === 'custom') {
+            setCustom(true);
+            return;
+          }
+          setCustom(false);
+          set(presetRange(v, now));
+        }}
+      />
+      {showCustom && (
+        <>
           <input
             type="date"
             aria-label="From day"
-            value={params.get('from') ?? ''}
+            className="y-control px-2"
+            value={from}
             onChange={(e) => {
-              setParam('from', e.target.value);
+              set({ from: e.target.value });
             }}
           />
-          <span className="text-zinc-400">–</span>
+          <span className="text-subtle">–</span>
           <input
             type="date"
             aria-label="To day"
-            value={params.get('to') ?? ''}
+            className="y-control px-2"
+            value={to}
             onChange={(e) => {
-              setParam('to', e.target.value);
+              set({ to: e.target.value });
             }}
           />
-        </div>
+        </>
       )}
-      <div className="ml-auto flex items-center gap-3">
-        <CoreStatus />
-        <ThemeSwitch />
+    </div>
+  );
+}
+
+function PageSearch() {
+  const [params, setParams] = useSearchParams();
+  return (
+    <SearchBox
+      label="Search this page"
+      placeholder="Search this page…"
+      value={params.get('q') ?? ''}
+      className="w-64"
+      onChange={(v) => {
+        setParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            if (v === '') next.delete('q');
+            else next.set('q', v);
+            return next;
+          },
+          { replace: true },
+        );
+      }}
+    />
+  );
+}
+
+function TopBar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => void }) {
+  const location = useLocation();
+  const crumbs = breadcrumb(location.pathname);
+  const tools = topBarTools(location.pathname);
+  return (
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6">
+      <button
+        type="button"
+        className="y-icon-btn lg:hidden"
+        data-size="sm"
+        aria-label="Open menu"
+        onClick={onMenu}
+      >
+        <IconMenu className="size-4" />
+      </button>
+      <nav aria-label="Breadcrumb" className="min-w-0">
+        <ol className="flex items-center gap-1.5 text-[13px]">
+          {crumbs.map((c, i) => (
+            <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
+              {i > 0 && <span className="text-subtle">/</span>}
+              {c.to !== undefined ? (
+                <Link to={c.to} className="text-muted hover:text-fg">
+                  {c.label}
+                </Link>
+              ) : (
+                <span
+                  className={`truncate font-semibold ${i > 0 ? 'font-mono text-[12.5px]' : ''}`}
+                  aria-current="page"
+                >
+                  {c.label}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="ml-auto flex items-center gap-2">
+        {tools.search && <PageSearch />}
+        <button
+          type="button"
+          onClick={onPalette}
+          className="y-control hidden w-60 items-center gap-2 px-2.5 text-left text-subtle lg:flex"
+          aria-label="Open the command palette"
+        >
+          <IconSearch className="size-4 text-muted" />
+          <span className="flex-1 truncate">Go to or search…</span>
+          <kbd className="y-kbd">⌘K</kbd>
+        </button>
+        {tools.dates && <DateRange />}
+        <StatusPill />
       </div>
     </header>
   );
 }
 
-/**
- * The app frame: sidebar, top bar and the content. The grid keeps a third column free for the
- * future avatar viewer and editor panel (`panel`), unused in this version.
- */
-export function Layout({ panel }: { panel?: ReactNode }) {
+/** The attention items behind the alert strip and the sidebar badges. */
+function useAttention() {
+  const status = useStatus();
+  const backup = useBackupStatus();
+  const promises = usePromiseList();
+  const releases = useReleaseList();
+  const now = useNow(60_000);
+  const input = {
+    status: status.data,
+    statusError: status.error,
+    backup: backup.data,
+    promises: promises.data?.items,
+    releases: releases.data,
+    now,
+  };
+  return { strip: alertStripItems(attentionItems(input)), badges: navBadges(input) };
+}
+
+function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [collapsed, setCollapsed] = useCollapsed();
   const { state } = useAuth();
+  const { strip, badges } = useAttention();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((p) => !p);
+      } else if (e.key === 'Escape' && menuOpen && !isTyping(e.target)) setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
   return (
-    <PersonaNameProvider>
-      <div
-        className={`min-h-screen lg:grid ${panel !== undefined ? 'lg:grid-cols-[15rem_1fr_22rem]' : 'lg:grid-cols-[15rem_1fr]'}`}
+    <div className="min-h-screen lg:flex">
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 border-r border-line bg-surface transition-[width] duration-200 motion-reduce:transition-none lg:block ${collapsed ? 'w-16' : 'w-60'}`}
       >
-        <aside className="sticky top-0 hidden h-screen border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">
-          <Sidebar />
-        </aside>
-        {menuOpen && (
-          <div
-            className="fixed inset-0 z-30 lg:hidden"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
-          >
-            <button
-              type="button"
-              aria-label="Close menu"
-              className="absolute inset-0 bg-zinc-950/40"
-              onClick={() => {
+        <Sidebar collapsed={collapsed} onCollapse={setCollapsed} badges={badges} />
+      </aside>
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-40 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-black/50"
+            onClick={() => {
+              setMenuOpen(false);
+            }}
+          />
+          <div className="absolute inset-y-0 left-0 w-64 border-r border-line bg-surface shadow-xl">
+            <Sidebar
+              collapsed={false}
+              badges={badges}
+              onNavigate={() => {
                 setMenuOpen(false);
               }}
             />
-            <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl dark:bg-zinc-900">
-              <Sidebar
-                onNavigate={() => {
-                  setMenuOpen(false);
-                }}
-              />
-            </div>
           </div>
-        )}
-        <div className="min-w-0">
-          <TopBar
-            onMenu={() => {
-              setMenuOpen(true);
-            }}
-          />
-          <main className="mx-auto max-w-7xl p-4 sm:p-6" data-session={state?.state}>
-            <Outlet />
-          </main>
         </div>
-        {panel !== undefined && (
-          <aside
-            aria-label="Avatar"
-            className="sticky top-0 hidden h-screen border-l border-zinc-200 lg:block dark:border-zinc-800"
-          >
-            {panel}
-          </aside>
-        )}
+      )}
+      <div className="min-w-0 flex-1">
+        <TopBar
+          onMenu={() => {
+            setMenuOpen(true);
+          }}
+          onPalette={() => {
+            setPalette(true);
+          }}
+        />
+        <AlertStrip items={strip} />
+        <main className="mx-auto w-full max-w-[1920px] p-4 sm:p-6" data-session={state?.state}>
+          <Outlet />
+        </main>
       </div>
+      {palette && (
+        <CommandPalette
+          onClose={() => {
+            setPalette(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The app frame: grouped sidebar, top bar with breadcrumb and status, alert strip, content. */
+export function Layout() {
+  return (
+    <PersonaNameProvider>
+      <Shell />
     </PersonaNameProvider>
   );
 }
