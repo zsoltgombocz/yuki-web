@@ -273,6 +273,11 @@ export const budgetSchema = z.object({
   spentUsd: z.number(),
   dailyUsd: z.number(),
   level: z.string(),
+  /**
+   * Today's inner-life spend (thought ticks, research, heartbeats) and its cap (contract 2.13.0;
+   * absent on an older core).
+   */
+  innerLife: z.object({ spentUsd: z.number(), capUsd: z.number() }).optional(),
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
@@ -289,10 +294,24 @@ export const costItemSchema = z.object({
 });
 export type CostItem = z.infer<typeof costItemSchema>;
 
+/** Where spend comes from: replies and outreach, the inner life, or upkeep (nightly, weekly…). */
+export const COST_ORIGINS = ['chat', 'inner_life', 'upkeep'] as const;
+
+/** Spend of one local day and origin (contract 2.13.0). Unknown origins are kept as text. */
+export const costOriginRowSchema = z.object({
+  day: z.string(),
+  origin: z.string(),
+  calls: z.number(),
+  costUsd: z.number(),
+});
+export type CostOriginRow = z.infer<typeof costOriginRowSchema>;
+
 export const costSummarySchema = z.object({
   items: z.array(costItemSchema),
   nextCursor: nullableString,
   totals: z.object({ calls: z.number(), costUsd: z.number() }),
+  /** Spend per day by origin, for every role and model (absent on an older core). */
+  byOrigin: z.array(costOriginRowSchema).optional(),
   budget: budgetSchema,
 });
 export type CostSummary = z.infer<typeof costSummarySchema>;

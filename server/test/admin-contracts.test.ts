@@ -99,6 +99,7 @@ describe('admin contract mirror', () => {
       'persona-epoch-revert-params.schema.json',
       'backup-status.schema.json',
       'open-promises.schema.json',
+      'closed-promise.schema.json',
       'promise-action-params.schema.json',
       'mind-graph.schema.json',
       'mind-event.schema.json',

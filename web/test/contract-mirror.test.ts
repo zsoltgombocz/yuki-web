@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { personDetailSchema } from '../src/lib/people';
+import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
+import {
+  budgetSchema,
+  COST_ORIGINS,
+  costOriginRowSchema,
+  costSummarySchema,
+  statusSchema,
+} from '../src/lib/schemas';
+
+/*
+ * The viewer's zod schemas read the same keys as the copied contract documents. The viewer keeps
+ * fields that newer contracts added optional, so an older core still parses.
+ */
+
+interface Node {
+  type?: string | string[];
+  properties?: Record<string, Node>;
+  required?: string[];
+  items?: Node;
+  enum?: string[];
+  'x-contract-version'?: string;
+}
+
+function load(name: string): Node {
+  return JSON.parse(
+    readFileSync(new URL(`../../contracts/${name}`, import.meta.url), 'utf8'),
+  ) as Node;
+}
+
+function prop(n: Node | undefined, key: string): Node {
+  const p = n?.properties?.[key];
+  if (p === undefined) throw new Error(`missing property ${key}`);
+  return p;
+}
+
+const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
+const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
+
+describe('read contract mirror', () => {
+  it('copies contract 2.13.0 with the closed promise document', () => {
+    for (const f of [
+      'closed-promise.schema.json',
+      'open-promises.schema.json',
+      'cost-summary.schema.json',
+      'status.schema.json',
+      'person-detail.schema.json',
+    ])
+      expect(load(f)['x-contract-version']).toBe('2.13.0');
+  });
+
+  it('reads every key of an open promise, with the run that made it', () => {
+    const doc = load('open-promises.schema.json');
+    const item = prop(doc, 'items').items;
+    expect(item).toBeDefined();
+    expect(keysOf(item ?? {})).toEqual(zodKeys(openPromiseSchema));
+    expect(item?.required).toContain('runId');
+    expect(keysOf(doc)).toEqual(zodKeys(openPromiseListSchema));
+    // An older core sends no runId and no recentlyClosed: still a valid list.
+    expect(
+      openPromiseListSchema.safeParse({
+        items: [
+          {
+            id: 'p1',
+            content: 'x',
+            person: null,
+            createdAt: '2026-12-10T10:00:00.000Z',
+            status: 'open',
+            dueAt: null,
+            progressAt: '2026-12-10T10:00:00.000Z',
+            heartbeatAt: null,
+            stale: false,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('reads every key of a closed promise, in both documents', () => {
+    const own = load('closed-promise.schema.json');
+    expect(keysOf(own)).toEqual(zodKeys(closedPromiseSchema));
+    expect([...(own.required ?? [])].sort()).toEqual(zodKeys(closedPromiseSchema));
+    expect(prop(own, 'status').enum).toEqual(['done', 'dropped']);
+    const listed = prop(load('open-promises.schema.json'), 'recentlyClosed').items;
+    expect(keysOf(listed ?? {})).toEqual(zodKeys(closedPromiseSchema));
+  });
+
+  it('reads the spend by origin and the inner-life budget', () => {
+    const doc = load('cost-summary.schema.json');
+    expect(keysOf(doc)).toEqual(zodKeys(costSummarySchema));
+    const row = prop(doc, 'byOrigin').items;
+    expect(keysOf(row ?? {})).toEqual(zodKeys(costOriginRowSchema));
+    expect(prop(row, 'origin').enum).toEqual([...COST_ORIGINS]);
+    for (const budget of [prop(doc, 'budget'), prop(load('status.schema.json'), 'budget')]) {
+      expect(keysOf(budget)).toEqual(zodKeys(budgetSchema));
+      expect(keysOf(prop(budget, 'innerLife'))).toEqual(['capUsd', 'spentUsd']);
+      expect(budget.required).not.toContain('innerLife');
+    }
+    expect(zodKeys(statusSchema)).toContain('budget');
+  });
+
+  it('reads the run of a person’s promise', () => {
+    const doc = load('person-detail.schema.json');
+    const item = prop(doc, 'promises').items;
+    expect(keysOf(item ?? {})).toContain('runId');
+    expect(zodKeys(personDetailSchema)).toContain('promises');
+  });
+});

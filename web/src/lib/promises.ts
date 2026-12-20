@@ -27,11 +27,29 @@ export const openPromiseSchema = z.object({
   heartbeatAt: z.string().nullable(),
   /** No progress for the core's configured number of days. */
   stale: z.boolean(),
+  /** The run that made it, when recorded (contract 2.13.0; absent on an older core). */
+  runId: z.string().nullable().optional(),
 });
 export type OpenPromise = z.infer<typeof openPromiseSchema>;
 
-/** `GET /api/v1/promises`. */
-export const openPromiseListSchema = z.object({ items: z.array(openPromiseSchema) });
+/** A promise closed (done) or dropped in the last 7 days (contract 2.13.0). */
+export const closedPromiseSchema = z.object({
+  id: z.string(),
+  content: z.string(),
+  person: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** `done` or `dropped` (a newer core may add more; shown as text). */
+  status: z.string(),
+  closedAt: z.string(),
+  /** The run that made the promise, when recorded. */
+  runId: z.string().nullable(),
+});
+export type ClosedPromise = z.infer<typeof closedPromiseSchema>;
+
+/** `GET /api/v1/promises`. `recentlyClosed` is absent on a core older than contract 2.13.0. */
+export const openPromiseListSchema = z.object({
+  items: z.array(openPromiseSchema),
+  recentlyClosed: z.array(closedPromiseSchema).optional(),
+});
 
 /** Query keys of the Promises page. */
 export const promiseKeys = { list: ['promises', 'list'] as const };
