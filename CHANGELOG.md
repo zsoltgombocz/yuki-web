@@ -7,6 +7,43 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0
+(contract 2.12.0) and says so on an older core.
+
+### Added
+
+- **Mind page** (sidebar: Mind): her curiosities, opinions, projects, habits, sparks and notes as
+  a living force-directed graph drawn with WebGL, dark by default. Colour and shape by type (with
+  a legend that is also the type filter), size by score (itch, confidence or strength),
+  brightness by how recently a node was touched, link thickness by use, and the people the nodes
+  are about as anchors. It follows the core's live mind stream: new nodes and links appear in
+  place, a node touched by her latest thought or research glows for a few seconds, and the
+  thought itself floats beside it for about ten seconds.
+- **Stream of consciousness**: a collapsible side panel with her thoughts, newest first, live,
+  with older ones on demand; each shows its mood, compartment and the nodes it is about.
+- **Replay**: loads the whole event log (up to 20 000 events; the page says when it stopped
+  there) and replays it from the first event, with play/pause, speed and a slider, so nodes
+  appear and links grow as they did. The past graph is rebuilt in the browser the same way the
+  core rebuilds it.
+- **Node details**: click a node for its title and body, type, status, score now and a small
+  score-over-time line, every revision with what changed and why, its links, the thoughts about
+  it, and the runs that worked on it with their cost (linked to the run page).
+- **Filters** by type, compartment (public, or private with a named person), last touched (24 h,
+  7 days, 30 days) and a title search; a **List** tab shows the same nodes as a sortable table.
+- With an empty mind the page explains how it fills; with a core without the mind API it names
+  the release it needs; without WebGL the List tab still works.
+
+### Changed
+
+- The copied contracts are now 2.12.0 (the read-only mind routes: graph now or at a past time,
+  the event log, the live stream, node detail and thoughts). The supported range stays `^2.10.0`.
+- The API proxy forwards the five mind routes; `GET /api/v1/mind/stream` is streamed unbuffered
+  with `Last-Event-ID`, like the log tail.
+- New build-time dependencies, bundled into the Mind page only (it loads when opened): `sigma`
+  (WebGL graph rendering that stays smooth with thousands of nodes), `graphology` (the graph
+  model sigma draws), `graphology-layout-forceatlas2` (the force layout, run in a same-origin
+  worker) and `graphology-types` (its TypeScript types).
+
 ## [0.6.0] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the promise list, closing and dropping

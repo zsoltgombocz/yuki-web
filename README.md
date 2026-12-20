@@ -139,6 +139,7 @@ address without a TLS proxy in front.
 | Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person          |
 | Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines      |
 | Heartbeats       | Heartbeat runs, the outreach decisions with their reasons, a warning when one kind dominates   |
+| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list   |
 | Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume           |
 | Costs            | Spend per day and role against the daily budget                                                |
 | Jobs & reminders | Background jobs with their state; reminders by status                                          |
@@ -259,6 +260,36 @@ show a warning (for example "Working on promises took 86% of the last 14 heartbe
 with a link to the Promises page when promises are the cause, and the top bar shows a small
 "heartbeats unbalanced" link. A core older than contract 2.11.0 reports neither: the Promises
 page says so and the warning stays hidden; everything else keeps working.
+
+## Mind
+
+The Mind page shows her mind from the core's read-only mind API (contract 2.12.0, yuki-core
+0.10.0): curiosities, opinions, projects, habits, sparks and notes, every compartment, each item
+labelled public or private to the people it belongs to.
+
+- **Graph** (the default tab): a force-directed graph drawn with WebGL (sigma.js; the
+  ForceAtlas2 layout runs in a worker). Colour and shape show the type, size the score (itch,
+  confidence or strength), brightness how recently the node was touched, link thickness how often
+  the link was used; the people nodes are about are white anchors. Labels show on hover and when
+  zoomed in. Click a node for its details: title, body, status, score now with a small line of
+  its score over time, every revision with what changed and the reason, links, the thoughts
+  about it, and the runs that worked on it with their cost (linked to the run page).
+- **Live**: the page follows `GET /api/v1/mind/stream` from the graph's last event (resuming with
+  `Last-Event-ID` after a dropped connection). New nodes and links appear in place, a touched
+  node glows for a few seconds, and a new thought floats beside its node for about ten seconds.
+- **Stream of consciousness**: a side panel with her thoughts, newest first, live, with older ones
+  on demand.
+- **Replay**: loads the event log (`GET /api/v1/mind/events`, up to 20 000 events) and replays it
+  from the first event with play/pause, speed and a slider. The past graph is rebuilt in the
+  browser exactly as the core rebuilds it: nodes appear with their `created` event, later events
+  change them, links appear when they were made.
+- **Filters**: type (the legend), compartment (public or private with a named person), last
+  touched, and a title search. The **List** tab is a sortable table of the same nodes.
+
+Titles, bodies and thoughts are written by the model and are shown as plain text only (graph
+labels are drawn on the canvas). With no nodes yet the page explains how her mind fills; on a core
+older than contract 2.12.0 it says that it needs yuki-core 0.10.0; without WebGL the List tab still
+works.
 
 ## Update
 
@@ -439,7 +470,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.10.0)
+contracts/       the yuki-core contract documents this version is built against (2.12.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```
@@ -470,6 +501,8 @@ Build and development only (bundled into `public/` or used by tooling):
 | `tailwindcss`, `@tailwindcss/vite`                                                                             | Styling (compiled to one CSS file)               |
 | `qrcode`                                                                                                       | The TOTP QR code on the setup page (a data: URL) |
 | `diff`                                                                                                         | Line diffs for the persona review and history    |
+| `sigma`, `graphology`, `graphology-types`                                                                      | The Mind graph: WebGL rendering of its model     |
+| `graphology-layout-forceatlas2`                                                                                | The Mind graph's force layout (in a worker)      |
 | `vite`, `@vitejs/plugin-react`                                                                                 | Frontend build and dev server                    |
 | `typescript`, `tsx`, `@types/*`                                                                                | Types, the server build, the dev runner          |
 | `vitest`                                                                                                       | Tests                                            |

@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.11.0');
+    expect(openapi.info.version).toBe('2.12.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -181,6 +181,88 @@ describe('proxy forwarding', () => {
       405,
     );
     expect((await req(h.port, 'GET', '/api/v1/promises')).status).toBe(401);
+  });
+
+  it('proxies the mind routes with their query and passes the 404 of an older core through', async () => {
+    const graph = {
+      at: '2026-12-15T10:00:00.000Z',
+      nodes: [],
+      edges: [],
+      people: [{ id: 'discord:1', name: 'Morgan' }],
+      lastEventId: 7,
+    };
+    h.setUpstream(() => Response.json(graph));
+    const r = await req(
+      h.port,
+      'GET',
+      '/api/v1/mind/graph?to=2026-12-15T10%3A00%3A00.000Z&types=curiosity%2Copinion',
+      { headers: { cookie } },
+    );
+    expect(r.status).toBe(200);
+    expect(r.json()).toEqual(graph);
+    expect(h.fetchCalls[0]?.url).toBe(
+      'http://core.test:8787/api/v1/mind/graph?to=2026-12-15T10%3A00%3A00.000Z&types=curiosity%2Copinion',
+    );
+    expect((h.fetchCalls[0]?.init?.headers as Record<string, string>).accept).toBe(
+      'application/json',
+    );
+
+    h.setUpstream(() => Response.json({ items: [], nextAfter: null }));
+    for (const path of [
+      '/api/v1/mind/events?after=0&limit=5000',
+      '/api/v1/mind/nodes/01JNODE0000000000000000001',
+      '/api/v1/mind/thoughts?before=2026-12-15T10%3A00%3A00.000Z&limit=50',
+    ]) {
+      const ok = await req(h.port, 'GET', path, { headers: { cookie } });
+      expect(ok.status).toBe(200);
+      expect(h.fetchCalls.at(-1)?.url).toBe(`http://core.test:8787${path}`);
+    }
+    expect(matchProxyRoute('/api/v1/mind/nodes/a/b')).toBeNull();
+    expect(matchProxyRoute('/api/v1/mind/nodes/..')).toBeNull();
+
+    h.setUpstream(() =>
+      Response.json({ error: { code: 'not_found', message: 'not found' } }, { status: 404 }),
+    );
+    const old = await req(h.port, 'GET', '/api/v1/mind/graph', { headers: { cookie } });
+    expect(old.status).toBe(404);
+    expect(old.json().error.code).toBe('not_found');
+    expect((await req(h.port, 'POST', '/api/v1/mind/graph', { headers: { cookie } })).status).toBe(
+      405,
+    );
+    expect((await req(h.port, 'GET', '/api/v1/mind/graph')).status).toBe(401);
+  });
+
+  it('streams the mind events as SSE with Last-Event-ID, unbuffered', async () => {
+    const encoder = new TextEncoder();
+    const event = { id: 8, ts: '2026-12-15T10:00:00.000Z', nodeId: 'n1', type: 'score' };
+    h.setUpstream(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode(': connected\n\n'));
+              controller.enqueue(
+                encoder.encode(`id: 8\nevent: mind\ndata: ${JSON.stringify(event)}\n\n`),
+              );
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream; charset=utf-8' } },
+        ),
+    );
+    const r = await req(h.port, 'GET', '/api/v1/mind/stream', {
+      headers: { cookie, 'last-event-id': '7' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers['content-type']).toBe('text/event-stream; charset=utf-8');
+    expect(r.headers['x-accel-buffering']).toBe('no');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.body).toContain('id: 8\nevent: mind\n');
+    expect(r.body).toContain('"nodeId":"n1"');
+    const sent = h.fetchCalls[0]!.init?.headers as Record<string, string>;
+    expect(sent['last-event-id']).toBe('7');
+    expect(sent.accept).toBe('text/event-stream');
+    expect(h.fetchCalls[0]!.init?.signal).toBeDefined();
   });
 
   it('gives 502 when the API is down', async () => {

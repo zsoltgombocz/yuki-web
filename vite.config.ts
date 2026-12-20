@@ -12,6 +12,8 @@ export default defineConfig({
   root,
   publicDir: 'static',
   plugins: [react(), tailwindcss()],
+  // The Mind graph's layout runs in a same-origin module worker (the CSP allows no blob: workers).
+  worker: { format: 'es' },
   build: {
     outDir: fileURLToPath(new URL('./public', import.meta.url)),
     emptyOutDir: true,

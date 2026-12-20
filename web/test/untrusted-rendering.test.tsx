@@ -1,13 +1,33 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// sigma touches WebGL when it loads, which Node lacks; the graph's markup is all that is tested here.
+vi.mock('sigma', () => ({ default: vi.fn(), DEFAULT_STYLES: { nodes: {}, edges: {} } }));
+vi.mock('sigma/rendering', () => ({
+  sdfCircle: () => ({}),
+  sdfSquare: () => ({}),
+  sdfTriangle: () => ({}),
+  sdfDiamond: () => ({}),
+}));
 import { AuditTable, SessionsTable } from '../src/components/account-view';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';
 import { HeartbeatBalanceNotice } from '../src/components/heartbeat-balance';
 import { PromiseRow } from '../src/components/promises-view';
+import { MindGraph } from '../src/components/mind-graph';
+import {
+  MindEmptyExplanation,
+  MindLegend,
+  MindNodeDetailView,
+  MindNodeTable,
+  MindUnsupported,
+  ThoughtList,
+} from '../src/components/mind-view';
+import type { MindEvent, MindNode, MindNodeDetail, Thought } from '../src/lib/mind';
+import { browserClock } from '../src/lib/clock';
 import { ChangeSummary } from '../src/components/persona-editor';
 import { ActivityList } from '../src/components/activity';
 import { BudgetView, CostsByDay } from '../src/components/costs-view';
@@ -85,12 +105,14 @@ const ALLOWED_ELEMENTS = new Set([
   'dt',
   'h2',
   'h3',
+  'h4',
   'header',
   'input',
   'label',
   'li',
   'ol',
   'p',
+  'polyline',
   'pre',
   'rect',
   'section',
@@ -662,6 +684,80 @@ const results = (): VoicelabResults => ({
 });
 
 /** Every component that shows data from yuki-core, from the web or from a login attempt. */
+const mindNode = (over: Partial<MindNode> = {}): MindNode => ({
+  id: `01JNODE${n}`,
+  type: 'curiosity',
+  title: evil(),
+  body: evil(),
+  status: evil(),
+  score: 0.42,
+  data: { [evil()]: evil() },
+  visibility: { kind: 'private', audience: ['discord:100', `discord:${evil()}`] },
+  origin: evil(),
+  personId: 'discord:100',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  updatedAt: '2026-12-15T11:00:00.000Z',
+  lastTouchedAt: '2026-12-15T11:00:00.000Z',
+  ...over,
+});
+
+const mindThought = (): Thought => ({
+  id: `t${n}`,
+  ts: '2026-12-15T10:30:00.000Z',
+  text: evil(),
+  mood: evil(),
+  nodeIds: ['01JNODE1', evil()],
+  runId: evil(),
+  visibility: { kind: 'public' },
+});
+
+const mindEvent = (over: Partial<MindEvent>): MindEvent => ({
+  id: n,
+  ts: '2026-12-15T10:00:00.000Z',
+  nodeId: '01JNODE1',
+  type: 'updated',
+  data: {},
+  runId: `01JRUN/${evil()}`,
+  visibility: { kind: 'public' },
+  ...over,
+});
+
+const mindDetail = (): MindNodeDetail => ({
+  node: mindNode(),
+  events: [
+    mindEvent({ type: 'created', data: { title: evil(), status: evil(), score: 0.2 } }),
+    mindEvent({ type: 'score', data: { score: 0.7, prev: { score: 0.2 }, reason: evil() } }),
+    mindEvent({
+      type: 'updated',
+      data: {
+        title: evil(),
+        body: evil(),
+        data: { x: evil() },
+        prev: { title: evil(), body: evil() },
+        reason: evil(),
+      },
+    }),
+    mindEvent({ type: evil(), data: { status: evil(), prev: { status: evil() } } }),
+  ],
+  edges: [
+    {
+      id: evil(),
+      from: '01JNODE1',
+      to: evil(),
+      kind: evil(),
+      uses: 2,
+      visibility: { kind: 'public' },
+      createdAt: '2026-12-15T10:00:00.000Z',
+      lastUsedAt: '2026-12-15T10:00:00.000Z',
+    },
+  ],
+  thoughts: [mindThought(), mindThought()],
+  runs: [{ runId: `01JRUN/${evil()}`, at: '2026-12-15T10:00:00.000Z', costUsd: 0.0031 }],
+});
+
+const mindPeople = (): Map<string, string> => new Map([['discord:100', evil()]]);
+const mindTitles = (): Map<string, string> => new Map([['01JNODE1', evil()]]);
+
 const RENDERERS: [string, () => ReactElement][] = [
   ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
   ['TextBlock (collapsed)', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={20} />],
@@ -867,6 +963,73 @@ const RENDERERS: [string, () => ReactElement][] = [
         <RequestOutcome request={backupRequest('refused')} />
         <RequestOutcome request={backupRequest('failed')} />
       </>
+    ),
+  ],
+  [
+    'ThoughtList',
+    () => (
+      <ThoughtList
+        thoughts={[mindThought(), mindThought(), mindThought()]}
+        people={mindPeople()}
+        titles={mindTitles()}
+      />
+    ),
+  ],
+  [
+    'MindNodeDetailView',
+    () => (
+      <MindNodeDetailView
+        detail={mindDetail()}
+        people={mindPeople()}
+        titles={mindTitles()}
+        now={Date.parse('2026-12-16T10:00:00.000Z')}
+      />
+    ),
+  ],
+  [
+    'MindNodeTable',
+    () => (
+      <MindNodeTable
+        nodes={[
+          mindNode(),
+          mindNode({ type: evil(), score: null, visibility: { kind: 'public' } }),
+        ]}
+        people={mindPeople()}
+        sort={{ key: 'title', dir: 'asc' }}
+        onSort={() => undefined}
+        onSelect={() => undefined}
+      />
+    ),
+  ],
+  [
+    'MindLegend and states',
+    () => (
+      <>
+        <MindLegend
+          selected={[evil()]}
+          counts={new Map([['curiosity', 3]])}
+          onToggle={() => undefined}
+        />
+        <MindUnsupported />
+        <MindEmptyExplanation name={evil()} />
+      </>
+    ),
+  ],
+  [
+    'MindGraph (floating thoughts)',
+    () => (
+      <MindGraph
+        view={{ nodes: [mindNode()], edges: [], people: [{ id: 'discord:100', name: evil() }] }}
+        now={0}
+        selectedId={null}
+        highlights={{ nodes: new Map(), edges: new Map() }}
+        floating={[
+          { key: 'f1', nodeId: '01JNODE1', text: evil() },
+          { key: 'f2', nodeId: 'x', text: evil() },
+        ]}
+        onSelect={() => undefined}
+        clock={browserClock}
+      />
     ),
   ],
   [
@@ -1097,6 +1260,63 @@ describe('untrusted content is rendered inert', () => {
     const html = render(<RequestOutcome request={backupRequest('applied')} />);
     expect(html).toContain('Backup');
     expect(html).not.toContain('persona');
+  });
+
+  it('shows thoughts, titles and reasons as text and links runs by encoded id only', () => {
+    const t: Thought = {
+      id: 't1',
+      ts: '2026-12-15T10:30:00.000Z',
+      text: '<img src=x onerror=alert(1)> purring heals bones',
+      mood: '<b>curious</b>',
+      nodeIds: ['n1'],
+      runId: null,
+      visibility: { kind: 'private', audience: ['discord:100'] },
+    };
+    const list = render(
+      <ThoughtList
+        thoughts={[t]}
+        people={new Map([['discord:100', 'Morgan']])}
+        titles={new Map([['n1', '<script>x</script> Why do cats purr?']])}
+      />,
+    );
+    expect(list).toContain('&lt;img src=x onerror=alert(1)&gt; purring heals bones');
+    expect(list).toContain('&lt;b&gt;curious&lt;/b&gt;');
+    expect(list).toContain('private · Morgan');
+    expect(list).toContain('&lt;script&gt;x&lt;/script&gt; Why do cats purr?');
+
+    const detail = mindDetail();
+    detail.node = mindNode({ title: '<svg onload=alert(1)>Rain is cozy', personId: null });
+    detail.runs = [{ runId: '01JRUN/../x', at: '2026-12-15T10:00:00.000Z', costUsd: 0.0031 }];
+    const html = render(
+      <MindNodeDetailView
+        detail={detail}
+        people={new Map()}
+        titles={new Map()}
+        now={Date.parse('2026-12-16T10:00:00.000Z')}
+      />,
+    );
+    expect(html).toContain('&lt;svg onload=alert(1)&gt;Rain is cozy');
+    expect(html).toContain('href="/runs/01JRUN%2F..%2Fx"');
+    expect(html).toContain('$0.0031');
+    expect(html).toContain('itch over time');
+    expect(html).toContain('<polyline');
+    expect(html).toContain('why: ');
+  });
+
+  it('floats a thought near its node as text', () => {
+    const html = render(
+      <MindGraph
+        view={{ nodes: [], edges: [], people: [] }}
+        now={0}
+        selectedId={null}
+        highlights={{ nodes: new Map(), edges: new Map() }}
+        floating={[{ key: 'f', nodeId: 'n1', text: '<script>alert(1)</script> rain' }]}
+        onSelect={() => undefined}
+        clock={browserClock}
+      />,
+    );
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; rain');
+    expect(html).toContain('class="mind-thought"');
   });
 
   it('labels the rationale as the model’s own unverified explanation', () => {

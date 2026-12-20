@@ -75,3 +75,95 @@
     @apply border-b border-zinc-100 px-3 py-2 align-top dark:border-zinc-800/60;
   }
 }
+
+/* The Mind page: a dark stage, glows on touched nodes and thoughts floating near their node. */
+@layer components {
+  .mind-stage {
+    background:
+      radial-gradient(ellipse at 30% 20%, rgb(76 29 149 / 0.18), transparent 55%),
+      radial-gradient(ellipse at 75% 80%, rgb(8 145 178 / 0.12), transparent 50%), #09090b;
+  }
+  .mind-glow {
+    position: absolute;
+    left: -28px;
+    top: -28px;
+    width: 56px;
+    height: 56px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle,
+      rgb(253 230 138 / 0.55),
+      rgb(251 191 36 / 0.15) 45%,
+      transparent 70%
+    );
+    animation: mind-glow 4s ease-out forwards;
+  }
+  .mind-thought {
+    position: absolute;
+    left: 0;
+    bottom: 14px;
+    width: max-content;
+    max-width: 18rem;
+    translate: -50% 0;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(63 63 70 / 0.8);
+    background: rgb(9 9 11 / 0.85);
+    padding: 0.4rem 0.65rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: rgb(244 244 245);
+    box-shadow: 0 0 24px rgb(167 139 250 / 0.25);
+    backdrop-filter: blur(4px);
+    overflow-wrap: anywhere;
+    animation: mind-thought 10s ease-out forwards;
+  }
+}
+
+@keyframes mind-glow {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  15% {
+    opacity: 1;
+    scale: 1;
+  }
+  50% {
+    opacity: 0.7;
+    scale: 1.25;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+@keyframes mind-thought {
+  0% {
+    opacity: 0;
+    margin-bottom: -6px;
+  }
+  8% {
+    opacity: 1;
+    margin-bottom: 0;
+  }
+  85% {
+    opacity: 1;
+    margin-bottom: 6px;
+  }
+  100% {
+    opacity: 0;
+    margin-bottom: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mind-glow,
+  .mind-thought {
+    animation-duration: 0.01s;
+    animation-delay: 0s;
+  }
+  .mind-thought {
+    animation: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { Layout } from './components/layout';
 import { EmptyState, PageHeader, Spinner } from './components/ui';
@@ -21,6 +22,9 @@ import { SetupPage } from './pages/setup';
 import { UpdatePage } from './pages/update';
 import { VoicelabPage } from './pages/voicelab';
 import { VoicelabRunPage } from './pages/voicelab-run';
+
+// The Mind page brings a WebGL graph renderer and a layout worker: it loads only when opened.
+const MindPage = lazy(() => import('./pages/mind').then((m) => ({ default: m.MindPage })));
 
 function NotFound() {
   return (
@@ -68,6 +72,14 @@ export function App() {
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
         <Route path="promises" element={<PromisesPage />} />
+        <Route
+          path="mind"
+          element={
+            <Suspense fallback={<Spinner />}>
+              <MindPage />
+            </Suspense>
+          }
+        />
         <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
         <Route path="voicelab" element={<VoicelabPage />} />
