@@ -59,6 +59,7 @@ import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text
 import { TraceView } from '../src/components/trace-view';
 import { TurnsTable } from '../src/components/turns';
 import { OutreachTable } from '../src/pages/heartbeats';
+import { ModelTable, StackedDays } from '../src/pages/costs';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
 import { UpdateProgressBody } from '../src/components/update-progress';
 import { initialProgress } from '../src/lib/update-progress';
@@ -123,6 +124,7 @@ const ALLOWED_ELEMENTS = new Set([
   'div',
   'dl',
   'ellipse',
+  'g',
   'dt',
   'h2',
   'h3',
@@ -1249,6 +1251,30 @@ const RENDERERS: [string, () => ReactElement][] = [
         now={0}
         runHref={(id) => `/heartbeats?run=${encodeURIComponent(id)}`}
       />
+    ),
+  ],
+  [
+    'StackedDays and ModelTable',
+    () => (
+      <>
+        <StackedDays
+          days={[
+            {
+              day: '2026-12-20',
+              label: evil(),
+              today: true,
+              total: 1,
+              parts: [{ role: evil(), usd: 1, layer: 0 }],
+            },
+          ]}
+          series={[{ role: evil(), usd: 1, percent: 100, layer: 0 }]}
+          budget={2}
+        />
+        <ModelTable
+          models={[{ model: evil(), calls: 1, failed: 1, tokens: 10, usd: 0.1, share: 1 }]}
+          fallbackBy={new Map()}
+        />
+      </>
     ),
   ],
   // (end of renderers)

@@ -105,7 +105,6 @@ export function topBarTools(pathname: string): { search: boolean; dates: boolean
       return { search: true, dates: true };
     case '/activity':
     case '/runs':
-    case '/costs':
       return { search: false, dates: true };
     default:
       return { search: false, dates: false };
