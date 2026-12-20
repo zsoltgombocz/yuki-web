@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from './api';
+import { formatInt } from './format';
 
 /*
  * The Mind page: yuki-core's read-only mind API (contract 2.12.0). The owner's token sees every
@@ -634,30 +635,96 @@ export function compartmentValue(c: Compartment): string {
   return c.kind === 'person' ? `person:${c.id}` : c.kind;
 }
 
-/** How a node type looks: colour, WebGL shape, and its name in the legend. */
+/** The small icon of a type in the legend, the list and the panels. */
+export type TypeGlyph = 'circle' | 'diamond' | 'rounded' | 'triangle' | 'star' | 'square';
+
+/** How a node type looks: colour, WebGL shape, legend icon, and its name in the legend. */
 export interface TypeStyle {
   color: string;
+  /** The shape sigma draws (a spark's star is drawn over a small diamond). */
   shape: 'circle' | 'square' | 'triangle' | 'diamond';
+  glyph: TypeGlyph;
+  /** Size relative to other nodes of the same score (notes are small). */
+  scale: number;
   label: string;
   /** What its score means. */
   scoreLabel: string;
 }
 
-/** The look of each node type, made for a dark background. */
+/** The look of each node type, made for the dark stage. */
 export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
-  curiosity: { color: '#fbbf24', shape: 'circle', label: 'Curiosity', scoreLabel: 'itch' },
-  opinion: { color: '#a78bfa', shape: 'diamond', label: 'Opinion', scoreLabel: 'confidence' },
-  project: { color: '#22d3ee', shape: 'square', label: 'Project', scoreLabel: 'score' },
-  habit: { color: '#34d399', shape: 'triangle', label: 'Habit', scoreLabel: 'strength' },
-  spark: { color: '#f472b6', shape: 'circle', label: 'Spark', scoreLabel: 'score' },
-  note: { color: '#94a3b8', shape: 'square', label: 'Note', scoreLabel: 'score' },
+  curiosity: {
+    color: '#f5b83d',
+    shape: 'circle',
+    glyph: 'circle',
+    scale: 1,
+    label: 'Curiosity',
+    scoreLabel: 'itch',
+  },
+  opinion: {
+    color: '#9b8cff',
+    shape: 'diamond',
+    glyph: 'diamond',
+    scale: 1,
+    label: 'Opinion',
+    scoreLabel: 'confidence',
+  },
+  project: {
+    color: '#4fd1e8',
+    shape: 'square',
+    glyph: 'rounded',
+    scale: 0.9,
+    label: 'Project',
+    scoreLabel: 'score',
+  },
+  habit: {
+    color: '#4ade80',
+    shape: 'triangle',
+    glyph: 'triangle',
+    scale: 1,
+    label: 'Habit',
+    scoreLabel: 'strength',
+  },
+  spark: {
+    color: '#f472b6',
+    shape: 'diamond',
+    glyph: 'star',
+    scale: 1,
+    label: 'Spark',
+    scoreLabel: 'score',
+  },
+  note: {
+    color: '#94a3b8',
+    shape: 'square',
+    glyph: 'square',
+    scale: 0.65,
+    label: 'Note',
+    scoreLabel: 'score',
+  },
 };
 
-/** The look of a person anchor. */
-export const PERSON_STYLE = { color: '#f8fafc', shape: 'circle' as const, size: 13 };
+/** The look of a person anchor: a hollow white ring with their initial (drawn over the node). */
+export const PERSON_STYLE = {
+  color: '#0b0d14',
+  ring: '#ffffff',
+  shape: 'circle' as const,
+  size: 9,
+};
+
+/**
+ * The stage's fixed colours. The stage is always this deep dark, in the light and the dark app
+ * theme alike: nothing on it may come from the theme or its accent colour.
+ */
+export const MIND_STAGE = {
+  background: '#0b0d14',
+  text: '#e6e8f0',
+  muted: '#8a90a6',
+  accent: '#8b7cf6',
+  private: '#e879f9',
+} as const;
 
 /** The graph's background (colours fade toward it with age). */
-export const MIND_BACKGROUND = '#09090b';
+export const MIND_BACKGROUND = MIND_STAGE.background;
 
 /** The style of a type; unknown types look like notes. */
 export function typeStyle(type: string): TypeStyle {
@@ -667,10 +734,10 @@ export function typeStyle(type: string): TypeStyle {
 /** How a node's freshness fades: fully bright when just touched, half after about 5 days. */
 const FADE_MS = 7 * 86_400_000;
 
-/** Brightness from 0.25 (long untouched) to 1 (touched now). */
+/** Brightness from 0.5 (long untouched) to 1 (touched now). */
 export function recency(lastTouchedAt: string, now: number): number {
   const age = Math.max(0, now - ms(lastTouchedAt));
-  return 0.25 + 0.75 * Math.exp(-age / FADE_MS);
+  return 0.5 + 0.5 * Math.exp(-age / FADE_MS);
 }
 
 /** Mixes two `#rrggbb` colours: `t` = 1 gives `a`, 0 gives `b`. */
@@ -685,10 +752,63 @@ export function mixColor(a: string, b: string, t: number): string {
   return out;
 }
 
-/** A node's size in the graph: larger with a higher score; a node without one sits in between. */
+/**
+ * A node's radius on screen, in pixels: larger with a higher score; a node without one sits in
+ * between. Sizes are screen pixels (see {@link GRAPH_SIZING}), never graph units.
+ */
 export function nodeSize(score: number | null): number {
   const s = score === null ? 0.35 : Math.max(0, Math.min(1, score));
-  return 3.5 + 12 * Math.sqrt(s);
+  return 5 + 9 * Math.sqrt(s);
+}
+
+/**
+ * How sigma sizes and frames the graph. Node sizes are screen pixels and the default view frames
+ * the nodes themselves (not only their centres). Sigma's own default measures sizes in graph
+ * units: with a single node the graph is one unit wide, so a node of size 12 was twelve times the
+ * stage and painted the whole stage in its colour, which also hid it.
+ */
+export const GRAPH_SIZING = {
+  itemSizesReference: 'screen',
+  autoRescale: true,
+  autoRescaleContent: 'nodes',
+  stagePadding: 56,
+} as const;
+
+/** Whether the camera should go back to the default framing: a graph that just got its nodes. */
+export function needsRefit(previousOrder: number, nextOrder: number): boolean {
+  return previousOrder === 0 && nextOrder > 0;
+}
+
+/**
+ * Where a lone node or the middle of a graph lands in sigma's normalized space (0–1 on both
+ * axes, the stage's centre at 0.5): the centre of the nodes' extent, with a zero extent (one
+ * node) mapped to the middle instead of dividing by zero. This mirrors sigma's normalization so
+ * the framing can be checked without WebGL.
+ */
+export function framedCenter(points: readonly { x: number; y: number }[]): {
+  x: number;
+  y: number;
+} {
+  if (points.length === 0) return { x: 0.5, y: 0.5 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  let ratio = Math.max(maxX - minX, maxY - minY);
+  if (ratio === 0 || !Number.isFinite(ratio)) ratio = 1;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const mean = points.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y }), { x: 0, y: 0 });
+  return {
+    x: 0.5 + (mean.x / points.length - cx) / ratio,
+    y: 0.5 + (mean.y / points.length - cy) / ratio,
+  };
 }
 
 /** A link's thickness: thicker the more it was used. */
@@ -711,9 +831,107 @@ export function nodeVisual(
   const style = typeStyle(n.type);
   return {
     color: mixColor(style.color, MIND_BACKGROUND, recency(n.lastTouchedAt, now)),
-    size: nodeSize(n.score),
+    size: nodeSize(n.score) * style.scale,
     shape: style.shape,
   };
+}
+
+/** How recently a node counts as fresh (it glows). */
+export const RECENT_MS = 3_600_000;
+
+/** What is drawn around a node besides its shape. */
+export interface NodeDecor {
+  /** Private to someone: a dashed ring. */
+  private: boolean;
+  /** Touched in the last hour: a soft glow. */
+  recent: boolean;
+  /** Archived or dropped: drawn hollow and faint. */
+  hollow: boolean;
+  /** An answered curiosity: a check mark. */
+  answered: boolean;
+}
+
+/** The decorations of a node at `now`. */
+export function nodeDecor(
+  n: Pick<MindNode, 'type' | 'status' | 'visibility' | 'lastTouchedAt'>,
+  now: number,
+): NodeDecor {
+  const age = now - ms(n.lastTouchedAt);
+  return {
+    private: n.visibility.kind === 'private',
+    recent: age >= 0 && age < RECENT_MS,
+    hollow: n.status === 'archived' || n.status === 'dropped',
+    answered: n.type === 'curiosity' && n.status === 'answered',
+  };
+}
+
+/** Shortens text for an on-canvas label, ending with "…". Panels always show the full text. */
+export function labelText(text: string, max = 32): string {
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (t === '') return '(untitled)';
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+/** A person's initial for their anchor ring. */
+export function initialOf(name: string): string {
+  // The first grapheme, so an emoji or an accented letter stays whole.
+  const first = new Intl.Segmenter().segment(name.trim())[Symbol.iterator]().next();
+  return first.done === true ? '?' : first.value.segment.toUpperCase();
+}
+
+/**
+ * The full text of a node for the details panel. The core may shorten a long question into the
+ * title (ending with "…") and keep the whole text in the body; the panel then shows the body's
+ * first paragraph as the heading, so nothing is cut off. Otherwise the title is the heading and
+ * the body follows it.
+ */
+export function drawerText(n: Pick<MindNode, 'title' | 'body'>): {
+  heading: string;
+  body: string | null;
+} {
+  const title = n.title.trim();
+  const body = n.body.trim();
+  if (body === '') return { heading: title === '' ? '(untitled)' : title, body: null };
+  const stem = title.replace(/(…|\.\.\.)$/u, '').trimEnd();
+  const shortened = stem !== title || title === '';
+  const split = body.search(/\n\s*\n/);
+  const first = split < 0 ? body : body.slice(0, split).trim();
+  const rest = split < 0 ? null : body.slice(split).trim() || null;
+  // The body starts with the whole text the title shortened: its first paragraph is the heading.
+  if (shortened && first.startsWith(stem)) return { heading: first, body: rest };
+  // The body repeats the title as its first paragraph: show it once.
+  if (first === title) return { heading: title, body: rest };
+  return { heading: title === '' ? '(untitled)' : title, body };
+}
+
+/** The size of the box a hover card may use, and what it must stay clear of. */
+export interface HoverBounds {
+  width: number;
+  height: number;
+  /** Pixels at the bottom the card must not cover (the replay bar). */
+  bottomReserve: number;
+}
+
+/**
+ * Where a hover card goes: beside the cursor (right and below), flipped to the left or above
+ * when it would leave the stage, and always clear of the reserved bottom strip.
+ */
+export function hoverCardPosition(
+  cursor: { x: number; y: number },
+  card: { width: number; height: number },
+  bounds: HoverBounds,
+  offset = 14,
+  margin = 8,
+): { left: number; top: number } {
+  const maxRight = bounds.width - margin;
+  const maxBottom = bounds.height - bounds.bottomReserve - margin;
+  let left = cursor.x + offset;
+  if (left + card.width > maxRight) left = cursor.x - offset - card.width;
+  left = Math.max(margin, Math.min(left, maxRight - card.width));
+  let top = cursor.y + offset;
+  if (top + card.height > maxBottom) top = cursor.y - offset - card.height;
+  top = Math.max(margin, Math.min(top, maxBottom - card.height));
+  return { left: Math.round(left), top: Math.round(top) };
 }
 
 /** A stable starting position for a node (so the layout starts the same way every time). */
@@ -775,6 +993,88 @@ export function scoreSeries(
   }
   if (node.score !== null && out.length > 0) out.push({ t: now, v: node.score });
   return out;
+}
+
+/** The score over time for the details panel. */
+export interface ScoreHistory {
+  /** The points to draw: the recorded values and the score now, or a single point. */
+  points: ScorePoint[];
+  /** Points where research ran on the node (dots on the line). */
+  research: ScorePoint[];
+  /** False while fewer than two values were recorded ("No history yet"). */
+  hasHistory: boolean;
+}
+
+/**
+ * The score over time: every recorded value, the score now, and dots where research ran. A node
+ * with a single recorded value (or none, but a score) gets a single point and no history.
+ */
+export function scoreHistory(
+  node: Pick<MindNode, 'score' | 'lastTouchedAt'>,
+  events: readonly MindEvent[],
+  now: number,
+): ScoreHistory {
+  const recorded: ScorePoint[] = [];
+  const researchTimes: number[] = [];
+  for (const e of events) {
+    const v = num(e.data.score);
+    if (v !== undefined) recorded.push({ t: ms(e.ts), v });
+    if (e.type === 'research') researchTimes.push(ms(e.ts));
+  }
+  recorded.sort((a, b) => a.t - b.t);
+  if (recorded.length < 2) {
+    const v = node.score ?? recorded[0]?.v;
+    if (v === undefined) return { points: [], research: [], hasHistory: false };
+    const t = recorded[0]?.t ?? ms(node.lastTouchedAt);
+    return { points: [{ t, v }], research: [], hasHistory: false };
+  }
+  const points = [...recorded];
+  const last = recorded[recorded.length - 1];
+  if (node.score !== null && last !== undefined && now > last.t)
+    points.push({ t: now, v: node.score });
+  const valueAt = (t: number): number => {
+    let v = points[0]?.v ?? 0;
+    for (const p of points) if (p.t <= t) v = p.v;
+    return v;
+  };
+  return {
+    points,
+    research: researchTimes.map((t) => ({ t, v: valueAt(t) })),
+    hasHistory: true,
+  };
+}
+
+/** Screen coordinates of a series in a `width` × `height` box (score 0–1, time left to right). */
+export function seriesCoords(
+  series: readonly ScorePoint[],
+  width: number,
+  height: number,
+  range?: { first: number; last: number },
+): { x: number; y: number }[] {
+  if (series.length === 0) return [];
+  const first = range?.first ?? series[0]?.t ?? 0;
+  const last = range?.last ?? series[series.length - 1]?.t ?? first;
+  const span = last - first;
+  return series.map((p) => ({
+    x: span <= 0 ? width / 2 : ((p.t - first) / span) * width,
+    y: height - Math.max(0, Math.min(1, p.v)) * height,
+  }));
+}
+
+/** The line and the filled area under it, as SVG path data, for a series of two or more points. */
+export function areaPaths(
+  coords: readonly { x: number; y: number }[],
+  height: number,
+): { line: string; area: string } {
+  if (coords.length < 2) return { line: '', area: '' };
+  const pts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`);
+  const line = `M${pts.join(' L')}`;
+  const firstX = coords[0]?.x ?? 0;
+  const lastX = coords[coords.length - 1]?.x ?? 0;
+  return {
+    line,
+    area: `${line} L${lastX.toFixed(1)},${height} L${firstX.toFixed(1)},${height} Z`,
+  };
 }
 
 /** The `points` of an SVG polyline for a series, in a `width` × `height` box (score 0–1). */
@@ -865,6 +1165,118 @@ export function mergeThoughts(a: readonly Thought[], b: readonly Thought[], max 
     out.push(t);
   }
   return out.sort((x, y) => ms(y.ts) - ms(x.ts)).slice(0, max);
+}
+
+/**
+ * A revision in one line for the changes timeline: "itch 0.42 → 0.50", "status open → answered",
+ * or "created · itch 0.31". Body and data changes are only named (their text is shown apart).
+ */
+export function changeSummary(r: Revision, scoreLabel: string): string {
+  const parts = r.changes.map((c) => {
+    const name = c.field === 'score' ? scoreLabel : c.field;
+    if (c.field === 'body' || c.field === 'data') return `${name} changed`;
+    if (r.type === 'created') return `${name} ${changeValue(c.to)}`;
+    return `${name} ${changeValue(c.from)} → ${changeValue(c.to)}`;
+  });
+  if (r.type === 'created') {
+    const scored = r.changes.find((c) => c.field === 'score');
+    return scored === undefined ? 'created' : `created · ${scoreLabel} ${changeValue(scored.to)}`;
+  }
+  if (parts.length === 0) return r.type;
+  return parts.join(' · ');
+}
+
+/** A short local date and time, e.g. "Dec 12, 21:40". */
+export function shortDateTime(t: string | number): string {
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return String(t);
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+/** A short local date, e.g. "Dec 12". */
+export function shortDate(t: string | number): string {
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return String(t);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** A time in words: "just now", "38 min ago", "5 h ago" within a day, else "Dec 12, 21:40". */
+export function relativeTime(iso: string, now: number): string {
+  const t = ms(iso);
+  const age = now - t;
+  if (age < 0 || age >= 86_400_000) return shortDateTime(iso);
+  if (age < 60_000) return 'just now';
+  if (age < 3_600_000) return `${Math.floor(age / 60_000)} min ago`;
+  return `${Math.floor(age / 3_600_000)} h ago`;
+}
+
+/** How many thoughts fall on the local day of `now`. */
+export function thoughtsOnDay(thoughts: readonly Pick<Thought, 'ts'>[], now: number): number {
+  const day = new Date(now).toDateString();
+  return thoughts.filter((t) => new Date(ms(t.ts)).toDateString() === day).length;
+}
+
+/** The counter of the toolbar: "26 of 43 nodes · 3 thoughts today", or the empty wording. */
+export function mindCounter(shown: number, total: number, today: number): string {
+  const nodes = total === 0 ? '0 nodes' : `${formatInt(shown)} of ${formatInt(total)} nodes`;
+  const thoughts =
+    today === 0
+      ? total === 0
+        ? 'no thoughts yet'
+        : 'no thoughts today'
+      : `${formatInt(today)} ${today === 1 ? 'thought' : 'thoughts'} today`;
+  return `${nodes} · ${thoughts}`;
+}
+
+/** The ticks under the replay scrubber: event density over time, and a few date labels. */
+export interface ReplayTicks {
+  /** Position on the scrubber (0–1, by event index) and density (0–1). */
+  ticks: { at: number; weight: number }[];
+  /** Where a new day starts (0–1, by event index), with its time. */
+  labels: { at: number; t: number }[];
+}
+
+/**
+ * Event density for the replay scrubber. The scrubber moves by event, so a tick sits where its
+ * time slice starts in the event list; its height is how many events the slice holds.
+ */
+export function replayTicks(times: readonly number[], buckets = 80, maxLabels = 6): ReplayTicks {
+  const n = times.length;
+  if (n === 0) return { ticks: [], labels: [] };
+  const first = times[0] ?? 0;
+  const last = times[n - 1] ?? first;
+  const span = Math.max(1, last - first);
+  const counts = new Array<number>(buckets).fill(0);
+  const starts = new Array<number>(buckets).fill(-1);
+  times.forEach((t, i) => {
+    const b = Math.min(buckets - 1, Math.floor(((t - first) / span) * buckets));
+    counts[b] = (counts[b] ?? 0) + 1;
+    if (starts[b] === -1) starts[b] = i;
+  });
+  const most = Math.max(1, ...counts);
+  const ticks: ReplayTicks['ticks'] = [];
+  counts.forEach((c, b) => {
+    const start = starts[b] ?? -1;
+    if (c > 0 && start >= 0) ticks.push({ at: start / n, weight: c / most });
+  });
+  const days: { at: number; t: number }[] = [];
+  let prevDay = '';
+  times.forEach((t, i) => {
+    const d = new Date(t).toDateString();
+    if (d !== prevDay) {
+      prevDay = d;
+      days.push({ at: i / n, t });
+    }
+  });
+  const step = Math.max(1, Math.ceil(days.length / maxLabels));
+  const labels = days.filter((_, i) => i % step === 0);
+  return { ticks, labels };
 }
 
 /* ------------------------------------------------------------------------------------------ */

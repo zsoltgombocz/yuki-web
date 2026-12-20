@@ -2,15 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/lib/api';
 import {
   applyLiveEvent,
+  areaPaths,
+  changeSummary,
   compartmentOptions,
   createMindStore,
   createReplay,
+  drawerText,
   edgeKey,
   edgeSize,
+  framedCenter,
   graphAt,
+  GRAPH_SIZING,
+  hoverCardPosition,
   inCompartment,
+  initialOf,
   isMindUnsupported,
+  labelText,
   loadEventLog,
+  MIND_BACKGROUND,
+  MIND_STAGE,
+  mindCounter,
   mergeNodeDetail,
   mergeThoughts,
   mindEventSchema,
@@ -18,16 +29,23 @@ import {
   mindNodeDetailSchema,
   mixColor,
   modelFromGraph,
+  needsRefit,
   NO_FILTERS,
+  nodeDecor,
   nodeMatches,
   nodeSize,
   nodeVisual,
   recency,
+  relativeTime,
+  replayTicks,
   revisionsOf,
+  scoreHistory,
   scoreSeries,
   seedPosition,
+  seriesCoords,
   sortNodes,
   sparklinePoints,
+  thoughtsOnDay,
   typeStyle,
   viewOf,
   visibilityLabel,
@@ -485,13 +503,13 @@ describe('filters, compartments and looks', () => {
   });
 
   it('colours by type, sizes by score and fades with age', () => {
-    expect(typeStyle('curiosity').color).toBe('#fbbf24');
+    expect(typeStyle('curiosity').color).toBe('#f5b83d');
     expect(typeStyle('something new')).toBe(typeStyle('note'));
     expect(mixColor('#ffffff', '#000000', 1)).toBe('#ffffff');
     expect(mixColor('#ffffff', '#000000', 0)).toBe('#000000');
     expect(mixColor('#ff0000', '#000000', 0.5)).toBe('#800000');
     expect(recency(iso(60), now)).toBeCloseTo(1);
-    expect(recency(iso(60), now + 365 * 86_400_000)).toBeCloseTo(0.25);
+    expect(recency(iso(60), now + 365 * 86_400_000)).toBeCloseTo(0.5);
     expect(nodeSize(1)).toBeGreaterThan(nodeSize(0.5));
     expect(nodeSize(null)).toBeGreaterThan(nodeSize(0));
     expect(edgeSize(10)).toBeGreaterThan(edgeSize(1));
@@ -500,7 +518,7 @@ describe('filters, compartments and looks', () => {
       { type: 'curiosity', score: 0.5, lastTouchedAt: iso(-60 * 24 * 30) },
       now,
     );
-    expect(fresh.color).toBe('#fbbf24');
+    expect(fresh.color).toBe('#f5b83d');
     expect(old.color).not.toBe(fresh.color);
     expect(fresh.shape).toBe('circle');
     expect(seedPosition('n1')).toEqual(seedPosition('n1'));
@@ -584,5 +602,204 @@ describe('layout worker', () => {
     expect(handleLayoutMessage(createLayoutState(), { type: 'step', iterations: 5 })?.ids).toEqual(
       [],
     );
+  });
+});
+
+describe('the stage and the camera', () => {
+  it('sizes nodes in screen pixels, so a lone node stays a small dot and not the whole stage', () => {
+    // Sigma measures sizes in graph units by default: one node makes the graph one unit wide,
+    // and a size of 12 then covered the stage in the node's colour.
+    expect(GRAPH_SIZING.itemSizesReference).toBe('screen');
+    expect(GRAPH_SIZING.autoRescaleContent).toBe('nodes');
+    expect(GRAPH_SIZING.autoRescale).toBe(true);
+    for (const s of [0, 0.5, 1, null]) {
+      expect(nodeSize(s)).toBeGreaterThan(3);
+      expect(nodeSize(s)).toBeLessThanOrEqual(16);
+    }
+  });
+
+  it('centres a single node, and a graph around its middle', () => {
+    expect(framedCenter([{ x: 42, y: -17 }])).toEqual({ x: 0.5, y: 0.5 });
+    expect(framedCenter([])).toEqual({ x: 0.5, y: 0.5 });
+    const two = framedCenter([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ]);
+    expect(two.x).toBeCloseTo(0.5);
+    expect(two.y).toBeCloseTo(0.5);
+  });
+
+  it('frames a graph again when it gets its first nodes, not on every change', () => {
+    expect(needsRefit(0, 1)).toBe(true);
+    expect(needsRefit(0, 0)).toBe(false);
+    expect(needsRefit(3, 4)).toBe(false);
+    expect(needsRefit(4, 0)).toBe(false);
+  });
+
+  it('keeps the stage colour fixed, apart from any theme', () => {
+    expect(MIND_STAGE.background).toBe('#0b0d14');
+    expect(MIND_BACKGROUND).toBe(MIND_STAGE.background);
+  });
+
+  it('decorates private, fresh, archived and answered nodes', () => {
+    const now = Date.parse(iso(120));
+    expect(nodeDecor(node({ lastTouchedAt: iso(100) }), now)).toEqual({
+      private: false,
+      recent: true,
+      hollow: false,
+      answered: false,
+    });
+    const d = nodeDecor(
+      node({
+        status: 'answered',
+        visibility: { kind: 'private', audience: [MORGAN] },
+        lastTouchedAt: iso(-100),
+      }),
+      now,
+    );
+    expect(d).toEqual({ private: true, recent: false, hollow: false, answered: true });
+    expect(nodeDecor(node({ status: 'dropped' }), now).hollow).toBe(true);
+    expect(nodeDecor(node({ type: 'opinion', status: 'answered' }), now).answered).toBe(false);
+  });
+
+  it('shortens only canvas labels, with an ellipsis', () => {
+    expect(labelText('When someone edits my persona, is the me that answers still the same?')).toBe(
+      'When someone edits my persona,…',
+    );
+    expect(labelText('Short')).toBe('Short');
+    expect(labelText('  ')).toBe('(untitled)');
+    expect(labelText('x'.repeat(32))).toHaveLength(32);
+    expect(initialOf(' zsolt')).toBe('Z');
+    expect(initialOf('')).toBe('?');
+  });
+});
+
+describe('details panel', () => {
+  it('shows the full text when the title was shortened', () => {
+    const full =
+      'When someone edits my persona, is the me that answers still continuous with the one before, or am I a new instance wearing the old name?';
+    expect(
+      drawerText({
+        title: `${full.slice(0, 116)}…`,
+        body: full,
+      }),
+    ).toEqual({
+      heading: full,
+      body: null,
+    });
+    expect(drawerText({ title: 'Cats', body: 'Cats\n\nThey purr.' })).toEqual({
+      heading: 'Cats',
+      body: 'They purr.',
+    });
+    expect(drawerText({ title: 'Rain is cozy', body: 'Because of the sound.' })).toEqual({
+      heading: 'Rain is cozy',
+      body: 'Because of the sound.',
+    });
+    expect(drawerText({ title: 'Only a title', body: '' })).toEqual({
+      heading: 'Only a title',
+      body: null,
+    });
+    expect(drawerText({ title: '', body: 'A body with no title' }).heading).toBe(
+      'A body with no title',
+    );
+  });
+
+  it('shows a single point and no history for a node with one event', () => {
+    const now = Date.parse(iso(60));
+    const one = [event({ ts: iso(0), data: { type: 'curiosity', title: 'x', score: 0.31 } })];
+    const h = scoreHistory(node({ score: 0.31 }), one, now);
+    expect(h.hasHistory).toBe(false);
+    expect(h.points).toEqual([{ t: Date.parse(iso(0)), v: 0.31 }]);
+    expect(seriesCoords(h.points, 300, 56)).toEqual([{ x: 150, y: 56 - 0.31 * 56 }]);
+    expect(areaPaths(seriesCoords(h.points, 300, 56), 56)).toEqual({ line: '', area: '' });
+
+    // A score but no recorded value: still one point, at the last touch.
+    const none = scoreHistory(node({ score: 0.5, lastTouchedAt: iso(30) }), [], now);
+    expect(none.points).toEqual([{ t: Date.parse(iso(30)), v: 0.5 }]);
+    expect(none.hasHistory).toBe(false);
+    expect(scoreHistory(node({ score: null }), [], now).points).toEqual([]);
+  });
+
+  it('draws the history with research dots once there are two values', () => {
+    const { events, current } = history();
+    const n1 = events.filter((e) => e.nodeId === 'n1');
+    n1.push(event({ ts: iso(15), type: 'research', data: {} }));
+    const h = scoreHistory(current.nodes[0] ?? node(), n1, Date.parse(iso(60)));
+    expect(h.hasHistory).toBe(true);
+    expect(h.points.map((p) => p.v)).toEqual([0.3, 0.8, 0.8]);
+    expect(h.research).toEqual([{ t: Date.parse(iso(15)), v: 0.8 }]);
+    const paths = areaPaths(seriesCoords(h.points, 100, 20), 20);
+    expect(paths.line.startsWith('M0.0,14.0')).toBe(true);
+    expect(paths.area.endsWith('Z')).toBe(true);
+  });
+
+  it('summarizes changes in one line and times them', () => {
+    const [updated, score, created] = revisionsOf(
+      history().events.filter((e) => e.nodeId === 'n1'),
+    );
+    expect(score && changeSummary(score, 'itch')).toBe('itch 0.30 → 0.80');
+    expect(created && changeSummary(created, 'itch')).toBe('created · itch 0.30');
+    expect(updated && changeSummary(updated, 'itch')).toBe(
+      'title Why do cats purr → Why do cats purr? · status open → answered',
+    );
+    const now = Date.parse(iso(100));
+    expect(relativeTime(iso(62), now)).toBe('38 min ago');
+    expect(relativeTime(iso(99.5), now)).toBe('just now');
+    expect(relativeTime(iso(-200), now)).toBe('5 h ago');
+    expect(relativeTime(iso(-3000), now)).not.toContain('ago');
+  });
+});
+
+describe('hover card', () => {
+  const bounds = { width: 800, height: 600, bottomReserve: 96 };
+  const card = { width: 200, height: 80 };
+
+  it('sits beside the cursor', () => {
+    expect(hoverCardPosition({ x: 100, y: 100 }, card, bounds)).toEqual({ left: 114, top: 114 });
+  });
+
+  it('flips left and up near the edges', () => {
+    const p = hoverCardPosition({ x: 780, y: 300 }, card, bounds);
+    expect(p.left).toBe(780 - 14 - 200);
+    const q = hoverCardPosition({ x: 100, y: 480 }, card, bounds);
+    expect(q.top).toBe(480 - 14 - 80);
+  });
+
+  it('never covers the replay bar', () => {
+    for (const y of [0, 300, 450, 503, 520, 599]) {
+      const p = hoverCardPosition({ x: 400, y }, card, bounds);
+      expect(p.top + card.height).toBeLessThanOrEqual(bounds.height - bounds.bottomReserve);
+      expect(p.top).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+describe('toolbar and replay bar', () => {
+  it('counts nodes and today’s thoughts', () => {
+    expect(mindCounter(26, 43, 3)).toBe('26 of 43 nodes · 3 thoughts today');
+    expect(mindCounter(0, 0, 0)).toBe('0 nodes · no thoughts yet');
+    expect(mindCounter(1, 1, 1)).toBe('1 of 1 nodes · 1 thought today');
+    const now = Date.parse('2026-12-15T12:00:00');
+    expect(
+      thoughtsOnDay(
+        [
+          { ts: '2026-12-15T08:00:00' },
+          { ts: '2026-12-14T08:00:00' },
+          { ts: '2026-12-15T11:00:00' },
+        ],
+        now,
+      ),
+    ).toBe(2);
+  });
+
+  it('marks event density and day starts along the scrubber', () => {
+    const day = 86_400_000;
+    const start = Date.parse('2026-12-10T10:00:00');
+    const times = [start, start + 1000, start + 2000, start + day, start + 2 * day];
+    const { ticks, labels } = replayTicks(times, 10);
+    expect(ticks[0]).toEqual({ at: 0, weight: 1 });
+    expect(ticks.every((t) => t.at >= 0 && t.at < 1 && t.weight > 0 && t.weight <= 1)).toBe(true);
+    expect(labels.map((l) => l.at)).toEqual([0, 3 / 5, 4 / 5]);
+    expect(replayTicks([])).toEqual({ ticks: [], labels: [] });
   });
 });

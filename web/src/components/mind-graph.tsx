@@ -1,15 +1,33 @@
 import Graph from 'graphology';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Sigma, { DEFAULT_STYLES } from 'sigma';
-import { sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from 'sigma/rendering';
+import {
+  extremityArrow,
+  layerPlain,
+  pathCurved,
+  pathLine,
+  pathLoop,
+  sdfCircle,
+  sdfDiamond,
+  sdfSquare,
+  sdfTriangle,
+} from 'sigma/rendering';
 import type { NodeDisplayData, EdgeDisplayData } from 'sigma/types';
 import type { Clock } from '../lib/clock';
 import {
+  drawerText,
   edgeKey,
   edgeSize,
   formatScore,
+  GRAPH_SIZING,
+  hoverCardPosition,
+  initialOf,
+  labelText,
   MIND_BACKGROUND,
+  MIND_STAGE,
   mixColor,
+  needsRefit,
+  nodeDecor,
   nodeVisual,
   PERSON_STYLE,
   personNodeKey,
@@ -18,14 +36,15 @@ import {
   type MindView,
 } from '../lib/mind';
 import type { LayoutEdge, LayoutNode, LayoutRequest, LayoutResponse } from '../lib/mind-layout';
-import { TypeDot } from './mind-view';
+import { TypeDot, typeTextClass } from './mind-view';
 
 /*
  * The WebGL view of her mind (sigma.js over a graphology graph). This component stays thin: what
  * to show (filters, replay, live updates) is decided by the page with the pure functions of
  * lib/mind.ts; here the view is synced into the graph, laid out by ForceAtlas2 in a worker, and
- * animated. Labels are canvas text drawn by sigma; the floating thoughts and the hover card are
- * React text. Nothing here builds HTML from model text.
+ * animated. Labels are canvas text drawn by sigma; the decorations (private rings, person
+ * initials, check marks, stars, glows), the floating thoughts and the hover card are React
+ * elements over the canvas. Nothing here builds HTML from model text.
  */
 
 /** A thought floating near its node for a few seconds. */
@@ -46,15 +65,16 @@ export const PULSE_MS = 4000;
 /** How long a new link glows. */
 const EDGE_GLOW_MS = 3000;
 
-const EDGE_COLORS: Record<string, string> = {
-  spawned_from: '#52525b',
-  related_to: '#3f3f46',
-  revised_by: '#6b7280',
-  triggered_by: '#78716c',
-  answered_by: '#4d7c0f',
-  about_person: '#334155',
+/** How each kind of link is drawn: its colour and whether it ends in an arrow. */
+const EDGE_STYLES: Record<string, { color: string; head: 'arrow' | 'none' }> = {
+  spawned_from: { color: '#4a4f66', head: 'none' },
+  related_to: { color: '#33374a', head: 'none' },
+  revised_by: { color: '#4a4f66', head: 'none' },
+  triggered_by: { color: '#4a4f66', head: 'none' },
+  answered_by: { color: '#7d8499', head: 'arrow' },
 };
-const ABOUT_COLOR = '#27303f';
+const DEFAULT_EDGE = { color: '#3a3e52', head: 'none' as const };
+const ABOUT_COLOR = '#2c303d';
 
 interface NodeAttrs {
   x: number;
@@ -71,10 +91,25 @@ interface NodeAttrs {
 interface EdgeAttrs {
   size: number;
   color: string;
+  head: 'arrow' | 'none';
   glow: number;
 }
 
-const truncate = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/**
+ * A spark is drawn by sigma as a diamond half its size (for picking) under a four-point star
+ * twice that radius (the `.mind-star` class), which covers the diamond completely.
+ */
+const SPARK_SHAPE_SCALE = 0.5;
+
+/** The decorations' colour per type, as a CSS variable class (literal strings for the stylesheet). */
+const DECOR_COLOR: Record<string, string> = {
+  curiosity: '[--c:#f5b83d]',
+  opinion: '[--c:#9b8cff]',
+  project: '[--c:#4fd1e8]',
+  habit: '[--c:#4ade80]',
+  spark: '[--c:#f472b6]',
+  note: '[--c:#94a3b8]',
+};
 
 /** Props of {@link MindGraph}. */
 export interface MindGraphProps {
@@ -86,13 +121,33 @@ export interface MindGraphProps {
   floating: readonly FloatingThought[];
   onSelect: (id: string | null) => void;
   clock: Clock;
+  /** Bumped to frame the whole graph again (the fit-to-screen button). */
+  fitSignal?: number;
+  /** Pixels at the bottom the hover card must stay clear of (the replay bar). */
+  bottomReserve?: number;
 }
+
+const reducedMotion = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The force-directed graph. */
 export function MindGraph(props: MindGraphProps) {
-  const { view, now, selectedId, highlights, floating, onSelect, clock } = props;
+  const {
+    view,
+    now,
+    selectedId,
+    highlights,
+    floating,
+    onSelect,
+    clock,
+    fitSignal = 0,
+    bottomReserve = 12,
+  } = props;
+  const wrapper = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const overlay = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const sigmaRef = useRef<Sigma | null>(null);
   const graphRef = useRef<Graph | null>(null);
   const workerRef = useRef<Worker | null>(null);
@@ -101,10 +156,13 @@ export function MindGraph(props: MindGraphProps) {
   const selectedRef = useRef<string | null>(selectedId);
   const hoveredRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
-  /** Overlay elements (glows, floating thoughts) by their key, with the node they sit on. */
+  /** Overlay elements (decorations, glows, floating thoughts) by key, with the node they sit on. */
   const anchors = useRef(new Map<string, { nodeId: string; div: HTMLDivElement }>());
   const laidOut = useRef(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [cardSize, setCardSize] = useState({ width: 280, height: 90 });
+  const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
@@ -121,25 +179,31 @@ export function MindGraph(props: MindGraphProps) {
     try {
       sigma = new Sigma(graph, el, {
         primitives: {
-          nodes: { shapes: [sdfCircle(), sdfSquare(), sdfTriangle(), sdfDiamond()] },
+          nodes: {
+            shapes: [sdfCircle(), sdfSquare({ cornerRadius: 0.25 }), sdfTriangle(), sdfDiamond()],
+          },
+          edges: {
+            paths: [pathLine(), pathCurved({ curvature: 0.18 }), pathLoop()],
+            extremities: [extremityArrow()],
+            layers: [layerPlain()],
+          },
         },
         styles: {
           nodes: [
             DEFAULT_STYLES.nodes,
             {
               shape: { attribute: 'shape', defaultValue: 'circle' },
-              labelColor: '#e4e4e7',
+              labelColor: MIND_STAGE.text,
               labelSize: 12,
-              backdropColor: '#18181b',
-              backdropShadowColor: 'rgba(0, 0, 0, 0.6)',
-              backdropBorderColor: '#3f3f46',
-              backdropBorderWidth: 1,
-              backdropCornerRadius: 6,
             },
           ],
-          edges: DEFAULT_STYLES.edges,
+          edges: [
+            DEFAULT_STYLES.edges,
+            { path: 'curved', head: { attribute: 'head', defaultValue: 'none' } },
+          ],
         },
         settings: {
+          ...GRAPH_SIZING,
           renderEdgeLabels: false,
           enableEdgeEvents: false,
           // Labels keep sigma's defaults: only nodes large enough on screen (or zoomed in), thinned
@@ -147,15 +211,14 @@ export function MindGraph(props: MindGraphProps) {
           hideEdgesOnMove: false,
           minCameraRatio: 0.05,
           maxCameraRatio: 8,
-          stagePadding: 40,
         },
         nodeReducer: (key, data, attrs): Partial<NodeDisplayData> => {
           const a = attrs as Partial<NodeAttrs>;
           const out: Partial<NodeDisplayData> = {};
           const pulse = a.pulse ?? 0;
           if (pulse > 0) {
-            out.size = data.size * (1 + 0.7 * pulse);
-            out.color = mixColor('#ffffff', data.color, 0.55 * pulse);
+            out.size = data.size * (1 + 0.5 * pulse);
+            out.color = mixColor('#ffffff', data.color, 0.45 * pulse);
             out.labelVisibility = 'visible';
             out.zIndex = 2;
           }
@@ -167,7 +230,7 @@ export function MindGraph(props: MindGraphProps) {
               out.zIndex = 3;
               out.highlighted = true;
             } else if (!near && pulse === 0) {
-              out.color = mixColor(data.color, MIND_BACKGROUND, 0.22);
+              out.color = mixColor(data.color, MIND_BACKGROUND, 0.25);
               out.labelVisibility = 'hidden';
             }
           }
@@ -186,7 +249,7 @@ export function MindGraph(props: MindGraphProps) {
           if (focus !== null && graph.hasNode(focus)) {
             const touches = graph.hasExtremity(key, focus);
             if (touches) {
-              out.color = mixColor('#c4b5fd', data.color, 0.7);
+              out.color = mixColor('#c4b5fd', data.color, 0.6);
               out.zIndex = 1;
             } else if (glow === 0) out.color = mixColor(data.color, MIND_BACKGROUND, 0.35);
           }
@@ -220,15 +283,18 @@ export function MindGraph(props: MindGraphProps) {
       setHovered(null);
       sigma.refresh({ skipIndexation: true });
     });
-    // Keep the floating thoughts and glows on their nodes while the camera or layout moves.
+    // Keep the decorations, glows and floating thoughts on their nodes while things move.
     sigma.on('afterRender', () => {
       for (const { nodeId: id, div } of anchors.current.values()) {
         if (!graph.hasNode(id)) continue;
         const x: unknown = graph.getNodeAttribute(id, 'x');
         const y: unknown = graph.getNodeAttribute(id, 'y');
+        const size: unknown = graph.getNodeAttribute(id, 'size');
         if (typeof x !== 'number' || typeof y !== 'number') continue;
         const p = sigma.graphToViewport({ x, y });
         div.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        if (typeof size === 'number')
+          div.style.setProperty('--r', `${sigma.scaleSize(size).toFixed(1)}px`);
       }
     });
 
@@ -270,8 +336,17 @@ export function MindGraph(props: MindGraphProps) {
       };
     }
 
+    const measure = (): void => {
+      setStageSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    measure();
     const resize =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => sigma.resize()) : null;
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            sigma.resize();
+            measure();
+          })
+        : null;
     resize?.observe(el);
 
     return () => {
@@ -288,6 +363,7 @@ export function MindGraph(props: MindGraphProps) {
   useEffect(() => {
     const graph = graphRef.current;
     if (graph === null) return;
+    const orderBefore = graph.order;
     // An object, not a let: the closures below set it (and TypeScript would narrow a let to false).
     const changed = { topology: false };
     const wanted = new Set<string>();
@@ -332,17 +408,18 @@ export function MindGraph(props: MindGraphProps) {
       upsertNode(personNodeKey(p.id), {
         size: PERSON_STYLE.size,
         color: PERSON_STYLE.color,
-        label: truncate(p.name, 40),
+        label: labelText(p.name, 24),
         shape: PERSON_STYLE.shape,
         kind: 'person',
         type: 'person',
       });
     for (const n of view.nodes) {
       const v = nodeVisual(n, now);
+      const d = nodeDecor(n, now);
       upsertNode(n.id, {
-        size: v.size,
-        color: v.color,
-        label: truncate(n.title === '' ? '(untitled)' : n.title, 60),
+        size: n.type === 'spark' ? v.size * SPARK_SHAPE_SCALE : v.size,
+        color: d.hollow ? mixColor(typeStyle(n.type).color, MIND_BACKGROUND, 0.15) : v.color,
+        label: labelText(n.title),
         shape: v.shape,
         kind: 'node',
         type: n.type,
@@ -366,23 +443,27 @@ export function MindGraph(props: MindGraphProps) {
       wantedEdges.add(key);
       if (graph.hasEdge(key)) {
         const cur = graph.getEdgeAttributes(key) as Partial<EdgeAttrs>;
-        if (cur.size !== attrs.size || cur.color !== attrs.color)
+        if (cur.size !== attrs.size || cur.color !== attrs.color || cur.head !== attrs.head)
           graph.mergeEdgeAttributes(key, attrs);
         return;
       }
       graph.addEdgeWithKey(key, from, to, { ...attrs, glow: 0 });
       changed.topology = true;
     };
-    for (const e of view.edges)
+    for (const e of view.edges) {
+      const style = EDGE_STYLES[e.kind] ?? DEFAULT_EDGE;
       upsertEdge(edgeKey(e), e.from, e.to, {
         size: edgeSize(e.uses),
-        color: EDGE_COLORS[e.kind] ?? '#3f3f46',
+        color: style.color,
+        head: style.head,
       });
+    }
     for (const n of view.nodes)
       if (n.personId !== null)
         upsertEdge(`about|${n.personId}|${n.id}`, n.id, personNodeKey(n.personId), {
           size: 0.5,
           color: ABOUT_COLOR,
+          head: 'none',
         });
     graph.forEachEdge((key) => {
       if (!wantedEdges.has(key)) {
@@ -390,6 +471,10 @@ export function MindGraph(props: MindGraphProps) {
         changed.topology = true;
       }
     });
+
+    // A graph that just got its first nodes is framed from the default view.
+    if (needsRefit(orderBefore, graph.order))
+      sigmaRef.current?.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
 
     const worker = workerRef.current;
     if (changed.topology && worker !== null) {
@@ -412,7 +497,14 @@ export function MindGraph(props: MindGraphProps) {
         worker.postMessage({ type: 'step', iterations: 4 } satisfies LayoutRequest);
       }
     }
+    sigmaRef.current?.scheduleRender();
   }, [view, now]);
+
+  // The fit-to-screen button: back to the default framing, which shows every node.
+  useEffect(() => {
+    if (fitSignal === 0) return;
+    void sigmaRef.current?.getCamera().reset({ duration: reducedMotion() ? 0 : 500 });
+  }, [fitSignal]);
 
   // Selection changes only the reducers' output.
   useEffect(() => {
@@ -454,8 +546,37 @@ export function MindGraph(props: MindGraphProps) {
   // Re-place the overlays after they mount (afterRender keeps them in place afterwards).
   useEffect(() => {
     sigmaRef.current?.scheduleRender();
-  }, [floating, highlights]);
+  }, [floating, highlights, view, hovered, selectedId]);
 
+  // The hover card's real size, for placing it clear of the edges.
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (el === null) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (w > 0 && h > 0 && (w !== cardSize.width || h !== cardSize.height))
+      setCardSize({ width: w, height: h });
+  }, [hovered, cardSize]);
+
+  // Which nodes stay bright while one is selected or hovered: it and its neighbours.
+  const focus = selectedId ?? hovered;
+  const near = useMemo(() => {
+    if (focus === null) return null;
+    const s = new Set<string>([focus]);
+    for (const e of view.edges) {
+      if (e.from === focus) s.add(e.to);
+      if (e.to === focus) s.add(e.from);
+    }
+    for (const n of view.nodes) {
+      if (n.personId === null) continue;
+      const pk = personNodeKey(n.personId);
+      if (n.id === focus) s.add(pk);
+      if (pk === focus) s.add(n.id);
+    }
+    return s;
+  }, [focus, view]);
+
+  const active = new Set(floating.map((f) => f.nodeId));
   const glowing = [...highlights.nodes.entries()].filter(
     ([, start]) => clock.now() - start < PULSE_MS,
   );
@@ -468,15 +589,91 @@ export function MindGraph(props: MindGraphProps) {
       if (div === null) anchors.current.delete(key);
       else anchors.current.set(key, { nodeId, div });
     };
+  const cardAt = hoverCardPosition(cursor, cardSize, { ...stageSize, bottomReserve });
+  // Placed through the element's style object, not a style attribute (kept out of the markup).
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (el === null) return;
+    el.style.left = `${cardAt.left}px`;
+    el.style.top = `${cardAt.top}px`;
+  }, [cardAt.left, cardAt.top, hovered]);
 
   return (
-    <div className="absolute inset-0">
+    <div
+      ref={wrapper}
+      className="absolute inset-0"
+      onPointerMove={(e) => {
+        if (hoveredRef.current === null) return;
+        const r = wrapper.current?.getBoundingClientRect();
+        if (r === undefined) return;
+        setCursor({ x: e.clientX - r.left, y: e.clientY - r.top });
+      }}
+    >
       <div ref={container} className="absolute inset-0" />
-      <div
-        ref={overlay}
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-        aria-live="polite"
-      >
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        {view.people.map((p) => {
+          const key = personNodeKey(p.id);
+          return (
+            <div
+              key={`decor-${key}`}
+              ref={bind(`decor-${key}`, key)}
+              className="absolute top-0 left-0"
+            >
+              <div className="mind-decor" data-dim={near !== null && !near.has(key)}>
+                <div className="mind-ring-person">{initialOf(p.name)}</div>
+              </div>
+            </div>
+          );
+        })}
+        {view.nodes.map((n) => {
+          const d = nodeDecor(n, now);
+          const spark = n.type === 'spark';
+          const isActive = active.has(n.id);
+          if (!d.private && !d.recent && !d.hollow && !d.answered && !spark && !isActive)
+            return null;
+          const color = typeStyle(n.type).color;
+          return (
+            <div
+              key={`decor-${n.id}`}
+              ref={bind(`decor-${n.id}`, n.id)}
+              className="absolute top-0 left-0"
+            >
+              <div
+                className={`mind-decor ${DECOR_COLOR[n.type] ?? DECOR_COLOR.note ?? ''}`}
+                data-dim={near !== null && !near.has(n.id)}
+              >
+                {d.recent && !d.hollow && <div className="mind-recent" />}
+                {isActive && <div className="mind-halo" />}
+                {spark && (
+                  <svg viewBox="0 0 24 24" className={`mind-star ${d.hollow ? 'opacity-30' : ''}`}>
+                    <path
+                      d="M12 0 14.6 9.4 24 12 14.6 14.6 12 24 9.4 14.6 0 12 9.4 9.4z"
+                      fill={d.hollow ? 'none' : nodeVisual(n, now).color}
+                      stroke={d.hollow ? color : 'none'}
+                      strokeWidth={1.2}
+                    />
+                  </svg>
+                )}
+                {d.hollow && !spark && <div className="mind-ring-hollow" />}
+                {d.answered && (
+                  <svg viewBox="0 0 24 24" className="mind-check">
+                    <path
+                      d="M7 12.5l3.2 3.2L17 9"
+                      fill="none"
+                      stroke={MIND_BACKGROUND}
+                      strokeWidth={2.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {d.private && <div className="mind-ring-private" />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">
         {glowing.map(([id, start]) => (
           <div
             key={`glow-${id}-${start}`}
@@ -488,33 +685,49 @@ export function MindGraph(props: MindGraphProps) {
         ))}
         {floating.map((f) => (
           <div key={f.key} ref={bind(f.key, f.nodeId)} className="absolute top-0 left-0">
-            <div className="mind-thought">{truncate(f.text, 180)}</div>
+            <div className="mind-thought">
+              <div className="mb-0.5 flex items-center gap-1.5 text-[11px] text-[#8a90a6] not-italic">
+                <span className="size-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+                thinking now
+              </div>
+              <p className="italic">{labelText(f.text, 180)}</p>
+            </div>
           </div>
         ))}
       </div>
       {failed !== null && (
-        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-zinc-300">
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-[#c4c8d8]">
           <p>This browser cannot draw the graph ({failed}). The List tab shows the same nodes.</p>
         </div>
       )}
       {(hoveredNode !== undefined || hoveredPerson !== undefined) && (
-        <div className="pointer-events-none absolute bottom-3 left-3 max-w-sm rounded-lg border border-zinc-800 bg-zinc-950/90 px-3 py-2 text-xs text-zinc-300 shadow-lg backdrop-blur">
+        <div
+          ref={card}
+          className="mind-glass pointer-events-none absolute z-20 w-max max-w-72 px-3 py-2 text-xs text-[#c4c8d8] shadow-xl"
+        >
           {hoveredNode !== undefined ? (
             <>
               <div className="flex items-center gap-1.5">
                 <TypeDot type={hoveredNode.type} />
-                <span>{typeStyle(hoveredNode.type).label}</span>
-                <span className="text-zinc-500">·</span>
+                <span className={typeTextClass(hoveredNode.type)}>
+                  {typeStyle(hoveredNode.type).label}
+                </span>
+                <span className="text-[#5d6378]">·</span>
                 <span>{hoveredNode.status}</span>
-                <span className="text-zinc-500">·</span>
+                <span className="text-[#5d6378]">·</span>
                 <span className="tabular-nums">
                   {typeStyle(hoveredNode.type).scoreLabel} {formatScore(hoveredNode.score)}
                 </span>
               </div>
-              <p className="mt-1 text-sm break-words text-zinc-100">{hoveredNode.title}</p>
+              <p className="mt-1 line-clamp-4 text-sm break-words text-[#e6e8f0]">
+                {drawerText(hoveredNode).heading}
+              </p>
             </>
           ) : (
-            <p className="text-sm text-zinc-100">{hoveredPerson?.name}</p>
+            <>
+              <div className="text-[11px] text-[#8a90a6]">person</div>
+              <p className="text-sm break-words text-[#e6e8f0]">{hoveredPerson?.name}</p>
+            </>
           )}
         </div>
       )}

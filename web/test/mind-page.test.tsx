@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
-import { mindKeys, type MindGraph } from '../src/lib/mind';
+import { MindNodeDetailView } from '../src/components/mind-view';
+import { mindKeys, type MindGraph, type MindNode } from '../src/lib/mind';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import { MindPage } from '../src/pages/mind';
 
@@ -14,6 +16,11 @@ vi.mock('sigma/rendering', () => ({
   sdfSquare: () => ({}),
   sdfTriangle: () => ({}),
   sdfDiamond: () => ({}),
+  pathLine: () => ({}),
+  pathCurved: () => ({}),
+  pathLoop: () => ({}),
+  extremityArrow: () => ({}),
+  layerPlain: () => ({}),
 }));
 
 function renderPage(seed: (qc: QueryClient) => void): string {
@@ -70,9 +77,10 @@ describe('Mind page states', () => {
     const html = renderPage((qc) => {
       qc.setQueryData(mindKeys.graph, graph());
     });
-    expect(html).toContain('Nothing here yet.');
-    expect(html).toContain('thought ticks every 20 minutes outside quiet hours');
-    expect(html).toContain('Stream of consciousness');
+    expect(html).toContain('Her mind fills as she thinks');
+    expect(html).toContain('a thought every 20 minutes outside quiet hours');
+    expect(html).toContain('Show the stream of consciousness');
+    expect(html).toContain('0 nodes · no thoughts yet');
   });
 
   it('counts the nodes and offers the replay when there are some', () => {
@@ -102,9 +110,84 @@ describe('Mind page states', () => {
         }),
       );
     });
-    expect(html).not.toContain('Nothing here yet.');
+    expect(html).not.toContain('Her mind fills as she thinks');
     expect(html).toContain('1 of 1 nodes');
     expect(html).toContain('Private with Morgan');
     expect(html).toContain('Replay her history');
+  });
+});
+
+const curiosity = (over: Partial<MindNode> = {}): MindNode => ({
+  id: 'n1',
+  type: 'curiosity',
+  title: 'Why do cats purr?',
+  body: '',
+  status: 'open',
+  score: 0.5,
+  data: {},
+  visibility: { kind: 'public' },
+  origin: 'thought',
+  personId: null,
+  createdAt: '2026-12-15T09:00:00.000Z',
+  updatedAt: '2026-12-15T09:00:00.000Z',
+  lastTouchedAt: '2026-12-15T09:00:00.000Z',
+  ...over,
+});
+
+describe('Mind page look', () => {
+  it('draws the stage with its own fixed dark colours, never the theme or its accent', () => {
+    const html = renderPage((qc) => {
+      qc.setQueryData(mindKeys.graph, graph({ nodes: [curiosity()], lastEventId: 1 }));
+    });
+    const stage = /<div class="(mind-stage [^"]*)"/.exec(html)?.[1] ?? '';
+    expect(stage).toContain('mind-stage');
+    expect(stage).not.toMatch(/accent|amber|yellow|dark:|bg-/);
+
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const block = /\.mind-stage \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(block).toContain('background-color: #0b0d14');
+    expect(block).not.toContain('var(--color-');
+    for (const line of block.split('\n').filter((l) => l.trim().startsWith('background')))
+      expect(line).not.toContain('var(');
+  });
+
+  it('shows the full text of a shortened title in the details panel', () => {
+    const full =
+      'When someone edits my persona, is the me that answers still continuous with the one before, or am I a new instance wearing the old name?';
+    const node = curiosity({
+      title: `${full.slice(0, 116)}…`,
+      body: full,
+    });
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <MindNodeDetailView
+          detail={{
+            node,
+            events: [
+              {
+                id: 1,
+                ts: '2026-12-15T09:00:00.000Z',
+                nodeId: 'n1',
+                type: 'created',
+                data: { title: node.title, score: 0.5 },
+                runId: null,
+                visibility: { kind: 'public' },
+              },
+            ],
+            edges: [],
+            thoughts: [],
+            runs: [],
+          }}
+          people={new Map()}
+          titles={new Map()}
+          now={Date.parse('2026-12-15T10:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain(`${full}</h3>`);
+    expect(html).not.toContain('wea…');
+    // One recorded value: a single point and no history yet.
+    expect(html).toContain('No history yet');
+    expect(html).toContain('<circle');
   });
 });

@@ -268,23 +268,35 @@ The Mind page shows her mind from the core's read-only mind API (contract 2.12.0
 labelled public or private to the people it belongs to.
 
 - **Graph** (the default tab): a force-directed graph drawn with WebGL (sigma.js; the
-  ForceAtlas2 layout runs in a worker). Colour and shape show the type, size the score (itch,
-  confidence or strength), brightness how recently the node was touched, link thickness how often
-  the link was used; the people nodes are about are white anchors. Labels show on hover and when
-  zoomed in. Click a node for its details: title, body, status, score now with a small line of
-  its score over time, every revision with what changed and the reason, links, the thoughts
-  about it, and the runs that worked on it with their cost (linked to the run page).
+  ForceAtlas2 layout runs in a worker) on a stage that is always deep dark, in the light and the
+  dark theme. Colour and shape show the type (curiosity circle, opinion diamond, project rounded
+  square, habit triangle, spark star, note small square), size the score (itch, confidence or
+  strength), brightness how recently the node was touched (nodes touched in the last hour glow),
+  link thickness how often the link was used; private nodes have a dashed ring, archived and
+  dropped ones are hollow and faint, answered curiosities carry a check mark, and the people nodes
+  are about are white rings with their initial. Labels show on hover and when zoomed in (cut
+  short with "…"); hovering a node shows a card beside the cursor. The buttons at the top right
+  start the replay, show the thoughts, fit the graph to the screen, and pause or resume live
+  updates. Click a node for its details panel (beside the graph on wide screens, over it below
+  1280 px): the full text, type, status and compartment, score now, created, last touched,
+  origin, research runs and (for a curiosity) its answer, the score over time with dots where
+  research ran ("No history yet" with a single value), every change with what changed and the
+  reason, links, the thoughts about it, and the runs that worked on it with their cost (linked to
+  the run page).
 - **Live**: the page follows `GET /api/v1/mind/stream` from the graph's last event (resuming with
   `Last-Event-ID` after a dropped connection). New nodes and links appear in place, a touched
-  node glows for a few seconds, and a new thought floats beside its node for about ten seconds.
-- **Stream of consciousness**: a side panel with her thoughts, newest first, live, with older ones
-  on demand.
+  node glows for a few seconds, and a new thought floats beside its node ("thinking now") for
+  about ten seconds.
+- **Stream of consciousness**: a tab on the left edge of the stage ("Stream · 3 today") that opens
+  a panel with her thoughts, newest first, live, with older ones on demand.
 - **Replay**: loads the event log (`GET /api/v1/mind/events`, up to 20 000 events) and replays it
-  from the first event with play/pause, speed and a slider. The past graph is rebuilt in the
-  browser exactly as the core rebuilds it: nodes appear with their `created` event, later events
-  change them, links appear when they were made.
-- **Filters**: type (the legend), compartment (public or private with a named person), last
-  touched, and a title search. The **List** tab is a sortable table of the same nodes.
+  from the first event with play/pause, speed and a scrubber that shows where events cluster and
+  where days start. The past graph is rebuilt in the browser exactly as the core rebuilds it:
+  nodes appear with their `created` event, later events change them, links appear when they were
+  made.
+- **Filters**: type (the legend chips), compartment (public or private with a named person), last
+  touched, and a search (press `/` to jump to it). The **List** tab is a dense sortable table of
+  the same nodes.
 
 Titles, bodies and thoughts are written by the model and are shown as plain text only (graph
 labels are drawn on the canvas). With no nodes yet the page explains how her mind fills; on a core

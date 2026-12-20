@@ -7,6 +7,33 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Mind page, new look**: the stage is always deep dark with a faint dot grid, in the light and
+  the dark theme; glass panels; legend chips with each type's shape; spark stars, rounded project
+  squares and small note squares; dashed rings on private nodes, a glow on nodes touched in the
+  last hour, hollow faint archived and dropped nodes, check marks on answered curiosities, white
+  rings with an initial for people, arrows on "answered by" links, and a "thinking now" bubble
+  with a pulsing halo on the node she is thinking about. The top right has icon buttons for the
+  replay, the thoughts, fit to screen, and pause or resume with the live state. The stream of
+  consciousness is a tab on the left edge ("Stream · 3 today"). The replay bar has a round
+  play button, the speed, a scrubber with event density and dates, and "Back to live". The
+  toolbar counts nodes and today's thoughts, the search answers to `/`, and the List tab is a
+  dense table with score bars. Under 1280 px the details panel lies over the graph instead of
+  squeezing it.
+
+### Fixed
+
+- **Mind page**: a mind with a single node no longer paints the whole stage in the node's colour
+  (it showed as a yellow stage with no node visible): node sizes are now screen pixels, and a new
+  graph is framed so every node is in view and a lone node sits in the middle.
+- **Mind page**: the hover card follows the cursor, flips near the edges and never covers the
+  replay bar.
+- **Mind page**: the details panel shows the full text of a node whose title was shortened,
+  wrapped; only the labels on the graph are cut short.
+- **Mind page**: "Itch over time" for a node with one recorded value shows that point and "No
+  history yet" instead of an empty space.
+
 ## [0.7.0] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0

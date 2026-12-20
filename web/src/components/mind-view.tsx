@@ -1,50 +1,130 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { formatDateTime, formatTime, formatUsd } from '../lib/format';
+import { formatUsd } from '../lib/format';
 import {
+  areaPaths,
+  changeSummary,
   changeValue,
+  drawerText,
   formatScore,
   MIND_MIN_CORE,
   MIND_NODE_TYPES,
   personName,
+  relativeTime,
   revisionsOf,
-  scoreSeries,
-  sparklinePoints,
+  scoreHistory,
+  seriesCoords,
+  shortDate,
+  shortDateTime,
   typeStyle,
   visibilityLabel,
   type MindNode,
   type MindNodeDetail,
   type NodeSortKey,
+  type ScoreHistory,
   type Thought,
+  type TypeGlyph as Glyph,
   type Visibility,
 } from '../lib/mind';
+import { IconClose, IconLock } from './icons';
 import { TextBlock } from './text';
 
 /*
- * The Mind page's panels. Every title, body, thought, mood and reason is written by the model:
- * it is rendered as React text only (escaped), never as HTML, and links are built from ids.
+ * The Mind page's panels, on the always-dark stage. Every title, body, thought, mood and reason
+ * is written by the model: it is rendered as React text only (escaped), never as HTML, and links
+ * are built from ids.
  */
 
-/** Tailwind classes for a type's colour dot (the legend and the list). */
-const DOT: Record<string, string> = {
-  curiosity: 'bg-amber-400',
-  opinion: 'bg-violet-400',
-  project: 'bg-cyan-400',
-  habit: 'bg-emerald-400',
-  spark: 'bg-pink-400',
-  note: 'bg-slate-400',
-};
-
-/** A type's colour dot. */
-export function TypeDot({ type }: { type: string }) {
+/** A type's small icon (circle, diamond, rounded square, triangle, star, square, or a ring). */
+export function TypeGlyph({
+  glyph,
+  color,
+  size = 10,
+}: {
+  glyph: Glyph | 'ring';
+  color: string;
+  size?: number;
+}) {
+  const shape = (() => {
+    switch (glyph) {
+      case 'circle':
+        return <circle cx="6" cy="6" r="5" fill={color} />;
+      case 'diamond':
+        return <path d="M6 0.6 11.4 6 6 11.4 0.6 6z" fill={color} />;
+      case 'rounded':
+        return <rect x="1" y="1" width="10" height="10" rx="2.6" fill={color} />;
+      case 'triangle':
+        return <path d="M6 1 11.2 10.6H0.8z" fill={color} />;
+      case 'star':
+        return <path d="M6 0 7.4 4.6 12 6 7.4 7.4 6 12 4.6 7.4 0 6 4.6 4.6z" fill={color} />;
+      case 'square':
+        return <rect x="2.5" y="2.5" width="7" height="7" rx="1" fill={color} />;
+      case 'ring':
+        return <circle cx="6" cy="6" r="4.6" fill="none" stroke={color} strokeWidth="1.4" />;
+    }
+  })();
   return (
-    <span
-      className={`inline-block size-2.5 shrink-0 rounded-full ${DOT[type] ?? DOT.note ?? ''}`}
+    <svg
+      viewBox="0 0 12 12"
+      width={size}
+      height={size}
+      className="inline-block shrink-0"
       aria-hidden="true"
-    />
+    >
+      {shape}
+    </svg>
   );
 }
 
-/** A small compartment badge for dark panels. */
+/** Text colour classes per type (literal strings, so the stylesheet has them). */
+const TYPE_TEXT: Record<string, string> = {
+  curiosity: 'text-[#f5b83d]',
+  opinion: 'text-[#9b8cff]',
+  project: 'text-[#4fd1e8]',
+  habit: 'text-[#4ade80]',
+  spark: 'text-[#f472b6]',
+  note: 'text-[#94a3b8]',
+};
+
+/** A type's text colour class; unknown types use the note colour. */
+export function typeTextClass(type: string): string {
+  return TYPE_TEXT[type] ?? TYPE_TEXT.note ?? '';
+}
+
+/**
+ * A score (0–1) as a thin bar. Drawn as SVG with attributes, not inline styles, which the
+ * Content-Security-Policy keeps out of the markup.
+ */
+export function ScoreBar({
+  score,
+  color,
+  className,
+}: {
+  score: number;
+  color: string;
+  className?: string;
+}) {
+  const w = Math.max(0, Math.min(1, score)) * 100;
+  return (
+    <svg
+      viewBox="0 0 100 4"
+      preserveAspectRatio="none"
+      className={`h-1 shrink-0 overflow-hidden rounded-full ${className ?? ''}`}
+      aria-hidden="true"
+    >
+      <rect x="0" y="0" width="100" height="4" rx="2" fill="rgb(255 255 255 / 0.1)" />
+      <rect x="0" y="0" width={w.toFixed(1)} height="4" rx="2" fill={color} />
+    </svg>
+  );
+}
+
+/** A type's coloured icon. */
+export function TypeDot({ type, size }: { type: string; size?: number }) {
+  const s = typeStyle(type);
+  return <TypeGlyph glyph={s.glyph} color={s.color} {...(size !== undefined ? { size } : {})} />;
+}
+
+/** A compartment pill: neutral for public, fuchsia with a lock for private. */
 export function CompartmentBadge({
   visibility,
   people,
@@ -53,16 +133,35 @@ export function CompartmentBadge({
   people: ReadonlyMap<string, string>;
 }) {
   const label = visibilityLabel(visibility, people);
+  const priv = visibility.kind === 'private';
   return (
     <span
       title={label}
-      className={`inline-flex max-w-full items-center truncate rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
-        visibility.kind === 'public'
-          ? 'bg-zinc-800/70 text-zinc-300 ring-zinc-700'
-          : 'bg-rose-950/60 text-rose-200 ring-rose-900'
+      className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+        priv
+          ? 'bg-fuchsia-500/10 text-fuchsia-300 ring-fuchsia-400/40'
+          : 'bg-white/5 text-[#8a90a6] ring-white/10'
       }`}
     >
-      {label}
+      {priv && <IconLock className="size-3 shrink-0" />}
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
+/** A status pill: amber while open, green when answered, faint when archived or dropped. */
+export function StatusPill({ status }: { status: string }) {
+  const tone =
+    status === 'open'
+      ? 'bg-amber-400/10 text-amber-300 ring-amber-400/40'
+      : status === 'answered'
+        ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/40'
+        : 'bg-white/5 text-[#8a90a6] ring-white/10';
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tone}`}
+    >
+      {status === '' ? '–' : status}
     </span>
   );
 }
@@ -71,16 +170,24 @@ export function CompartmentBadge({
 export function MindLegend({
   selected,
   counts,
+  people = 0,
   onToggle,
 }: {
   selected: readonly string[];
   counts: ReadonlyMap<string, number>;
+  /** How many person anchors are shown. */
+  people?: number;
   onToggle: (type: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Node types">
+    <div
+      className="flex max-w-[19rem] flex-wrap items-center gap-1.5"
+      role="group"
+      aria-label="Node types"
+    >
       {MIND_NODE_TYPES.map((t) => {
         const on = selected.length === 0 || selected.includes(t);
+        const style = typeStyle(t);
         return (
           <button
             key={t}
@@ -89,21 +196,22 @@ export function MindLegend({
             onClick={() => {
               onToggle(t);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors duration-300 ${
               on
-                ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
-                : 'border-zinc-800 bg-transparent text-zinc-500 opacity-60'
+                ? 'border-white/10 bg-white/[0.06] text-[#e6e8f0] hover:bg-white/10'
+                : 'border-white/5 bg-transparent text-[#8a90a6] opacity-50 hover:opacity-80'
             }`}
           >
-            <TypeDot type={t} />
-            {typeStyle(t).label}
-            <span className="text-zinc-500 tabular-nums">{counts.get(t) ?? 0}</span>
+            <TypeGlyph glyph={style.glyph} color={style.color} />
+            {style.label}
+            <span className="text-[#8a90a6] tabular-nums">{counts.get(t) ?? 0}</span>
           </button>
         );
       })}
-      <span className="ml-1 inline-flex items-center gap-1.5 text-xs text-zinc-500">
-        <span className="inline-block size-2.5 rounded-full bg-zinc-50" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs text-[#e6e8f0]">
+        <TypeGlyph glyph="ring" color="#e6e8f0" />
         Person
+        <span className="text-[#8a90a6] tabular-nums">{people}</span>
       </span>
     </div>
   );
@@ -112,9 +220,9 @@ export function MindLegend({
 /** Shown on a core without the mind API. */
 export function MindUnsupported() {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-950 px-6 py-10 text-center text-zinc-300">
-      <p className="text-base font-medium text-zinc-100">Her mind is not visible on this core.</p>
-      <p className="mt-2">
+    <div className="mind-stage rounded-xl px-6 py-10 text-center">
+      <p className="text-base font-medium text-[#e6e8f0]">Her mind is not visible on this core.</p>
+      <p className="mt-2 text-[#8a90a6]">
         The Mind page needs {MIND_MIN_CORE}. Update yuki-core to see her curiosities, opinions,
         projects and thoughts here; every other page keeps working.
       </p>
@@ -122,60 +230,83 @@ export function MindUnsupported() {
   );
 }
 
-/** Shown while her mind has no nodes yet. */
+/** Shown while her mind has no nodes yet: a breathing dot and when to come back. */
 export function MindEmptyExplanation({ name }: { name: string }) {
   return (
-    <div className="max-w-md rounded-xl border border-zinc-800 bg-zinc-950/80 px-6 py-6 text-center text-zinc-300 backdrop-blur">
-      <p className="text-base font-medium text-zinc-100">Nothing here yet.</p>
-      <p className="mt-2">
-        {name}’s mind fills as she thinks: thought ticks every 20 minutes outside quiet hours bring
-        up curiosities, opinions, projects and sparks, research answers the itchy questions, and
-        conversations leave notes about people. New nodes appear here live.
-      </p>
+    <div className="flex max-w-md flex-col items-center gap-6 text-center">
+      <div className="mind-breathe" aria-hidden="true" />
+      <div>
+        <p className="text-base leading-relaxed text-[#e6e8f0]">
+          Her mind fills as she thinks — a thought every 20 minutes outside quiet hours. Come back
+          in a little while.
+        </p>
+        <p className="mt-2 text-xs text-[#8a90a6]">
+          {name}’s curiosities, opinions, projects and sparks appear here live, research answers the
+          itchy questions, and conversations leave notes about people.
+        </p>
+      </div>
     </div>
   );
 }
 
-/** One thought of the stream of consciousness. */
+/** One thought of the stream of consciousness: italic text, its time and its node's colour. */
 export function ThoughtItem({
   thought,
   people,
   titles,
+  types,
+  now,
   onSelectNode,
 }: {
   thought: Thought;
   people: ReadonlyMap<string, string>;
   titles: ReadonlyMap<string, string>;
+  /** Node id → type, for the dot's colour. */
+  types?: ReadonlyMap<string, string>;
+  now?: number;
   onSelectNode?: (id: string) => void;
 }) {
+  const first = thought.nodeIds[0];
+  const type = first === undefined ? undefined : types?.get(first);
   return (
-    <li className="flex flex-col gap-1.5 py-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-        <time dateTime={thought.ts} title={formatDateTime(thought.ts)}>
-          {formatTime(thought.ts)}
-        </time>
-        {thought.mood !== null && thought.mood !== '' && (
-          <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 text-zinc-300">{thought.mood}</span>
+    <li className="flex gap-2.5 py-3">
+      <span className="mt-1.5">
+        {type !== undefined ? (
+          <TypeDot type={type} size={8} />
+        ) : (
+          <TypeGlyph glyph="circle" color="#8a90a6" size={8} />
         )}
-        <CompartmentBadge visibility={thought.visibility} people={people} />
-      </div>
-      <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-zinc-200">
-        {thought.text}
-      </p>
-      {thought.nodeIds.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {thought.nodeIds.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="max-w-full truncate rounded border border-zinc-800 px-1.5 py-0.5 text-left text-[11px] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
-              onClick={() => onSelectNode?.(id)}
-            >
-              {titles.get(id) ?? 'a node no longer here'}
-            </button>
-          ))}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-[#e6e8f0] italic">
+          {thought.text}
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8a90a6]">
+          <time dateTime={thought.ts} title={shortDateTime(thought.ts)}>
+            {now === undefined ? shortDateTime(thought.ts) : relativeTime(thought.ts, now)}
+          </time>
+          {thought.mood !== null && thought.mood !== '' && (
+            <span className="rounded-full bg-white/5 px-1.5 py-0.5 text-[#c4c8d8]">
+              {thought.mood}
+            </span>
+          )}
+          <CompartmentBadge visibility={thought.visibility} people={people} />
         </div>
-      )}
+        {thought.nodeIds.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {thought.nodeIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="max-w-full truncate rounded-md border border-white/10 px-1.5 py-0.5 text-left text-[11px] text-[#8a90a6] transition-colors hover:border-white/20 hover:text-[#e6e8f0]"
+                onClick={() => onSelectNode?.(id)}
+              >
+                {titles.get(id) ?? 'a node no longer here'}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -185,23 +316,29 @@ export function ThoughtList({
   thoughts,
   people,
   titles,
+  types,
+  now,
   onSelectNode,
 }: {
   thoughts: readonly Thought[];
   people: ReadonlyMap<string, string>;
   titles: ReadonlyMap<string, string>;
+  types?: ReadonlyMap<string, string>;
+  now?: number;
   onSelectNode?: (id: string) => void;
 }) {
   if (thoughts.length === 0)
-    return <p className="py-6 text-center text-xs text-zinc-500">No thoughts yet.</p>;
+    return <p className="py-6 text-center text-xs text-[#8a90a6]">No thoughts yet.</p>;
   return (
-    <ul className="flex flex-col divide-y divide-zinc-800/80">
+    <ul className="flex flex-col divide-y divide-white/5">
       {thoughts.map((t) => (
         <ThoughtItem
           key={t.id}
           thought={t}
           people={people}
           titles={titles}
+          {...(types !== undefined ? { types } : {})}
+          {...(now !== undefined ? { now } : {})}
           {...(onSelectNode !== undefined ? { onSelectNode } : {})}
         />
       ))}
@@ -209,28 +346,92 @@ export function ThoughtList({
   );
 }
 
-/** A score over time, as a small line. */
-export function ScoreSparkline({ points, label }: { points: string; label: string }) {
-  if (points === '') return null;
+const CHART_W = 300;
+const CHART_H = 56;
+
+/**
+ * The score over time as a filled line with dots where research ran, the first date and "now"
+ * under it. A single value is one dot with "No history yet".
+ */
+export function ScoreChart({
+  history,
+  color,
+  label,
+}: {
+  history: ScoreHistory;
+  color: string;
+  label: string;
+}) {
+  const { points, research, hasHistory } = history;
+  if (points.length === 0) return <p className="text-xs text-[#8a90a6]">No score yet.</p>;
+  const first = points[0]?.t ?? 0;
+  const last = points[points.length - 1]?.t ?? first;
+  const coords = seriesCoords(points, CHART_W, CHART_H);
+  const dots = seriesCoords(research, CHART_W, CHART_H, { first, last });
+  const { line, area } = areaPaths(coords, CHART_H);
+  const single = coords[0];
   return (
-    <svg
-      viewBox="-2 -2 164 40"
-      className="h-10 w-full text-amber-300"
-      role="img"
-      aria-label={label}
-      preserveAspectRatio="none"
-    >
-      <rect x="-2" y="-2" width="164" height="40" rx="4" className="fill-zinc-900" />
-      <polyline
-        points={points}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+    <div className="flex flex-col gap-1.5">
+      <svg
+        viewBox={`-4 -4 ${CHART_W + 8} ${CHART_H + 8}`}
+        className="h-16 w-full"
+        role="img"
+        aria-label={label}
+        preserveAspectRatio="none"
+      >
+        <line
+          x1="0"
+          x2={CHART_W}
+          y1={CHART_H}
+          y2={CHART_H}
+          stroke="rgb(255 255 255 / 0.08)"
+          vectorEffect="non-scaling-stroke"
+        />
+        {hasHistory ? (
+          <>
+            <path d={area} fill={color} fillOpacity={0.14} />
+            <path
+              d={line}
+              fill="none"
+              stroke={color}
+              strokeWidth={1.6}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            {dots.map((d, i) => (
+              <circle
+                key={i}
+                cx={d.x}
+                cy={d.y}
+                r={3}
+                fill={color}
+                stroke="#0b0d14"
+                strokeWidth={1.2}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </>
+        ) : (
+          single !== undefined && <circle cx={single.x} cy={single.y} r={3.5} fill={color} />
+        )}
+      </svg>
+      <div className="flex items-center justify-between text-[11px] text-[#8a90a6]">
+        {hasHistory ? (
+          <>
+            <span>{shortDate(first)}</span>
+            {research.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <TypeGlyph glyph="circle" color={color} size={7} />
+                research run
+              </span>
+            )}
+            <span>now</span>
+          </>
+        ) : (
+          <span className="w-full text-center">No history yet</span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -239,161 +440,221 @@ function RunLink({ runId }: { runId: string }) {
   return (
     <Link
       to={`/runs/${encodeURIComponent(runId)}`}
-      className="font-mono text-[11px] text-accent-400 hover:underline"
+      className="font-mono text-[11px] text-[#a99dfa] hover:underline"
     >
       {runId}
     </Link>
   );
 }
 
-/** The detail of one node: what it is, its score over time, revisions, thoughts and runs. */
+/** A section heading in the details panel. */
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h4 className="text-[11px] font-semibold tracking-[0.08em] text-[#8a90a6] uppercase">
+      {children}
+    </h4>
+  );
+}
+
+/**
+ * The detail of one node: its full text, what it is, its score over time, the changes with
+ * their reasons, links, thoughts and runs.
+ */
 export function MindNodeDetailView({
   detail,
   people,
   titles,
   now,
   onSelectNode,
+  onClose,
 }: {
   detail: MindNodeDetail;
   people: ReadonlyMap<string, string>;
   titles: ReadonlyMap<string, string>;
   now: number;
   onSelectNode?: (id: string) => void;
+  onClose?: () => void;
 }) {
   const n = detail.node;
   const style = typeStyle(n.type);
-  const series = scoreSeries(n, detail.events, now);
+  const text = drawerText(n);
+  const history = scoreHistory(n, detail.events, now);
   const revisions = revisionsOf(detail.events);
   const totalCost = detail.runs.reduce((s, r) => s + r.costUsd, 0);
+  const researchRuns = detail.events.filter((e) => e.type === 'research').length;
+  const answer = detail.edges.find((e) => e.kind === 'answered_by' && e.from === n.id);
   const select = (id: string): void => {
     onSelectNode?.(id);
   };
+  const score = n.score === null ? null : Math.max(0, Math.min(1, n.score));
   return (
-    <div className="flex flex-col gap-4 text-sm text-zinc-300">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <TypeDot type={n.type} />
-          <span className="font-medium text-zinc-200">{style.label}</span>
-          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">{n.status}</span>
-          <CompartmentBadge visibility={n.visibility} people={people} />
+    <div className="flex flex-col gap-5 text-sm text-[#c4c8d8]">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
+            <TypeDot type={n.type} />
+            <span className={`font-medium ${typeTextClass(n.type)}`}>{style.label}</span>
+            <StatusPill status={n.status} />
+            <CompartmentBadge visibility={n.visibility} people={people} />
+          </div>
+          {onClose !== undefined && (
+            <button
+              type="button"
+              className="mind-icon-btn size-8 shrink-0"
+              aria-label="Close the node details"
+              onClick={onClose}
+            >
+              <IconClose className="size-4" />
+            </button>
+          )}
         </div>
-        <h3 className="text-base leading-snug font-semibold break-words text-zinc-50">{n.title}</h3>
-        {n.personId !== null && (
-          <p className="text-xs text-zinc-400">About {personName(people, n.personId)}</p>
-        )}
-        {n.body !== '' && (
+        <h3 className="text-lg leading-snug font-semibold break-words whitespace-pre-wrap text-[#e6e8f0]">
+          {text.heading}
+        </h3>
+        {text.body !== null && (
           <TextBlock
-            text={n.body}
-            maxChars={600}
-            className="text-zinc-300 [&_.pre]:font-sans [&_.pre]:text-sm"
+            text={text.body}
+            maxChars={800}
+            className="text-[#c4c8d8] [&_.pre]:font-sans [&_.pre]:text-sm"
           />
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-        <dt className="text-zinc-500">{style.scoreLabel} now</dt>
-        <dd className="text-zinc-100 tabular-nums">{formatScore(n.score)}</dd>
-        <dt className="text-zinc-500">Created</dt>
-        <dd>
-          <time dateTime={n.createdAt}>{formatDateTime(n.createdAt)}</time>
+      <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2 text-[13px]">
+        <dt className="text-[#8a90a6]">
+          <span className="capitalize">{style.scoreLabel}</span> now
+        </dt>
+        <dd className="flex items-center gap-3 text-[#e6e8f0] tabular-nums">
+          {formatScore(n.score)}
+          {score !== null && <ScoreBar score={score} color={style.color} className="w-24" />}
         </dd>
-        <dt className="text-zinc-500">Last touched</dt>
-        <dd>
-          <time dateTime={n.lastTouchedAt}>{formatDateTime(n.lastTouchedAt)}</time>
+        <dt className="text-[#8a90a6]">Created</dt>
+        <dd className="text-[#e6e8f0]">
+          <time dateTime={n.createdAt}>{shortDateTime(n.createdAt)}</time>
         </dd>
-        <dt className="text-zinc-500">Origin</dt>
-        <dd className="break-words">{n.origin === '' ? '–' : n.origin}</dd>
+        <dt className="text-[#8a90a6]">Last touched</dt>
+        <dd className="text-[#e6e8f0]">
+          <time dateTime={n.lastTouchedAt} title={shortDateTime(n.lastTouchedAt)}>
+            {relativeTime(n.lastTouchedAt, now)}
+          </time>
+        </dd>
+        <dt className="text-[#8a90a6]">Origin</dt>
+        <dd className="break-words text-[#e6e8f0] first-letter:uppercase">
+          {n.origin === '' ? '–' : n.origin}
+        </dd>
+        {n.personId !== null && (
+          <>
+            <dt className="text-[#8a90a6]">About</dt>
+            <dd className="break-words text-[#e6e8f0]">{personName(people, n.personId)}</dd>
+          </>
+        )}
+        <dt className="text-[#8a90a6]">Research runs</dt>
+        <dd className="text-[#e6e8f0] tabular-nums">{researchRuns}</dd>
+        {n.type === 'curiosity' && (
+          <>
+            <dt className="text-[#8a90a6]">Answer</dt>
+            <dd className="break-words">
+              {answer !== undefined ? (
+                <button
+                  type="button"
+                  className="text-left text-[#e6e8f0] hover:underline"
+                  onClick={() => {
+                    select(answer.to);
+                  }}
+                >
+                  {titles.get(answer.to) ?? 'Answered'}
+                </button>
+              ) : n.status === 'answered' ? (
+                <span className="text-[#e6e8f0]">Answered</span>
+              ) : (
+                <span className="text-[#8a90a6]">Not answered yet</span>
+              )}
+            </dd>
+          </>
+        )}
       </dl>
 
-      {series.length > 1 && (
-        <section className="flex flex-col gap-1">
-          <h4 className="label">{style.scoreLabel} over time</h4>
-          <ScoreSparkline
-            points={sparklinePoints(series, 160, 36)}
-            label={`${style.scoreLabel} over time`}
-          />
-        </section>
-      )}
+      <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+        <SectionTitle>{style.scoreLabel} over time</SectionTitle>
+        <ScoreChart history={history} color={style.color} label={`${style.scoreLabel} over time`} />
+      </section>
 
-      <section className="flex flex-col gap-1.5">
-        <h4 className="label">Revisions ({revisions.length})</h4>
+      <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+        <SectionTitle>Changes</SectionTitle>
         {revisions.length === 0 ? (
-          <p className="text-xs text-zinc-500">None.</p>
+          <p className="text-xs text-[#8a90a6]">None.</p>
         ) : (
-          <ol className="flex flex-col gap-2">
-            {revisions.map((r) => (
-              <li
-                key={r.id}
-                className="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-2"
-              >
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                  <span className="font-medium text-zinc-300">{r.type}</span>
-                  <time dateTime={r.ts}>{formatTime(r.ts)}</time>
-                  {r.runId !== null && <RunLink runId={r.runId} />}
-                </div>
-                {r.changes.length > 0 && (
-                  <ul className="mt-1 flex flex-col gap-0.5 text-xs">
-                    {r.changes.map((c) =>
-                      c.field === 'body' || c.field === 'data' ? (
-                        <li key={c.field}>
-                          <details>
-                            <summary className="cursor-pointer text-zinc-400">
-                              {c.field} changed
-                            </summary>
-                            <div className="mt-1 grid gap-1">
-                              <span className="text-zinc-500">before</span>
-                              <TextBlock text={changeValue(c.from)} maxChars={400} />
-                              <span className="text-zinc-500">after</span>
-                              <TextBlock text={changeValue(c.to)} maxChars={400} />
-                            </div>
-                          </details>
-                        </li>
-                      ) : (
-                        <li key={c.field} className="break-words">
-                          <span className="text-zinc-500">{c.field}: </span>
-                          {r.type !== 'created' && (
-                            <>
-                              <span className="text-zinc-400">{changeValue(c.from)}</span>
-                              <span className="text-zinc-600"> → </span>
-                            </>
-                          )}
-                          <span className="text-zinc-100">{changeValue(c.to)}</span>
-                        </li>
-                      ),
+          <ol className="relative flex flex-col gap-3 before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px before:bg-white/10">
+            {revisions.map((r, i) => {
+              const long = r.changes.filter((c) => c.field === 'body' || c.field === 'data');
+              return (
+                <li key={r.id} className="relative flex gap-3">
+                  <span className="relative mt-1.5 shrink-0">
+                    <TypeGlyph glyph="circle" color={i === 0 ? style.color : '#4b5064'} size={7} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 break-words text-[#e6e8f0]">
+                        {changeSummary(r, style.scoreLabel)}
+                      </span>
+                      <time
+                        dateTime={r.ts}
+                        title={shortDateTime(r.ts)}
+                        className="shrink-0 text-[11px] text-[#8a90a6] tabular-nums"
+                      >
+                        {relativeTime(r.ts, now)}
+                      </time>
+                    </div>
+                    {r.reason !== null && (
+                      <p className="mt-0.5 text-xs break-words whitespace-pre-wrap text-[#8a90a6] italic">
+                        {r.reason}
+                      </p>
                     )}
-                  </ul>
-                )}
-                {r.reason !== null && (
-                  <p className="mt-1 text-xs break-words whitespace-pre-wrap text-zinc-400">
-                    <span className="text-zinc-500">why: </span>
-                    {r.reason}
-                  </p>
-                )}
-              </li>
-            ))}
+                    {long.map((c) => (
+                      <details key={c.field} className="mt-1 text-xs">
+                        <summary className="cursor-pointer text-[#8a90a6]">
+                          {c.field} before and after
+                        </summary>
+                        <div className="mt-1 grid gap-1">
+                          <span className="text-[#8a90a6]">before</span>
+                          <TextBlock text={changeValue(c.from)} maxChars={400} />
+                          <span className="text-[#8a90a6]">after</span>
+                          <TextBlock text={changeValue(c.to)} maxChars={400} />
+                        </div>
+                      </details>
+                    ))}
+                    {r.runId !== null && (
+                      <div className="mt-0.5">
+                        <RunLink runId={r.runId} />
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>
 
       {detail.edges.length > 0 && (
-        <section className="flex flex-col gap-1.5">
-          <h4 className="label">Links ({detail.edges.length})</h4>
+        <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+          <SectionTitle>Links ({detail.edges.length})</SectionTitle>
           <ul className="flex flex-col gap-1 text-xs">
             {detail.edges.map((e) => {
               const other = e.from === n.id ? e.to : e.from;
               return (
                 <li key={e.id} className="flex items-center gap-1.5">
-                  <span className="text-zinc-500">{e.kind.replaceAll('_', ' ')}</span>
+                  <span className="shrink-0 text-[#8a90a6]">{e.kind.replaceAll('_', ' ')}</span>
                   <button
                     type="button"
-                    className="truncate text-left text-zinc-200 hover:underline"
+                    className="min-w-0 truncate text-left text-[#e6e8f0] hover:underline"
                     onClick={() => {
                       select(other);
                     }}
                   >
                     {titles.get(other) ?? 'a node no longer here'}
                   </button>
-                  <span className="ml-auto text-zinc-600 tabular-nums">×{e.uses}</span>
+                  <span className="ml-auto shrink-0 text-[#5d6378] tabular-nums">×{e.uses}</span>
                 </li>
               );
             })}
@@ -401,32 +662,33 @@ export function MindNodeDetailView({
         </section>
       )}
 
-      <section className="flex flex-col gap-1.5">
-        <h4 className="label">Thoughts ({detail.thoughts.length})</h4>
+      <section className="flex flex-col gap-1 border-t border-white/5 pt-4">
+        <SectionTitle>Thoughts ({detail.thoughts.length})</SectionTitle>
         <ThoughtList
           thoughts={detail.thoughts}
           people={people}
           titles={titles}
+          now={now}
           onSelectNode={select}
         />
       </section>
 
-      <section className="flex flex-col gap-1.5">
-        <h4 className="label">
+      <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+        <SectionTitle>
           Runs ({detail.runs.length}
           {detail.runs.length > 0 ? `, ${formatUsd(totalCost)}` : ''})
-        </h4>
+        </SectionTitle>
         {detail.runs.length === 0 ? (
-          <p className="text-xs text-zinc-500">No run worked on it.</p>
+          <p className="text-xs text-[#8a90a6]">No run worked on it.</p>
         ) : (
           <ul className="flex flex-col gap-1 text-xs">
             {detail.runs.map((r) => (
               <li key={r.runId} className="flex items-center gap-2">
                 <RunLink runId={r.runId} />
-                <time dateTime={r.at} className="text-zinc-500">
-                  {formatTime(r.at)}
+                <time dateTime={r.at} className="text-[#8a90a6]">
+                  {shortDateTime(r.at)}
                 </time>
-                <span className="ml-auto text-zinc-300 tabular-nums">{formatUsd(r.costUsd)}</span>
+                <span className="ml-auto text-[#c4c8d8] tabular-nums">{formatUsd(r.costUsd)}</span>
               </li>
             ))}
           </ul>
@@ -436,46 +698,49 @@ export function MindNodeDetailView({
   );
 }
 
-const COLUMNS: { key: NodeSortKey; label: string }[] = [
-  { key: 'type', label: 'Type' },
+const COLUMNS: { key: NodeSortKey; label: string; className?: string }[] = [
+  { key: 'type', label: 'Type', className: 'w-32' },
   { key: 'title', label: 'Title' },
-  { key: 'status', label: 'Status' },
-  { key: 'score', label: 'Score' },
-  { key: 'visibility', label: 'Visibility' },
-  { key: 'lastTouchedAt', label: 'Last touched' },
+  { key: 'status', label: 'Status', className: 'w-28' },
+  { key: 'score', label: 'Score', className: 'w-36' },
+  { key: 'visibility', label: 'Visibility', className: 'w-44' },
+  { key: 'lastTouchedAt', label: 'Last touched', className: 'w-36' },
 ];
 
-/** The list tab: a plain sortable table of the nodes, for debugging. */
+/** The list tab: a dense sortable table of the nodes. */
 export function MindNodeTable({
   nodes,
   people,
   sort,
   onSort,
   onSelect,
+  now,
 }: {
   nodes: readonly MindNode[];
   people: ReadonlyMap<string, string>;
   sort: { key: NodeSortKey; dir: 'asc' | 'desc' };
   onSort: (key: NodeSortKey) => void;
   onSelect: (id: string) => void;
+  now?: number;
 }) {
   if (nodes.length === 0)
-    return <p className="py-8 text-center text-zinc-500">No nodes match the filters.</p>;
+    return <p className="py-10 text-center text-[#8a90a6]">No nodes match the filters.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="table">
+      <table className="w-full border-collapse text-left text-[13px]">
         <thead>
-          <tr>
+          <tr className="border-b border-white/5">
             {COLUMNS.map((c) => (
               <th
                 key={c.key}
+                className={`px-3 py-2 text-[11px] font-semibold tracking-[0.06em] text-[#8a90a6] uppercase ${c.className ?? ''}`}
                 aria-sort={
                   sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'
                 }
               >
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100"
+                  className="inline-flex items-center gap-1 uppercase hover:text-[#e6e8f0]"
                   onClick={() => {
                     onSort(c.key);
                   }}
@@ -490,35 +755,55 @@ export function MindNodeTable({
           </tr>
         </thead>
         <tbody>
-          {nodes.map((n) => (
-            <tr key={n.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
-              <td>
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <TypeDot type={n.type} />
-                  {typeStyle(n.type).label}
-                </span>
-              </td>
-              <td className="max-w-md">
-                <button
-                  type="button"
-                  className="text-left break-words hover:underline"
-                  onClick={() => {
-                    onSelect(n.id);
-                  }}
-                >
-                  {n.title === '' ? '(untitled)' : n.title}
-                </button>
-              </td>
-              <td className="whitespace-nowrap">{n.status}</td>
-              <td className="tabular-nums">{formatScore(n.score)}</td>
-              <td className="max-w-48 truncate" title={visibilityLabel(n.visibility, people)}>
-                {visibilityLabel(n.visibility, people)}
-              </td>
-              <td className="whitespace-nowrap">
-                <time dateTime={n.lastTouchedAt}>{formatTime(n.lastTouchedAt)}</time>
-              </td>
-            </tr>
-          ))}
+          {nodes.map((n) => {
+            const style = typeStyle(n.type);
+            const score = n.score === null ? null : Math.max(0, Math.min(1, n.score));
+            return (
+              <tr
+                key={n.id}
+                className="border-b border-white/[0.04] transition-colors hover:bg-white/[0.03]"
+              >
+                <td className="px-3 py-1.5">
+                  <span className="inline-flex items-center gap-2 whitespace-nowrap text-[#c4c8d8]">
+                    <TypeDot type={n.type} />
+                    {style.label}
+                  </span>
+                </td>
+                <td className="max-w-md px-3 py-1.5">
+                  <button
+                    type="button"
+                    className="text-left break-words text-[#e6e8f0] hover:underline"
+                    onClick={() => {
+                      onSelect(n.id);
+                    }}
+                  >
+                    {n.title === '' ? '(untitled)' : n.title}
+                  </button>
+                </td>
+                <td className="px-3 py-1.5 whitespace-nowrap">
+                  <StatusPill status={n.status} />
+                </td>
+                <td className="px-3 py-1.5">
+                  <span className="inline-flex items-center gap-2 text-[#e6e8f0] tabular-nums">
+                    <span className="w-8">{formatScore(n.score)}</span>
+                    {score !== null && (
+                      <ScoreBar score={score} color={style.color} className="w-16" />
+                    )}
+                  </span>
+                </td>
+                <td className="max-w-48 px-3 py-1.5">
+                  <CompartmentBadge visibility={n.visibility} people={people} />
+                </td>
+                <td className="px-3 py-1.5 whitespace-nowrap text-[#8a90a6]">
+                  <time dateTime={n.lastTouchedAt} title={shortDateTime(n.lastTouchedAt)}>
+                    {now === undefined
+                      ? shortDateTime(n.lastTouchedAt)
+                      : relativeTime(n.lastTouchedAt, now)}
+                  </time>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

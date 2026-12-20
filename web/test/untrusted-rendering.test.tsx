@@ -97,6 +97,7 @@ function render(el: ReactElement): string {
 const ALLOWED_ELEMENTS = new Set([
   'a',
   'button',
+  'circle',
   'code',
   'dd',
   'details',
@@ -110,8 +111,10 @@ const ALLOWED_ELEMENTS = new Set([
   'input',
   'label',
   'li',
+  'line',
   'ol',
   'p',
+  'path',
   'polyline',
   'pre',
   'rect',
@@ -1299,8 +1302,9 @@ describe('untrusted content is rendered inert', () => {
     expect(html).toContain('href="/runs/01JRUN%2F..%2Fx"');
     expect(html).toContain('$0.0031');
     expect(html).toContain('itch over time');
-    expect(html).toContain('<polyline');
-    expect(html).toContain('why: ');
+    // Two recorded scores: the line and its filled area are drawn.
+    expect(html).toContain('<path d="M');
+    expect(html).not.toContain('No history yet');
   });
 
   it('floats a thought near its node as text', () => {
