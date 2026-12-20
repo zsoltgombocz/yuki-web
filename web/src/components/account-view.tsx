@@ -114,7 +114,7 @@ export function SessionsTable({
                 {s.userAgent}
               </div>
             </div>
-            <dl className="grid grid-cols-3 gap-x-4 text-[12px] tabular-nums">
+            <dl className="grid grid-cols-[7.5rem_6rem_4.5rem] gap-x-4 text-[12px] tabular-nums">
               <div>
                 <dt className="text-subtle">Signed in</dt>
                 <dd>

@@ -488,7 +488,7 @@ export function CostsPage() {
         </div>
 
         <div
-          className={`grid grid-cols-2 gap-3 ${innerLife !== null ? 'lg:grid-cols-3 2xl:grid-cols-5' : 'lg:grid-cols-4'}`}
+          className={`grid grid-cols-2 gap-3 ${innerLife !== null ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'}`}
         >
           <StatTile
             label="Today vs budget"
