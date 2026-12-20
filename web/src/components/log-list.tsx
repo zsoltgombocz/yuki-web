@@ -18,8 +18,8 @@ function LogLine({ e }: { e: LogEvent }) {
   const [open, setOpen] = useState(false);
   const hasFields = Object.keys(e.fields).length > 0;
   return (
-    <li className="border-b border-line font-mono text-xs">
-      <div className="flex items-start gap-3 px-2 py-1">
+    <li className="border-b border-line font-mono text-xs last:border-b-0 hover:bg-hover">
+      <div className="flex items-start gap-3 px-4 py-1.5">
         <time dateTime={e.time} className="shrink-0 text-muted tabular-nums">
           {formatTime(e.time)}
         </time>
@@ -29,8 +29,12 @@ function LogLine({ e }: { e: LogEvent }) {
         </span>
         <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{e.msg}</span>
         {e.runId !== null && (
-          <Link to={runPath(e.runId)} className="shrink-0 text-brand-fg hover:underline">
-            run
+          <Link
+            to={runPath(e.runId)}
+            className="shrink-0 text-brand-fg hover:underline"
+            title={`Jump to run ${e.runId}`}
+          >
+            run →
           </Link>
         )}
         {hasFields && (
@@ -47,7 +51,7 @@ function LogLine({ e }: { e: LogEvent }) {
         )}
       </div>
       {open && (
-        <div className="px-2 pb-2">
+        <div className="px-4 pb-2">
           <JsonBlock value={{ lane: e.lane, eventId: e.eventId, ...e.fields }} />
         </div>
       )}

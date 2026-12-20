@@ -958,8 +958,8 @@ const RENDERERS: [string, () => ReactElement][] = [
   ['TraceView', () => <TraceView trace={trace()} />],
   ['CostsByDay', () => <CostsByDay items={[cost(), cost(), cost()]} dailyUsd={1} />],
   ['BudgetView', () => <BudgetView budget={budget()} />],
-  ['JobsTable', () => <JobsTable items={[job(), job()]} />],
-  ['RemindersTable', () => <RemindersTable items={[reminder(), reminder()]} />],
+  ['JobsTable', () => <JobsTable items={[job(), job()]} now={0} />],
+  ['RemindersTable', () => <RemindersTable items={[reminder(), reminder()]} now={0} />],
   ['StatusView', () => <StatusView status={status()} />],
   ['AuditTable', () => <AuditTable items={[audit(), audit()]} />],
   [
