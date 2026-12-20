@@ -516,6 +516,52 @@ html.dark {
     animation: y-pulse 1.6s ease-in-out infinite;
   }
 
+  /* One hour of the heartbeat strip, coloured by what the hour was spent on. */
+  .y-hour {
+    @apply relative block h-10 rounded-md border border-transparent bg-control;
+  }
+  .y-hour[data-size='sm'] {
+    @apply h-3.5 rounded-[3px];
+  }
+  .y-hour[data-group='promise'] {
+    @apply bg-[#4fd1e8];
+  }
+  .y-hour[data-group='roam'] {
+    @apply bg-[#f5b83d];
+  }
+  .y-hour[data-group='inner'] {
+    @apply bg-[#9b8cff];
+  }
+  .y-hour[data-group='rest'] {
+    @apply bg-[#5b6178];
+  }
+  .y-hour[data-group='other'] {
+    @apply bg-[#94a3b8];
+  }
+  .y-hour[data-future='true'] {
+    @apply border-line bg-transparent;
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--y-control-hover) 0 4px,
+      transparent 4px 8px
+    );
+  }
+  .y-hour[data-current='true'] {
+    box-shadow: 2px 0 0 0 var(--y-text);
+  }
+  .y-hour-marker {
+    @apply inline-flex size-5 items-center justify-center rounded-full border bg-surface;
+  }
+  .y-hour-marker[data-tone='ok'] {
+    @apply border-ok/60 text-ok-fg;
+  }
+  .y-hour-marker[data-tone='bad'] {
+    @apply border-bad/60 text-bad-fg;
+  }
+  .y-hour-marker[data-tone='quiet'] {
+    @apply border-line-strong text-muted;
+  }
+
   /* Sidebar navigation. */
   .y-nav-link {
     @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;

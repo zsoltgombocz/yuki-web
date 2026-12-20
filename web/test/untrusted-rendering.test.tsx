@@ -58,6 +58,7 @@ import { StatusView } from '../src/components/status-view';
 import { ArgsBlock, JsonBlock, Preview, TextBlock } from '../src/components/text';
 import { TraceView } from '../src/components/trace-view';
 import { TurnsTable } from '../src/components/turns';
+import { OutreachTable } from '../src/pages/heartbeats';
 import { Badge, ErrorState, KeyValues } from '../src/components/ui';
 import { UpdateProgressBody } from '../src/components/update-progress';
 import { initialProgress } from '../src/lib/update-progress';
@@ -1218,6 +1219,39 @@ const RENDERERS: [string, () => ReactElement][] = [
       />
     ),
   ],
+  [
+    'OutreachTable',
+    () => (
+      <OutreachTable
+        items={[
+          {
+            hour: evil(),
+            runId: 'javascript:alert(1)',
+            decision: 'outreach',
+            person: 'discord:1',
+            kind: evil(),
+            rule: null,
+            reason: evil(),
+            pooled: true,
+          },
+          {
+            hour: '2026-12-20T10',
+            runId: null,
+            decision: 'rejected',
+            person: null,
+            kind: null,
+            rule: evil(),
+            reason: null,
+            pooled: false,
+          },
+        ]}
+        people={new Map([['discord:1', evil()]])}
+        now={0}
+        runHref={(id) => `/heartbeats?run=${encodeURIComponent(id)}`}
+      />
+    ),
+  ],
+  // (end of renderers)
 ];
 
 describe('untrusted content is rendered inert', () => {
