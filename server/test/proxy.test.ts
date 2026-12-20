@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.13.0');
+    expect(openapi.info.version).toBe('2.14.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -368,6 +368,69 @@ describe('proxy forwarding', () => {
     expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
       'application/gzip',
     );
+  });
+
+  it("streams the mind export as a download and passes an older core's 404 through", async () => {
+    expect(matchProxyRoute('/api/v1/mind/export')).toEqual({
+      template: '/api/v1/mind/export',
+      kind: 'download',
+    });
+    expect(matchProxyRoute('/api/v1/mind/export/x')).toBeNull();
+    const doc = gzipSync(Buffer.from(JSON.stringify({ exportVersion: 1, from: '2026-12-14' })));
+    h.setUpstream(
+      () =>
+        new Response(doc, {
+          headers: {
+            'content-type': 'application/gzip',
+            'content-length': String(doc.byteLength),
+            'content-disposition': 'attachment; filename="yuki-mind-2026-12-14_2026-12-20.json.gz"',
+          },
+        }),
+    );
+    const body = await new Promise<{ headers: Record<string, unknown>; data: Buffer }>(
+      (resolve, reject) => {
+        httpRequest(
+          {
+            host: '127.0.0.1',
+            port: h.port,
+            path: '/api/v1/mind/export?from=2026-12-14&to=2026-12-20',
+            headers: { cookie },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => {
+              resolve({ headers: res.headers, data: Buffer.concat(chunks) });
+            });
+          },
+        )
+          .on('error', reject)
+          .end();
+      },
+    );
+    expect(body.headers['content-type']).toBe('application/gzip');
+    expect(body.headers['content-length']).toBe(String(doc.byteLength));
+    expect(body.headers['content-disposition']).toContain(
+      'yuki-mind-2026-12-14_2026-12-20.json.gz',
+    );
+    expect(JSON.parse(gunzipSync(body.data).toString('utf8'))).toMatchObject({ exportVersion: 1 });
+    expect(h.fetchCalls[0]!.url).toContain('/api/v1/mind/export?from=2026-12-14&to=2026-12-20');
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
+      'application/gzip',
+    );
+
+    h.setUpstream(
+      () =>
+        new Response(JSON.stringify({ error: { code: 'not_found', message: 'no such route' } }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    const old = await req(h.port, 'GET', '/api/v1/mind/export?from=2026-12-14', {
+      headers: { cookie },
+    });
+    expect(old.status).toBe(404);
+    expect(old.json().error.code).toBe('not_found');
   });
 
   it('forwards the SSE log stream with Last-Event-ID', async () => {

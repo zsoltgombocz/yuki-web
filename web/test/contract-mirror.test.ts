@@ -41,15 +41,16 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.13.0 with the closed promise document', () => {
+  it('copies contract 2.14.0 with the closed promise and mind export documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
       'cost-summary.schema.json',
       'status.schema.json',
       'person-detail.schema.json',
+      'mind-export.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.13.0');
+      expect(load(f)['x-contract-version']).toBe('2.14.0');
   });
 
   it('reads every key of an open promise, with the run that made it', () => {
