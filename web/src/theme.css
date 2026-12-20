@@ -516,7 +516,8 @@ html.dark {
     @apply mt-[5px] size-2 shrink-0 rounded-full;
     background: var(--c);
   }
-  .y-request[data-tone='run'] .y-request-dot {
+  .y-request[data-tone='run'] .y-request-dot,
+  .y-request-dot[data-pulse='true'] {
     animation: y-pulse 1.6s ease-in-out infinite;
   }
 
@@ -774,6 +775,7 @@ html.dark {
 @media (prefers-reduced-motion: reduce) {
   .y-badge[data-tone='run']::before,
   .y-request[data-tone='run'] .y-request-dot,
+  .y-request-dot[data-pulse='true'],
   .y-drawer-enter,
   .y-skeleton {
     animation: none;

@@ -3,15 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequestOutcome, RequestsPanel, useAdminRequest } from '../components/admin-requests';
 import { Markdown } from '../components/markdown';
 import { StepUpDialog } from '../components/step-up-dialog';
-import {
-  Badge,
-  Card,
-  EmptyState,
-  ErrorState,
-  KeyValues,
-  PageHeader,
-  Spinner,
-} from '../components/ui';
+import { IconRefresh, IconUpdate } from '../components/icons';
+import { Collapsible } from '../components/kit/details-block';
+import { Badge, EmptyState, ErrorState } from '../components/ui';
 import {
   setTrackedUpdate,
   trackedUpdate,
@@ -51,7 +45,7 @@ export function ReleaseItem({
     <article className="flex flex-col gap-3 border-b border-line py-4 first:pt-0 last:border-0 last:pb-0">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold">{release.tag}</h3>
+          <h3 className="font-mono text-[15px] font-semibold">{release.tag}</h3>
           {recommended && <Badge tone="accent">newest</Badge>}
           {release.installable ? (
             <Badge tone="good">installable</Badge>
@@ -60,16 +54,17 @@ export function ReleaseItem({
               not installable
             </Badge>
           )}
-          <span className="text-xs text-muted">
+          <span className="text-[12px] text-muted">
             published{' '}
             <time dateTime={release.publishedAt}>{formatDateTime(release.publishedAt)}</time>
           </span>
-          <span className="text-xs text-muted">· web {release.web ?? 'not pinned'}</span>
+          <span className="text-[12px] text-muted">· web {release.web ?? 'not pinned'}</span>
         </div>
         {release.installable && (
           <button
             type="button"
-            className={`btn ${recommended ? 'btn-primary' : ''}`}
+            className="y-btn"
+            data-variant={recommended ? 'primary' : undefined}
             disabled={disabled}
             onClick={() => {
               onUpdate(release);
@@ -80,13 +75,11 @@ export function ReleaseItem({
         )}
       </header>
       {release.notes.trim() === '' ? (
-        <p className="text-muted">No release notes.</p>
+        <p className="text-[13px] text-muted">No release notes.</p>
       ) : (
         <details open={recommended} className="group">
-          <summary className="cursor-pointer text-xs font-medium text-brand-fg">
-            Release notes
-          </summary>
-          <Markdown source={release.notes} className="mt-2" />
+          <summary className="y-section-label cursor-pointer">Release notes</summary>
+          <Markdown source={release.notes} className="mt-2 text-[13px]" />
         </details>
       )}
     </article>
@@ -129,69 +122,81 @@ function InstalledCard({ list }: { list: Releases }) {
   const checking = start.isPending || (refreshId !== null && !refreshDone);
   const coreRunning = status.data?.version;
 
+  const newest = recommendedRelease(list);
   return (
-    <Card
-      title="Installed"
-      actions={
+    <section className="y-card p-4" aria-label="Versions">
+      <header className="mb-3 flex items-start justify-between gap-3">
+        <h2 className="y-card-title">Versions</h2>
         <button
           type="button"
-          className="btn"
+          className="y-btn"
+          data-size="sm"
           disabled={checking}
           onClick={() => {
             start.mutate();
           }}
         >
+          <IconRefresh className="size-3.5" />
           {checking ? 'Checking…' : 'Check for updates'}
         </button>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <KeyValues
-          items={[
-            [
-              'yuki-core',
-              <span key="core" className="font-mono text-xs">
-                {list.installed?.core ?? 'unknown'}
-                {coreRunning !== undefined && coreRunning !== list.installed?.core && (
-                  <span className="text-muted"> (running: {coreRunning})</span>
-                )}
-              </span>,
-            ],
-            [
-              'yuki-web',
-              <span key="web" className="font-mono text-xs">
-                {list.installed?.web ?? 'unknown'}
-                {health.data !== undefined && health.data.version !== list.installed?.web && (
-                  <span className="text-muted"> (this console: {health.data.version})</span>
-                )}
-              </span>,
-            ],
-            [
-              'Release list',
-              list.fetchedAt === null ? (
-                'not fetched yet'
-              ) : (
-                <time key="fetched" dateTime={list.fetchedAt}>
-                  checked {formatDateTime(list.fetchedAt)}
-                </time>
-              ),
-            ],
-          ]}
-        />
-        {list.error !== undefined && (
-          <p role="alert" className="text-warn-fg">
-            The last check failed: {list.error}
-          </p>
+      </header>
+      <div className="flex items-stretch gap-2">
+        <div className="flex-1 rounded-lg border border-line bg-raised p-3">
+          <div className="text-[11.5px] text-muted">Installed</div>
+          <div className="font-mono text-[17px] font-semibold">
+            {list.installed?.core ?? 'unknown'}
+          </div>
+        </div>
+        {newest !== null && (
+          <>
+            <span className="self-center text-subtle" aria-hidden="true">
+              →
+            </span>
+            <div className="flex-1 rounded-lg border border-brand/40 bg-brand-soft p-3">
+              <div className="text-[11.5px] text-muted">Available</div>
+              <div className="font-mono text-[17px] font-semibold">{newest.version}</div>
+            </div>
+          </>
         )}
-        {start.isError && <ErrorState error={start.error} />}
-        {refreshId !== null && refresh.data !== undefined && refreshDone && (
-          <RequestOutcome request={refresh.data} />
-        )}
-        <p className="text-xs text-muted">
-          The server fetches the list itself (hourly, and when you check), never through this page.
-        </p>
       </div>
-    </Card>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+        <dt className="text-muted">yuki-core running</dt>
+        <dd className="text-right font-mono">{coreRunning ?? 'unknown'}</dd>
+        <dt className="text-muted">yuki-web</dt>
+        <dd className="text-right font-mono">
+          {list.installed?.web ?? 'unknown'}
+          {health.data !== undefined && health.data.version !== list.installed?.web && (
+            <span className="text-muted"> (this console: {health.data.version})</span>
+          )}
+        </dd>
+        <dt className="text-muted">Release list</dt>
+        <dd className="text-right">
+          {list.fetchedAt === null ? (
+            'not fetched yet'
+          ) : (
+            <time dateTime={list.fetchedAt}>checked {formatDateTime(list.fetchedAt)}</time>
+          )}
+        </dd>
+      </dl>
+      {list.error !== undefined && (
+        <p role="alert" className="mt-3 text-[12.5px] text-warn-fg">
+          The last check failed: {list.error}
+        </p>
+      )}
+      {start.isError && (
+        <div className="mt-3">
+          <ErrorState error={start.error} />
+        </div>
+      )}
+      {refreshId !== null && refresh.data !== undefined && refreshDone && (
+        <div className="mt-3">
+          <RequestOutcome request={refresh.data} />
+        </div>
+      )}
+      <p className="mt-3 text-[11.5px] text-muted">
+        The server fetches the list itself (hourly, and when you check), never through this page.
+      </p>
+    </section>
   );
 }
 
@@ -243,41 +248,71 @@ export function UpdatePage() {
 
   return (
     <>
-      <PageHeader
-        title="Update"
-        description="Install a newer yuki-core release. The server checks the request again and runs the update as root; yuki-web is updated to the version the release pins. If the checks after installing fail, the previous release is restored automatically."
-      />
       <div className="flex flex-col gap-4">
-        {tracked !== null && (
-          <Card
-            title="Update request"
-            actions={
-              finished ? (
-                <button
-                  type="button"
-                  className="btn px-2 py-1 text-xs"
-                  onClick={() => {
-                    setTrackedUpdate(null);
-                    setTracked(null);
-                  }}
-                >
-                  Dismiss
-                </button>
-              ) : undefined
-            }
-          >
-            <UpdateProgressView key={tracked} id={tracked} onFinal={onFinal} />
-          </Card>
-        )}
-        {list.isPending ? (
-          <Spinner />
-        ) : list.isError ? (
-          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : (
-          <>
-            <InstalledCard list={list.data} />
-            <Card title="Available releases">
-              {list.data.fetchedAt === null ? (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-tight">Update</h1>
+            <p className="mt-0.5 max-w-3xl text-[13px] text-muted">
+              {busy
+                ? 'An update is running; you can leave this page, it keeps going.'
+                : list.data === undefined
+                  ? 'Install a newer yuki-core release'
+                  : recommended !== null
+                    ? `yuki-core ${list.data.installed?.core ?? '?'} · ${recommended.tag} is available`
+                    : `yuki-core ${list.data.installed?.core ?? '?'} · up to date`}
+            </p>
+          </div>
+          {recommended !== null && !busy && (
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={update.isPending}
+              onClick={() => {
+                setDialogError(null);
+                setTarget(recommended);
+              }}
+            >
+              <IconUpdate className="size-4" />
+              Update to {recommended.tag}
+            </button>
+          )}
+        </div>
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {tracked !== null && (
+              <section className="y-card p-4" aria-label="Progress">
+                <header className="mb-3 flex items-start justify-between gap-3">
+                  <h2 className="y-card-title">Progress</h2>
+                  {finished ? (
+                    <button
+                      type="button"
+                      className="y-btn"
+                      data-size="sm"
+                      data-variant="ghost"
+                      onClick={() => {
+                        setTrackedUpdate(null);
+                        setTracked(null);
+                      }}
+                    >
+                      Dismiss
+                    </button>
+                  ) : (
+                    <span className="text-[12px] text-muted">
+                      You can leave this page — it keeps running.
+                    </span>
+                  )}
+                </header>
+                <UpdateProgressView key={tracked} id={tracked} onFinal={onFinal} />
+              </section>
+            )}
+            <section className="y-card p-4" aria-label="Available releases">
+              <h2 className="y-card-title mb-3">Available releases</h2>
+              {list.isPending ? (
+                <div className="y-skeleton h-24 w-full" />
+              ) : list.isError ? (
+                <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+              ) : list.data.fetchedAt === null ? (
                 <EmptyState>
                   The server has not fetched the release list yet. Use “Check for updates”.
                 </EmptyState>
@@ -301,12 +336,20 @@ export function UpdatePage() {
                   ))}
                 </div>
               )}
-            </Card>
-          </>
-        )}
-        <Card title="Requests">
+            </section>
+          </div>
+          <div className="flex flex-col gap-4">
+            {list.data !== undefined && <InstalledCard list={list.data} />}
+            <p className="text-[12px] text-muted">
+              The server checks the request again and runs the update as root; yuki-web is updated
+              to the version the release pins. If the checks after installing fail, the previous
+              release is restored automatically.
+            </p>
+          </div>
+        </div>
+        <Collapsible title="Requests" note="updates and release checks">
           <RequestsPanel actions={['update', 'refresh_releases']} />
-        </Card>
+        </Collapsible>
       </div>
       {target !== null && (
         <StepUpDialog

@@ -11,6 +11,7 @@ import {
   HEALTH_MAX_MS,
   initialProgress,
   nextStep,
+  progressSteps,
   TRACK_POLL_MS,
   updateReducer,
   webWasUpdated,
@@ -186,5 +187,95 @@ describe('release list helpers', () => {
     expect(recommendedRelease(list)?.tag).toBe('v0.3.0');
     expect(recommendedRelease({ ...list, releases: [rel('0.2.0')] })).toBeNull();
     expect(newerReleases({ ...list, installed: null }).length).toBe(4);
+  });
+});
+
+describe('update progress steps', () => {
+  const states = (s: UpdateProgress) => progressSteps(s).map((x) => `${x.key}:${x.state}`);
+
+  it('waits for the server after the code was accepted', () => {
+    expect(states(run([{ type: 'request', request: request('pending') }]))).toEqual([
+      'approved:done',
+      'picked:active',
+      'restart:pending',
+      'doctor:pending',
+      'end:pending',
+    ]);
+  });
+
+  it('shows the restart while the connection is gone', () => {
+    const s = run([
+      { type: 'request', request: request('running') },
+      { type: 'lost', at: 1 },
+    ]);
+    expect(progressSteps(s).find((x) => x.key === 'restart')?.state).toBe('active');
+  });
+
+  it('ends updated, with the installer steps and the checks', () => {
+    const s = run([
+      {
+        type: 'request',
+        request: request('applied', {
+          result: {
+            id: 'x',
+            action: 'update',
+            status: 'applied',
+            code: 'ok',
+            message: 'Updated.',
+            processedAt: '2026-12-15T10:05:00.000Z',
+            to: 'v0.3.0',
+            steps: [
+              { name: 'download', ok: true },
+              { name: 'verify_signature', ok: true },
+            ],
+            doctor: { passed: 5, failed: [] },
+          },
+        }),
+      },
+    ]);
+    const steps = progressSteps(s);
+    expect(steps.map((x) => x.title)).toEqual([
+      'Approved with your code',
+      'Taken by the server',
+      'download',
+      'verify signature',
+      'Installing and restarting',
+      'Checks after installing',
+      'Updated to v0.3.0',
+    ]);
+    expect(steps.every((x) => x.state === 'done')).toBe(true);
+    expect(steps[5]?.detail).toBe('5 checks passed');
+  });
+
+  it('ends rolled back when the checks failed', () => {
+    const s = run([
+      {
+        type: 'request',
+        request: request('failed', {
+          result: {
+            id: 'x',
+            action: 'update',
+            status: 'failed',
+            code: 'rolled_back',
+            message: 'm',
+            processedAt: '2026-12-15T10:05:00.000Z',
+            from: '0.2.3',
+            rolledBack: true,
+            doctor: { passed: 3, failed: ['discord'] },
+          },
+        }),
+      },
+    ]);
+    const steps = progressSteps(s);
+    expect(steps.find((x) => x.key === 'doctor')).toMatchObject({
+      state: 'failed',
+      detail: 'Failed: discord',
+    });
+    expect(steps.at(-1)).toMatchObject({ title: 'Rolled back to 0.2.3', state: 'failed' });
+  });
+
+  it('stops at a refusal', () => {
+    const s = run([{ type: 'request', request: request('refused') }]);
+    expect(states(s)).toEqual(['approved:done', 'picked:failed']);
   });
 });

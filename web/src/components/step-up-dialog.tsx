@@ -138,7 +138,7 @@ export function StepUpDialog({
                 onChange={(e) => {
                   setCode(normalizeCode(e.target.value, 'totp'));
                 }}
-                className="peer absolute inset-0 z-[1] size-full cursor-text border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0"
+                className="peer absolute inset-0 z-[1] size-full cursor-text border-0 bg-transparent p-0 text-transparent caret-transparent shadow-none outline-none selection:bg-transparent focus:ring-0"
               />
               <div className="y-code-row flex items-center gap-2" aria-hidden="true">
                 {codeBoxes(code).map((b, i) => (

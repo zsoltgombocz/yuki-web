@@ -134,3 +134,118 @@ export function nextStep(
 export function webWasUpdated(s: UpdateProgress): boolean {
   return s.webBefore !== null && s.webNow !== null && s.webBefore !== s.webNow;
 }
+
+/** One line of the update's progress list. */
+export interface ProgressStep {
+  key: string;
+  title: string;
+  detail: string;
+  state: 'done' | 'active' | 'pending' | 'failed';
+}
+
+/**
+ * The update as a list of steps, from what the request and the connection say: approved with the
+ * code (yuki-web filed it), picked up by the server, the installer's own steps as root reports
+ * them, the restart (the connection is gone meanwhile), the checks after installing, and the end:
+ * updated, rolled back to the previous release, refused or failed.
+ */
+export function progressSteps(s: UpdateProgress): ProgressStep[] {
+  const r = s.request;
+  const result = r?.result ?? null;
+  const final = r !== null && isFinal(r);
+  const finished = final ? r : null;
+  const steps: ProgressStep[] = [
+    {
+      key: 'approved',
+      title: 'Approved with your code',
+      detail: 'Step-up check passed',
+      state: 'done',
+    },
+  ];
+  const picked = r !== null && r.status !== 'pending';
+  steps.push({
+    key: 'picked',
+    title: 'Taken by the server',
+    detail: picked ? 'Root checked the request again' : 'Waiting for root to pick it up',
+    state: picked ? 'done' : s.phase === 'error' ? 'failed' : 'active',
+  });
+  if (r?.status === 'refused') {
+    steps[1] = {
+      key: 'picked',
+      title: 'Refused by the server',
+      detail: result?.message ?? '',
+      state: 'failed',
+    };
+    return steps;
+  }
+  for (const [i, st] of (result?.steps ?? []).entries())
+    steps.push({
+      key: `step-${i}`,
+      title: st.name.replace(/_/g, ' '),
+      detail: st.ok ? 'done' : 'failed',
+      state: st.ok ? 'done' : 'failed',
+    });
+  const restarting = s.phase === 'restarting';
+  const running = r?.status === 'running';
+  steps.push({
+    key: 'restart',
+    title: 'Installing and restarting',
+    detail: restarting
+      ? 'yuki-core and the web are restarting; the page reconnects by itself'
+      : running
+        ? 'Installing the new release'
+        : final
+          ? 'Restarted'
+          : 'Starts once the server has it',
+    state: restarting || running ? 'active' : final ? 'done' : 'pending',
+  });
+  const doctor = result?.doctor;
+  steps.push({
+    key: 'doctor',
+    title: 'Checks after installing',
+    detail:
+      doctor === undefined
+        ? 'The doctor checks run after the restart'
+        : doctor.failed.length === 0
+          ? `${doctor.passed} ${doctor.passed === 1 ? 'check' : 'checks'} passed`
+          : `Failed: ${doctor.failed.join(', ')}`,
+    state:
+      doctor === undefined
+        ? final
+          ? 'done'
+          : 'pending'
+        : doctor.failed.length === 0
+          ? 'done'
+          : 'failed',
+  });
+  steps.push(
+    finished === null
+      ? {
+          key: 'end',
+          title: 'Done',
+          detail: 'If a check fails, the previous release comes back by itself',
+          state: 'pending',
+        }
+      : result?.rolledBack === true
+        ? {
+            key: 'end',
+            title: `Rolled back${result.from !== undefined ? ` to ${result.from}` : ''}`,
+            detail: 'The checks failed, so the server restored the release it had before',
+            state: 'failed',
+          }
+        : finished.status === 'applied'
+          ? {
+              key: 'end',
+              title: `Updated${result?.to !== undefined ? ` to ${result.to}` : ''}`,
+              detail: result?.message ?? '',
+              state: 'done',
+            }
+          : {
+              key: 'end',
+              title: finished.status === 'expired' ? 'Expired' : 'Failed',
+              detail: result?.message ?? finished.resultError?.message ?? '',
+              state: 'failed',
+            },
+  );
+  return steps;
+}
