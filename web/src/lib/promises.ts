@@ -142,3 +142,76 @@ export function heartbeatWarningOf(
     text: `${heartbeatKindLabel(kind)} took ${percent}% of the last ${beats} in 24 h.`,
   };
 }
+
+/** The groups of the Promises page, in the order it shows them. */
+export type PromiseGroup = 'stale' | 'now' | 'waiting';
+
+/**
+ * Where a promise goes on the page: stale ones need a decision first; one that waits on someone or
+ * is not due yet waits; everything else she can act on now.
+ */
+export function promiseGroup(
+  p: Pick<OpenPromise, 'status' | 'dueAt' | 'stale'>,
+  now: number,
+): PromiseGroup {
+  if (p.stale) return 'stale';
+  if (p.status === 'waiting_on_other') return 'waiting';
+  if (p.dueAt !== null && Date.parse(p.dueAt) > now) return 'waiting';
+  return 'now';
+}
+
+/** Open promises by group, each oldest first. */
+export function groupPromises(
+  items: readonly OpenPromise[],
+  now: number,
+): Record<PromiseGroup, OpenPromise[]> {
+  const out: Record<PromiseGroup, OpenPromise[]> = { stale: [], now: [], waiting: [] };
+  for (const p of oldestFirst(items)) out[promiseGroup(p, now)].push(p);
+  return out;
+}
+
+/** Whole days since an instant (0 for less than a day or an unreadable time). */
+function daysSince(iso: string, now: number): number {
+  const d = Math.floor((now - Date.parse(iso)) / 86_400_000);
+  return Number.isFinite(d) && d > 0 ? d : 0;
+}
+
+/** The one badge on a promise card: `stale · 8 d`, `waiting`, `not yet` or `ready`. */
+export function promiseHeadBadge(
+  p: Pick<OpenPromise, 'status' | 'dueAt' | 'stale' | 'progressAt'>,
+  now: number,
+): { label: string; tone: 'warn' | 'quiet' | 'ok'; title: string } {
+  if (p.stale) {
+    const days = daysSince(p.progressAt, now);
+    return {
+      label: days >= 1 ? `stale · ${days} d` : 'stale',
+      tone: 'warn',
+      title: 'No progress for days: keep it, close it or drop it.',
+    };
+  }
+  if (p.status === 'waiting_on_other')
+    return {
+      label: 'waiting',
+      tone: 'quiet',
+      title: 'It waits on the person or someone else, so heartbeats do not work on it.',
+    };
+  if (p.dueAt !== null && Date.parse(p.dueAt) > now)
+    return { label: 'not yet', tone: 'quiet', title: `Not before ${formatDateTime(p.dueAt)}` };
+  return { label: 'ready', tone: 'ok', title: 'She can work on it at the next good moment.' };
+}
+
+/** The due line: `no date`, `in 22 h`, `today`, or `8 days late` (warn). */
+export function promiseDue(
+  p: Pick<OpenPromise, 'dueAt'>,
+  now: number,
+): { text: string; late: boolean } {
+  if (p.dueAt === null) return { text: 'no date', late: false };
+  const t = Date.parse(p.dueAt);
+  if (!Number.isFinite(t)) return { text: p.dueAt, late: false };
+  if (t > now) return { text: `due ${formatRelative(p.dueAt, now)}`, late: false };
+  const days = daysSince(p.dueAt, now);
+  return {
+    text: days >= 1 ? `${days} ${days === 1 ? 'day' : 'days'} late` : 'due now',
+    late: days >= 1,
+  };
+}

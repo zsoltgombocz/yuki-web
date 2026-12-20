@@ -8,6 +8,10 @@ import {
   openPromiseListSchema,
   promiseActionPath,
   promiseBadges,
+  groupPromises,
+  promiseDue,
+  promiseGroup,
+  promiseHeadBadge,
   promisePersonLabel,
   type OpenPromise,
 } from '../src/lib/promises';
@@ -141,5 +145,49 @@ describe('heartbeatWarningOf', () => {
     const current = statusSchema.safeParse({ ...base, contractVersion: '2.11.0', heartbeat });
     expect(old.success && old.data.heartbeat).toBe(undefined);
     expect(current.success && heartbeatWarningOf(current.data)?.percent).toBe(86);
+  });
+});
+
+describe('promise groups', () => {
+  const base = promise();
+  it('puts stale first, then waiting (on someone or not due yet), else act now', () => {
+    expect(promiseGroup({ ...base, stale: true, status: 'waiting_on_other' }, NOW)).toBe('stale');
+    expect(promiseGroup({ ...base, status: 'waiting_on_other' }, NOW)).toBe('waiting');
+    expect(promiseGroup({ ...base, dueAt: new Date(NOW + 3_600_000).toISOString() }, NOW)).toBe(
+      'waiting',
+    );
+    expect(promiseGroup({ ...base, dueAt: new Date(NOW - 3_600_000).toISOString() }, NOW)).toBe(
+      'now',
+    );
+    expect(promiseGroup(base, NOW)).toBe('now');
+  });
+
+  it('groups a list, each group oldest first', () => {
+    const g = groupPromises(
+      [
+        { ...base, id: 'b', createdAt: '2026-12-10T00:00:00.000Z' },
+        { ...base, id: 'a', createdAt: '2026-12-01T00:00:00.000Z' },
+        { ...base, id: 's', stale: true },
+        { ...base, id: 'w', status: 'waiting_on_other' },
+      ],
+      NOW,
+    );
+    expect(g.now.map((p) => p.id)).toEqual(['a', 'b']);
+    expect(g.stale.map((p) => p.id)).toEqual(['s']);
+    expect(g.waiting.map((p) => p.id)).toEqual(['w']);
+  });
+
+  it('labels the card and its due line', () => {
+    const tenDaysAgo = new Date(NOW - 10 * 86_400_000).toISOString();
+    expect(promiseHeadBadge({ ...base, stale: true, progressAt: tenDaysAgo }, NOW).label).toBe(
+      'stale · 10 d',
+    );
+    expect(promiseHeadBadge({ ...base, status: 'waiting_on_other' }, NOW).label).toBe('waiting');
+    expect(promiseHeadBadge(base, NOW)).toMatchObject({ label: 'ready', tone: 'ok' });
+    expect(promiseDue({ dueAt: null }, NOW)).toEqual({ text: 'no date', late: false });
+    expect(promiseDue({ dueAt: tenDaysAgo }, NOW)).toEqual({ text: '10 days late', late: true });
+    expect(promiseDue({ dueAt: new Date(NOW + 2 * 3_600_000).toISOString() }, NOW).text).toBe(
+      'due in 2 h',
+    );
   });
 });

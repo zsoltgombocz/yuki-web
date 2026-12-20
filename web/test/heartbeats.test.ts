@@ -11,6 +11,7 @@ import {
   outreachKindLabel,
   parseHeartbeatState,
   weekRows,
+  type Beat,
 } from '../src/lib/heartbeats';
 import type { TurnSummary } from '../src/lib/schemas';
 
@@ -127,10 +128,10 @@ describe('hour strip', () => {
 
 describe('week view', () => {
   it('has the last 7 days, oldest first, and flags a day one kind took over', () => {
-    const beats = Array.from({ length: 8 }, (_, i) => ({
+    const beats = Array.from({ length: 8 }, (_, i): Beat => ({
       at: at(17, 8 + i),
       kind: i < 6 ? 'research' : 'rest',
-      group: (i < 6 ? 'roam' : 'rest'),
+      group: i < 6 ? 'roam' : 'rest',
     }));
     const rows = weekRows(beats, [], NOW);
     expect(rows).toHaveLength(7);

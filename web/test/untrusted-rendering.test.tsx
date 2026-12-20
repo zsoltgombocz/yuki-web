@@ -1471,10 +1471,9 @@ describe('untrusted content is rendered inert', () => {
     const idle = render(<ul>{promiseRow(p, 'idle')}</ul>);
     expect(idle).toContain('Morgan');
     expect(idle).toContain('send Morgan the recipe');
-    expect(idle).toContain('waiting on someone');
+    expect(idle).toContain('stale · 10 d');
     expect(idle).toContain('due in 22 h');
-    expect(idle).toContain('stale (no progress for 10 d)');
-    expect(idle).toContain('Close (done)');
+    expect(idle).toContain('Close · done');
     expect(idle).toContain('>Drop<');
     expect(idle).not.toContain('Drop it');
 
@@ -1483,7 +1482,7 @@ describe('untrusted content is rendered inert', () => {
     expect(confirm).toContain('archived (kept, not deleted)');
     expect(confirm).toContain('Drop it');
     expect(confirm).toContain('Keep it');
-    expect(confirm).not.toContain('Close (done)');
+    expect(confirm).not.toContain('Close · done');
 
     const busy = render(<ul>{promiseRow(p, 'busy')}</ul>);
     expect(busy.match(/disabled=""/g)).toHaveLength(2);

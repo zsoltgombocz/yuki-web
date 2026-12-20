@@ -1,20 +1,30 @@
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../lib/format';
-import { promiseBadges, promisePersonLabel, type OpenPromise } from '../lib/promises';
-import { Badge } from './ui';
+import {
+  promiseDue,
+  promiseHeadBadge,
+  promisePersonLabel,
+  type OpenPromise,
+} from '../lib/promises';
+import { relativeTime, shortDate } from '../lib/time';
+import { IconCheck, IconClose } from './icons';
+import { PersonChip } from './kit/chips';
+import { StatusBadge } from './kit/status-badge';
 
-/** Where a promise row is: idle, asking to confirm a drop, or with a request on its way. */
+/** Where a promise card is: idle, asking to confirm a drop, or with a request on its way. */
 export type PromiseRowState = 'idle' | 'confirm_drop' | 'busy';
 
 /**
- * One open promise: who it was made to, what it is, when it was made, its badges and the Close
- * and Drop buttons (Drop asks to confirm inline). Every value from the core is rendered as text.
+ * One open promise as a card: to whom (a chip), its one badge (stale, waiting, ready), what she
+ * promised, when it was made, when it is due and when it last moved; Close and Drop (Drop asks to
+ * confirm inline) and the status of a request filed for it. Every value from the core is text.
  */
 export function PromiseRow({
   promise,
   now,
   state,
   outcome,
+  name = 'Yuki',
   onClose,
   onDrop,
   onConfirmDrop,
@@ -23,66 +33,112 @@ export function PromiseRow({
   promise: OpenPromise;
   now: number;
   state: PromiseRowState;
-  /** The request filed for this row, if any. */
+  /** The request filed for this card, if any. */
   outcome?: ReactNode;
+  /** The persona's name, for the drop confirmation. */
+  name?: string;
   onClose: () => void;
   onDrop: () => void;
   onConfirmDrop: () => void;
   onCancelDrop: () => void;
 }) {
-  const badges = promiseBadges(promise, now);
+  const head = promiseHeadBadge(promise, now);
+  const due = promiseDue(promise, now);
+  const made = Date.parse(promise.createdAt);
+  const who = promisePersonLabel(promise);
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={promise.person === null ? 'italic text-muted' : 'font-medium'}>
-          {promisePersonLabel(promise)}
-        </span>
-        <time dateTime={promise.createdAt} className="text-xs text-muted">
-          made {formatDateTime(promise.createdAt)}
-        </time>
-        {badges.map((b) => (
-          <Badge key={b.label} tone={b.tone} title={b.title}>
-            {b.label}
-          </Badge>
-        ))}
+    <li
+      className={`y-card flex flex-col gap-3 p-4 ${promise.stale ? 'border-warn/40' : ''}`}
+      aria-label={`Promise to ${who}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        {promise.person !== null ? (
+          <PersonChip id={promise.person.id} name={who} />
+        ) : (
+          <span className="text-[12.5px] text-muted italic">{who}</span>
+        )}
+        <StatusBadge tone={head.tone} label={head.label} title={head.title} />
       </div>
-      <p className="whitespace-pre-wrap break-words">{promise.content}</p>
+      <p className="text-[14px] leading-snug font-semibold break-words whitespace-pre-wrap">
+        {promise.content}
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+        <dt className="text-muted">Made</dt>
+        <dd className="text-right tabular-nums">
+          <time dateTime={promise.createdAt} title={formatDateTime(promise.createdAt)}>
+            {Number.isFinite(made) ? shortDate(made) : promise.createdAt}
+          </time>
+        </dd>
+        <dt className="text-muted">Due</dt>
+        <dd className={`text-right tabular-nums ${due.late ? 'text-warn-fg' : ''}`}>
+          {promise.dueAt !== null ? (
+            <time dateTime={promise.dueAt} title={formatDateTime(promise.dueAt)}>
+              {due.text}
+            </time>
+          ) : (
+            due.text
+          )}
+        </dd>
+        <dt className="text-muted">Last progress</dt>
+        <dd className="text-right tabular-nums">
+          <time dateTime={promise.progressAt} title={formatDateTime(promise.progressAt)}>
+            {relativeTime(promise.progressAt, now)}
+          </time>
+          {promise.heartbeatAt !== null && (
+            <span className="text-muted">
+              {' '}
+              · worked on {relativeTime(promise.heartbeatAt, now)}
+            </span>
+          )}
+        </dd>
+      </dl>
       {state === 'confirm_drop' ? (
         <div
           role="group"
           aria-label="Confirm drop"
-          className="flex flex-wrap items-center gap-2 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-fg"
+          className="flex flex-col gap-2.5 rounded-lg border border-bad/30 bg-bad/10 p-3 text-[13px]"
         >
-          <span>
-            Drop this promise? It is archived (kept, not deleted) and no longer worked on.
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary px-2 py-1 text-xs"
-            onClick={onConfirmDrop}
-          >
-            Drop it
-          </button>
-          <button type="button" className="btn px-2 py-1 text-xs" onClick={onCancelDrop}>
-            Keep it
-          </button>
+          <p>
+            Drop it? {name} will stop working on it and won’t bring it up again. It is archived
+            (kept, not deleted){promise.person !== null ? `; ${who} won’t be told` : ''}.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="y-btn"
+              data-size="sm"
+              data-variant="danger"
+              onClick={onConfirmDrop}
+            >
+              <IconClose className="size-3.5" />
+              Drop promise
+            </button>
+            <button type="button" className="y-btn" data-size="sm" onClick={onCancelDrop}>
+              Keep it
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="btn px-2 py-1 text-xs"
+            className="y-btn"
+            data-size="sm"
             disabled={state === 'busy'}
             onClick={onClose}
           >
-            Close (done)
+            <IconCheck className="size-3.5" />
+            Close · done
           </button>
           <button
             type="button"
-            className="btn px-2 py-1 text-xs"
+            className="y-btn"
+            data-size="sm"
+            data-variant="ghost"
             disabled={state === 'busy'}
             onClick={onDrop}
           >
+            <IconClose className="size-3.5" />
             Drop
           </button>
         </div>
