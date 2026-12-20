@@ -52,6 +52,7 @@
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-types": "^0.24.8",
+    "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
