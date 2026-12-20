@@ -57,3 +57,35 @@ export function unifiedDiff(before: string, after: string, context = 3): FileDif
   });
   return { hunks, added, removed };
 }
+
+/** One row of a side-by-side diff: the old line on the left, the new one on the right. */
+export interface SideRow {
+  left: DiffLine | null;
+  right: DiffLine | null;
+}
+
+/**
+ * A hunk's lines as side-by-side rows: unchanged lines on both sides, a run of removed lines
+ * paired with the run of added lines that follows it (the longer run leaves blanks on the other
+ * side), and notes across.
+ */
+export function sideBySide(lines: readonly DiffLine[]): SideRow[] {
+  const rows: SideRow[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (l === undefined) break;
+    if (l.kind === 'context' || l.kind === 'note') {
+      rows.push({ left: l, right: l });
+      i++;
+      continue;
+    }
+    const removed: DiffLine[] = [];
+    const added: DiffLine[] = [];
+    for (let r = lines[i]; r?.kind === 'remove'; r = lines[++i]) removed.push(r);
+    for (let a = lines[i]; a?.kind === 'add'; a = lines[++i]) added.push(a);
+    const n = Math.max(removed.length, added.length);
+    for (let k = 0; k < n; k++) rows.push({ left: removed[k] ?? null, right: added[k] ?? null });
+  }
+  return rows;
+}

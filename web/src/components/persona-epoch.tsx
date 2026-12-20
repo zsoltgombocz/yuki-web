@@ -34,6 +34,37 @@ export function CleanStartExplanation({ name }: { name: string }) {
   );
 }
 
+/** What a clean start archives and what it keeps, side by side. */
+export function CleanStartColumns({ name }: { name: string }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="rounded-lg border border-warn/30 bg-warn/5 p-3">
+        <h3 className="y-section-label text-warn-fg">Archived (can be brought back)</h3>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">
+          <li>
+            {name}&apos;s own memories: what she learned about herself, her journal, lessons, notes,
+            lore, day log and her own curiosities
+          </li>
+          <li>Unused items in her share pool</li>
+          <li>Her notes folder</li>
+        </ul>
+      </div>
+      <div className="rounded-lg border border-ok/30 bg-ok/5 p-3">
+        <h3 className="y-section-label text-ok-fg">Kept</h3>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">
+          <li>What she knows about people: person facts, threads and shared history</li>
+          <li>Promises</li>
+          <li>The persona files themselves</li>
+          <li>Earlier messages, which reach the model only as summaries from then on</li>
+        </ul>
+      </div>
+      <p className="text-[12px] text-muted sm:col-span-2">
+        Nothing is deleted: a revert brings back everything archived.
+      </p>
+    </div>
+  );
+}
+
 /** What a revert does, in plain words. */
 export function RevertExplanation() {
   return (
@@ -138,7 +169,7 @@ export function PersonaEpochPanel() {
             </dd>
           </dl>
           <div className="text-fg">
-            <CleanStartExplanation name={a.name} />
+            <CleanStartColumns name={a.name} />
           </div>
           {a.kind === 'bad_name' && (
             <p className="text-warn-fg">

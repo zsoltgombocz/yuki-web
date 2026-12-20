@@ -4,6 +4,8 @@ import { ApiError, errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { unifiedDiff } from '../lib/diff';
 import {
+  APPLY_STEPS,
+  applyStage,
   createdSchema,
   draftChanges,
   formatBytes,
@@ -18,7 +20,9 @@ import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
 import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
-import { Badge, Card, EmptyState } from './ui';
+import { IconCheck, IconEye } from './icons';
+import { SendingBanner } from './request-status';
+import { Badge, EmptyState } from './ui';
 import { usePersonaName } from '../lib/persona-name';
 
 const SKIP_REASON: Record<string, string> = {
@@ -27,6 +31,40 @@ const SKIP_REASON: Record<string, string> = {
   too_large: 'larger than 256 KiB',
   not_utf8: 'not UTF-8 text',
 };
+
+/** The four steps of applying a change, with the current one marked. */
+export function ApplySteps({ stage }: { stage: number }) {
+  return (
+    <ol
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]"
+      aria-label="Apply steps"
+    >
+      {APPLY_STEPS.map((label, i) => (
+        <li key={label} className="flex items-center gap-2">
+          {i > 0 && <span className="h-px w-6 bg-line-strong" aria-hidden="true" />}
+          <span
+            className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+              i < stage
+                ? 'bg-ok/20 text-ok-fg'
+                : i === stage
+                  ? 'bg-brand text-white'
+                  : 'bg-control-hover text-muted'
+            }`}
+            aria-hidden="true"
+          >
+            {i < stage ? '✓' : i + 1}
+          </span>
+          <span
+            className={i === stage ? 'font-medium text-fg' : 'text-muted'}
+            aria-current={i === stage ? 'step' : undefined}
+          >
+            {label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /** The stale-preview notice: reload the live files and keep the draft for comparison. */
 function StaleNotice({ onReload, busy }: { onReload: () => void; busy: boolean }) {
@@ -39,7 +77,7 @@ function StaleNotice({ onReload, busy }: { onReload: () => void; busy: boolean }
         The live persona changed since you started editing. Reload the live files: your draft is
         kept, and the review then compares it with the new live files.
       </span>
-      <button type="button" className="btn" onClick={onReload} disabled={busy}>
+      <button type="button" className="y-btn" data-size="sm" onClick={onReload} disabled={busy}>
         Reload live files
       </button>
     </div>
@@ -169,41 +207,45 @@ export function PersonaEditor({
         </p>
       )}
       {requestId !== null && (
-        <Card
-          title="Request"
-          actions={
-            outcome !== undefined && outcome.status !== 'pending' ? (
-              <button
-                type="button"
-                className="btn px-2 py-1 text-xs"
-                onClick={() => {
-                  setRequestId(null);
-                }}
-              >
-                Dismiss
-              </button>
-            ) : undefined
-          }
-        >
-          {outcome === undefined ? (
-            <p className="text-muted">Sending…</p>
-          ) : (
-            <RequestOutcome request={outcome} />
+        <div className="flex flex-col gap-2">
+          {outcome === undefined ? <SendingBanner /> : <RequestOutcome request={outcome} />}
+          {outcome !== undefined && outcome.status !== 'pending' && (
+            <button
+              type="button"
+              className="y-btn self-start"
+              data-size="sm"
+              data-variant="ghost"
+              onClick={() => {
+                setRequestId(null);
+              }}
+            >
+              Dismiss
+            </button>
           )}
-        </Card>
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted">
-          {changes.length === 0
-            ? 'No unsaved changes.'
-            : `${changes.length} ${changes.length === 1 ? 'file' : 'files'} changed (not applied yet).`}
-        </span>
-        <div className="ml-auto flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <ApplySteps
+          stage={applyStage({
+            changes: changes.length,
+            reviewing: view === 'review',
+            dialogOpen,
+            request: outcome,
+            filed: requestId !== null,
+          })}
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="text-[12.5px] text-muted">
+            {changes.length === 0
+              ? 'No unsaved changes'
+              : `${changes.length} ${changes.length === 1 ? 'file' : 'files'} edited, not live yet`}
+          </span>
           {dirty && (
             <button
               type="button"
-              className="btn"
+              className="y-btn"
+              data-variant="ghost"
               onClick={() => {
                 if (window.confirm('Discard every unsaved change?')) {
                   personaDraft.clear();
@@ -211,44 +253,71 @@ export function PersonaEditor({
                 }
               }}
             >
-              Discard all
+              Discard edits
             </button>
           )}
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={view === 'review'}
-            disabled={changes.length === 0}
-            onClick={() => {
-              setMode(view === 'review' ? 'edit' : 'review');
-            }}
-          >
-            {view === 'review' ? 'Back to editing' : 'Review changes'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={changes.length === 0 || problems.length > 0 || pending}
-            onClick={() => {
-              setDialogError(null);
-              setDialogOpen(true);
-            }}
-          >
-            Apply…
-          </button>
+          {view === 'review' ? (
+            <>
+              <button
+                type="button"
+                className="y-btn"
+                onClick={() => {
+                  setMode('edit');
+                }}
+              >
+                Back to editing
+              </button>
+              <button
+                type="button"
+                className="y-btn"
+                data-variant="primary"
+                disabled={changes.length === 0 || problems.length > 0 || pending}
+                onClick={() => {
+                  setDialogError(null);
+                  setDialogOpen(true);
+                }}
+              >
+                <IconCheck className="size-4" />
+                Apply…
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={changes.length === 0 || pending}
+              onClick={() => {
+                setMode('review');
+              }}
+            >
+              <IconEye className="size-4" />
+              Review &amp; apply
+            </button>
+          )}
         </div>
       </div>
-      {problems.length > 0 && (
-        <ul role="alert" className="list-disc pl-5 text-bad-fg">
+      {problems.length > 0 ? (
+        <ul role="alert" className="flex flex-col gap-1.5">
           {problems.map((p) => (
-            <li key={p}>{p}</li>
+            <li key={p} className="y-request" data-tone="bad">
+              <span className="y-request-dot" aria-hidden="true" />
+              <span className="text-fg">{p}</span>
+            </li>
           ))}
         </ul>
+      ) : (
+        changes.length > 0 && (
+          <p className="text-[12px] text-ok-fg">
+            ✓ Within the size limits · {changes.length} of at most {PERSONA_MAX_FILES} files · the
+            server checks the files again before installing them
+          </p>
+        )
       )}
 
       {view === 'review' ? (
         <section aria-labelledby={`${editorId}-review`} className="flex flex-col gap-3">
-          <h2 id={`${editorId}-review`} className="text-sm font-semibold">
+          <h2 id={`${editorId}-review`} className="y-card-title">
             Changes against the live persona
           </h2>
           {changes.length === 0 ? (

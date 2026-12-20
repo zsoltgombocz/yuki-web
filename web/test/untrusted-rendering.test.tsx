@@ -71,7 +71,7 @@ import type { AdminRequest } from '../src/lib/persona';
 import type { BackupStatus, BackupTarget } from '../src/lib/backup';
 import type { OpenPromise } from '../src/lib/promises';
 import { PersonaNameContext } from '../src/lib/persona-name';
-import { CleanStartExplanation } from '../src/components/persona-epoch';
+import { CleanStartColumns, CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
   ActivityEntry,
   AuditEntry,
@@ -119,6 +119,8 @@ const ALLOWED_ELEMENTS = new Set([
   'button',
   'circle',
   'code',
+  'col',
+  'colgroup',
   'dd',
   'details',
   'div',
@@ -971,6 +973,17 @@ const RENDERERS: [string, () => ReactElement][] = [
     ),
   ],
   ['FileDiffView (new)', () => <FileDiffView name={evil()} before={null} after={evil()} />],
+  [
+    'FileDiffView (inline)',
+    () => (
+      <FileDiffView
+        name={evil()}
+        before={PAYLOADS.join('\n')}
+        after={[...PAYLOADS].reverse().join('\n')}
+        defaultLayout="inline"
+      />
+    ),
+  ],
   ['FileDiffView (removed)', () => <FileDiffView name={evil()} before={evil()} after={null} />],
   [
     'ChangeSummary',
@@ -1107,6 +1120,7 @@ const RENDERERS: [string, () => ReactElement][] = [
       ),
   ],
   ['CleanStartExplanation', () => <CleanStartExplanation name={evil()} />],
+  ['CleanStartColumns', () => <CleanStartColumns name={evil()} />],
   ['BackupStatusView', () => <BackupStatusView status={backupStatus()} now={BACKUP_NOW} />],
   ['TargetCard', () => <TargetCard target={backupTarget()} now={BACKUP_NOW} />],
   [

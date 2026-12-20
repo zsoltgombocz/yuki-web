@@ -161,3 +161,30 @@ export function draftChanges(
       return before === after ? [] : [{ name, before, after }];
     });
 }
+
+/** The steps of applying a persona change, as the editor shows them. */
+export const APPLY_STEPS = ['Edit', 'Review diff', 'Confirm code', 'Applied'] as const;
+
+/**
+ * Which apply step the editor is on (0–3): editing, reviewing the diff, the step-up dialog open
+ * or the request on its way, and applied. A refused or failed request goes back to the review.
+ */
+export function applyStage(input: {
+  changes: number;
+  reviewing: boolean;
+  dialogOpen: boolean;
+  request: Pick<AdminRequest, 'status'> | null | undefined;
+  /** Whether a request was filed (its first read may not be back yet). */
+  filed: boolean;
+}): number {
+  const r = input.request;
+  if (input.filed && r?.status === 'applied') return 3;
+  if (input.dialogOpen) return 2;
+  if (
+    input.filed &&
+    (r === null || r === undefined || r.status === 'pending' || r.status === 'running')
+  )
+    return 2;
+  if (input.changes > 0 && input.reviewing) return 1;
+  return 0;
+}

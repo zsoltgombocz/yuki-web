@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { rollbackChanges } from '../src/components/persona-history';
-import { unifiedDiff } from '../src/lib/diff';
-import { draftChanges, fileNameProblem, formatBytes, type LivePersona } from '../src/lib/persona';
+import { sideBySide, unifiedDiff } from '../src/lib/diff';
+import {
+  applyStage,
+  draftChanges,
+  fileNameProblem,
+  formatBytes,
+  type LivePersona,
+} from '../src/lib/persona';
 import { isDraftDirty, personaDraft } from '../src/lib/persona-draft';
 
 const file = (name: string, content: string) => ({
@@ -100,5 +106,53 @@ describe('rollbackChanges', () => {
       { name: 'new.md', before: 'N', after: null },
       { name: 'old.md', before: null, after: 'O' },
     ]);
+  });
+});
+
+describe('side-by-side diff rows', () => {
+  it('pairs removed lines with the added lines after them, blanks for the rest', () => {
+    const d = unifiedDiff('a\nb\nc\nd\n', 'a\nB\nC\nX\nd\n');
+    const rows = sideBySide(d.hunks[0]?.lines ?? []);
+    expect(rows.map((r) => [r.left?.text ?? null, r.right?.text ?? null])).toEqual([
+      ['a', 'a'],
+      ['b', 'B'],
+      ['c', 'C'],
+      [null, 'X'],
+      ['d', 'd'],
+    ]);
+    expect(rows[1]?.left?.oldNo).toBe(2);
+    expect(rows[3]?.right?.newNo).toBe(4);
+  });
+
+  it('shows a removed run without additions on the left only', () => {
+    const rows = sideBySide(unifiedDiff('a\nb\n', 'a\n').hunks[0]?.lines ?? []);
+    expect(rows.at(-1)).toMatchObject({ left: { kind: 'remove', text: 'b' }, right: null });
+  });
+});
+
+describe('apply steps', () => {
+  const base = {
+    changes: 2,
+    reviewing: false,
+    dialogOpen: false,
+    request: undefined,
+    filed: false,
+  };
+  it('goes edit → review → confirm code → applied', () => {
+    expect(applyStage({ ...base, changes: 0 })).toBe(0);
+    expect(applyStage(base)).toBe(0);
+    expect(applyStage({ ...base, reviewing: true })).toBe(1);
+    expect(applyStage({ ...base, reviewing: true, dialogOpen: true })).toBe(2);
+    expect(applyStage({ ...base, reviewing: true, filed: true })).toBe(2);
+    expect(applyStage({ ...base, filed: true, request: { status: 'pending' } })).toBe(2);
+    expect(applyStage({ ...base, changes: 0, filed: true, request: { status: 'applied' } })).toBe(
+      3,
+    );
+  });
+
+  it('goes back to the review after a refusal', () => {
+    expect(
+      applyStage({ ...base, reviewing: true, filed: true, request: { status: 'refused' } }),
+    ).toBe(1);
   });
 });

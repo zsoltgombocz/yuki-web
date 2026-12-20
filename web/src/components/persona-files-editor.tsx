@@ -1,5 +1,7 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 import { fileNameProblem, formatBytes, PERSONA_MAX_FILE_BYTES, utf8Bytes } from '../lib/persona';
+import { Segmented } from './kit/controls';
+import { Markdown } from './markdown';
 import { Badge, EmptyState } from './ui';
 
 /**
@@ -44,6 +46,7 @@ export function PersonaFilesEditor({
 }) {
   const [newName, setNewName] = useState('');
   const [newNameError, setNewNameError] = useState<string | null>(null);
+  const [view, setView] = useState<'edit' | 'preview'>('edit');
   const editorId = useId();
   const newNameId = useId();
 
@@ -78,14 +81,18 @@ export function PersonaFilesEditor({
                     }`}
                   >
                     <span className="truncate font-mono text-xs">{name}</span>
-                    {isNew && <Badge tone="good">new</Badge>}
-                    {changed && !isNew && (
-                      <span className="size-2 shrink-0 rounded-full bg-warn" title="Changed">
-                        <span className="sr-only">(changed)</span>
-                      </span>
-                    )}
-                    <span className="ml-auto shrink-0 text-xs text-muted">
-                      {formatBytes(utf8Bytes(contentOf(name)))}
+                    <span className="ml-auto shrink-0 text-[11px]">
+                      {utf8Bytes(contentOf(name)) > PERSONA_MAX_FILE_BYTES ? (
+                        <span className="text-bad-fg">too large</span>
+                      ) : isNew ? (
+                        <Badge tone="good">new</Badge>
+                      ) : changed ? (
+                        <span className="text-warn-fg">edited</span>
+                      ) : (
+                        <span className="text-subtle">
+                          {formatBytes(utf8Bytes(contentOf(name)))}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -111,7 +118,7 @@ export function PersonaFilesEditor({
               }}
               className="min-w-0 flex-1 font-mono text-xs"
             />
-            <button type="submit" className="btn">
+            <button type="submit" className="y-btn">
               Add
             </button>
           </div>
@@ -138,7 +145,8 @@ export function PersonaFilesEditor({
             {isEdited(current) && (
               <button
                 type="button"
-                className="btn ml-auto px-2 py-1 text-xs"
+                className="y-btn"
+                data-size="sm"
                 onClick={() => {
                   onRevert(current);
                 }}
@@ -146,16 +154,38 @@ export function PersonaFilesEditor({
                 {liveContent(current) === null ? 'Remove new file' : 'Revert file'}
               </button>
             )}
+            {current.endsWith('.md') && (
+              <span className="ml-auto">
+                <Segmented<'edit' | 'preview'>
+                  label={`View of ${current}`}
+                  value={view}
+                  options={[
+                    { value: 'edit', label: 'Edit' },
+                    { value: 'preview', label: 'Preview' },
+                  ]}
+                  onChange={setView}
+                />
+              </span>
+            )}
           </div>
-          <textarea
-            id={editorId}
-            value={contentOf(current)}
-            spellCheck={false}
-            onChange={(e) => {
-              onChange(current, e.target.value);
-            }}
-            className={`${editorClassName} w-full resize-y font-mono text-xs leading-relaxed`}
-          />
+          {view === 'preview' && current.endsWith('.md') ? (
+            <div
+              className={`${editorClassName} w-full overflow-y-auto rounded-lg border border-line bg-raised p-4 text-[13.5px] leading-relaxed`}
+              aria-label={`Preview of ${current}`}
+            >
+              <Markdown source={contentOf(current)} />
+            </div>
+          ) : (
+            <textarea
+              id={editorId}
+              value={contentOf(current)}
+              spellCheck={false}
+              onChange={(e) => {
+                onChange(current, e.target.value);
+              }}
+              className={`${editorClassName} w-full resize-y font-mono text-xs leading-relaxed`}
+            />
+          )}
         </div>
       )}
     </div>
