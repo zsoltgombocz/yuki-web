@@ -338,3 +338,9 @@ export const IconRefresh = (p: IconProps) => (
     <path d="M5 3v4h4M19 21v-4h-4" />
   </Svg>
 );
+export const IconInfoDot = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8v.01" />
+  </Svg>
+);
