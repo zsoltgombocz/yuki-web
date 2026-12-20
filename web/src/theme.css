@@ -283,6 +283,32 @@ html.dark {
   .y-segment[aria-pressed='true'] {
     @apply bg-control-hover text-fg shadow-xs;
   }
+  /* A switch: a checkbox drawn as a sliding toggle (role="switch"). */
+  input[type='checkbox'].y-switch {
+    @apply relative h-5 w-[34px] shrink-0 cursor-pointer appearance-none rounded-full border-0 bg-control-hover p-0 transition-colors duration-150;
+  }
+  input[type='checkbox'].y-switch::after {
+    @apply absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-150 content-[''];
+  }
+  input[type='checkbox'].y-switch:checked {
+    @apply bg-brand;
+  }
+  input[type='checkbox'].y-switch:checked::after {
+    @apply translate-x-3.5;
+  }
+  input[type='checkbox'].y-switch:focus-visible {
+    @apply ring-2 ring-brand/60 outline-none;
+  }
+  input[type='checkbox'].y-switch:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  /* A progress bar (the export download); the fill's width is an SVG attribute, not a style. */
+  .y-progress-value {
+    fill: var(--y-accent);
+  }
+  .y-progress[data-indeterminate='true'] .y-progress-value {
+    @apply animate-pulse motion-reduce:animate-none;
+  }
   .y-btn {
     @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
@@ -516,6 +542,10 @@ html.dark {
   .y-request[data-tone='warn'] {
     --c: var(--y-warn);
     --c-fg: var(--y-warn-fg);
+  }
+  .y-request[data-tone='quiet'] {
+    --c: var(--y-quiet);
+    --c-fg: var(--y-quiet-fg);
   }
   .y-request-dot {
     @apply mt-[5px] size-2 shrink-0 rounded-full;

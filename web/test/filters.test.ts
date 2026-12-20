@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupCosts } from '../src/components/costs-view';
 import { withQuery } from '../src/lib/api';
 import { dayEndIso, dayStartIso, toApiParams } from '../src/lib/filters';
-import { inclusiveDays } from '../src/pages/export';
+import { inclusiveDays } from '../src/lib/export';
 
 describe('URL filters to API parameters', () => {
   it('turns local days into since (inclusive) and until (exclusive, next day)', () => {
