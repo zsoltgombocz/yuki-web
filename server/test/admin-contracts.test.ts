@@ -11,6 +11,9 @@ import {
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
   PERSONA_NAME_MAX,
+  MEMORY_ID,
+  MEMORY_MAX_REV,
+  memoryRevertParamsSchema,
   PROMISE_ID,
   promiseActionParamsSchema,
   personaApplyParamsSchema,
@@ -81,7 +84,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.12.0', () => {
+  it('copies contract 2.13.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -101,8 +104,16 @@ describe('admin contract mirror', () => {
       'mind-event.schema.json',
       'mind-node-detail.schema.json',
       'thought.schema.json',
+      'memory-item.schema.json',
+      'memory-detail.schema.json',
+      'memory-revert-params.schema.json',
+      'person-summary.schema.json',
+      'person-detail.schema.json',
+      'search-result.schema.json',
+      'turn-stats.schema.json',
+      'activity-log-stats.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.12.0');
+      expect(load(f)['x-contract-version']).toBe('2.13.0');
   });
 
   it('mirrors the promise actions, their params and result codes', () => {
@@ -117,6 +128,24 @@ describe('admin contract mirror', () => {
     const params = load('promise-action-params.schema.json');
     expectSameShape(params, promiseActionParamsSchema);
     expect(prop(params, 'id').pattern).toBe(PROMISE_ID.source);
+  });
+
+  it('mirrors the memory revert action, its params and result codes', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('memory_revert');
+    expect(adminRequestSchema.shape.action.safeParse('memory_revert').success).toBe(true);
+    for (const c of ['unknown_memory', 'memory_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('memory-revert-params.schema.json');
+    expectSameShape(params, memoryRevertParamsSchema);
+    expect(prop(params, 'id').pattern).toBe(MEMORY_ID.source);
+    expect(prop(params, 'rev').minimum).toBe(1);
+    expect(prop(params, 'rev').maximum).toBe(MEMORY_MAX_REV);
+    expect(memoryRevertParamsSchema.safeParse({ id: 'm1', rev: 0 }).success).toBe(false);
+    expect(memoryRevertParamsSchema.safeParse({ id: 'm1', rev: 1.5 }).success).toBe(false);
+    expect(memoryRevertParamsSchema.safeParse({ id: 'm/1', rev: 1 }).success).toBe(false);
+    expect(memoryRevertParamsSchema.safeParse({ id: 'm1', rev: 3 }).success).toBe(true);
   });
 
   it('knows the backup_run action and the backup_failed code', () => {

@@ -6,13 +6,24 @@ import type { Clock } from './clock.js';
 import { header, sendError } from './http-util.js';
 import type { Logger } from './logger.js';
 
-/** One allowlisted read-only route of yuki-core's API (contract 2.4.0, `contracts/openapi.json`). */
+/** One allowlisted read-only route of yuki-core's API (`contracts/openapi.json`). */
 export interface ProxyRoute {
   /** The OpenAPI path template, e.g. `/api/v1/runs/{id}`. */
   template: string;
   /** What the route returns. */
   kind: 'json' | 'sse' | 'download';
+  /**
+   * The pattern of its path parameter when it differs from the default (people ids are
+   * `discord:…` and may hold a dot).
+   */
+  param?: string;
 }
+
+/**
+ * A person id: like the core's own pattern (letters, digits, `_`, `:`, `.`, `-`), but never only
+ * dots, so it cannot step out of the path.
+ */
+const PERSON_PARAM = '(?!\\.+$)[A-Za-z0-9_:.-]{1,100}';
 
 /** The GET routes of `openapi.json`. Everything else under /api is 404. */
 export const PROXY_ROUTES: readonly ProxyRoute[] = [
@@ -36,6 +47,13 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/mind/stream', kind: 'sse' },
   { template: '/api/v1/mind/nodes/{id}', kind: 'json' },
   { template: '/api/v1/mind/thoughts', kind: 'json' },
+  { template: '/api/v1/memories', kind: 'json' },
+  { template: '/api/v1/memories/{id}', kind: 'json' },
+  { template: '/api/v1/people', kind: 'json' },
+  { template: '/api/v1/people/{id}', kind: 'json', param: PERSON_PARAM },
+  { template: '/api/v1/search', kind: 'json' },
+  { template: '/api/v1/turns/stats', kind: 'json' },
+  { template: '/api/v1/activity-log/stats', kind: 'json' },
 ];
 
 /** A path parameter: ids are ULID-like or numeric Discord ids; nothing that could change the path. */
@@ -43,7 +61,7 @@ const PARAM = '[A-Za-z0-9_:-]{1,128}';
 
 const COMPILED = PROXY_ROUTES.map((r) => ({
   route: r,
-  re: new RegExp(`^${r.template.replace(/\{[a-z_]+\}/gi, PARAM)}$`),
+  re: new RegExp(`^${r.template.replace(/\{[a-z_]+\}/gi, r.param ?? PARAM)}$`),
 }));
 
 /** Finds the allowlisted route for a request path, or null. */

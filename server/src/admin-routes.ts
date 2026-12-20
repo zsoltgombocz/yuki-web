@@ -9,6 +9,7 @@ import {
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
   personaRollbackParamsSchema,
+  memoryRevertParamsSchema,
   promiseActionParamsSchema,
   RELEASE_TAG,
   updateParamsSchema,
@@ -54,6 +55,13 @@ const PROMISE_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const PROMISES_NOT_CONFIGURED_MESSAGE =
   'Closing and dropping promises from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A memory revert without a result older than this no longer blocks another for the same memory. */
+const MEMORY_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The memory revert endpoint's answer when the admin directory is not configured. */
+export const MEMORIES_NOT_CONFIGURED_MESSAGE =
+  'Reverting memories from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** The release endpoints' answer when the admin directory is not configured. */
 export const ADMIN_NOT_CONFIGURED_MESSAGE =
   'Updates are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
@@ -93,7 +101,8 @@ export interface AdminRoutesDeps {
  * (TOTP step-up), the history, root's release list, the
  * refresh and update requests, the voicelab runs and their ratings, the backup request (no
  * step-up: a backup changes nothing that is live), closing and dropping a promise (no step-up:
- * a dropped promise is archived, not deleted), and the request status. The
+ * a dropped promise is archived, not deleted), reverting a memory to an older revision (no
+ * step-up: the revert is a new revision, so nothing is lost), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -592,6 +601,77 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The memory id of a stored revert request (its params are JSON text). */
+  const memoryIdOf = (params: string): string | null => {
+    try {
+      const parsed = memoryRevertParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name a memory.
+      return null;
+    }
+  };
+
+  /** Whether a revert of this memory is still waiting for root. */
+  const memoryWaiting = async (id: string): Promise<boolean> => {
+    for (const r of requests.listByAction('memory_revert', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > MEMORY_BUSY_MAX_AGE_MS) continue;
+      if (memoryIdOf(r.params) !== id) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  const memories = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/memories/revert') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', MEMORIES_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = memoryRevertParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'memory_revert', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A memory revert takes exactly { id, rev }.');
+      return true;
+    }
+    if (await memoryWaiting(parsed.data.id)) {
+      auditRefused(meta, 'memory_revert', `(busy) ${parsed.data.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A revert of this memory is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // A revert is written as a new revision, so the version it replaces stays in the history and
+    // can be restored the same way; the memory store also never loosens a label or drops a
+    // lesson. So no step-up (like closing a promise); the session, CSRF token and same-origin
+    // checks still apply.
+    insertRequest(
+      res,
+      meta,
+      'memory_revert',
+      parsed.data,
+      `${parsed.data.id} rev ${String(parsed.data.rev)}`,
+    );
+    return true;
+  };
+
   const persona = async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -810,6 +890,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await voicelab(req, res, route, meta)) return;
       if (await backup(req, res, route, meta)) return;
       if (await promises(req, res, route, meta)) return;
+      if (await memories(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -849,6 +930,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/backup/run' ||
         p === '/admin/promises/close' ||
         p === '/admin/promises/drop' ||
+        p === '/admin/memories/revert' ||
         p === '/admin/requests' ||
         p.startsWith('/admin/requests/');
       if (known) sendError(res, 405, 'method_not_allowed', 'method not allowed');

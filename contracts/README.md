@@ -2,7 +2,7 @@
 
 This folder is everything a separate viewer app needs to talk to a yuki-core daemon. The `*.schema.json` files and `openapi.json` are **generated** from the zod schemas in `packages/observability/src/contracts.ts` (`pnpm contracts`); do not edit them by hand.
 
-Contract version: **2.12.0** (also in every schema as `x-contract-version`, in `GET /api/v1/status` as `contractVersion`, and in the `X-Yuki-Contract` response header). Breaking changes bump the major version and are listed in `CHANGELOG.md`; additions bump the minor version, so clients should ignore unknown fields.
+Contract version: **2.13.0** (also in every schema as `x-contract-version`, in `GET /api/v1/status` as `contractVersion`, and in the `X-Yuki-Contract` response header). Breaking changes bump the major version and are listed in `CHANGELOG.md`; additions bump the minor version, so clients should ignore unknown fields.
 
 ## Files
 
@@ -39,6 +39,14 @@ Contract version: **2.12.0** (also in every schema as `x-contract-version`, in `
 | `mind-event.schema.json`                  | `GET /mind/events` items and every SSE `data:` of `GET /mind/stream`.                    |
 | `mind-node-detail.schema.json`            | `GET /mind/nodes/{id}`: one node's history, links, thoughts and runs with cost.          |
 | `thought.schema.json`                     | `GET /mind/thoughts` items.                                                              |
+| `memory-item.schema.json`                 | `GET /memories` items: one memory with its person, label and revision count.             |
+| `memory-detail.schema.json`               | `GET /memories/{id}`: one memory and its revisions, newest first.                        |
+| `memory-revert-params.schema.json`        | `memory_revert` params: the memory id and the revision to restore.                       |
+| `person-summary.schema.json`              | `GET /people` items: a person with outreach, last DM, last message and counts.           |
+| `person-detail.schema.json`               | `GET /people/{id}`: threads, promises, curiosities, facts, mind nodes and recent turns.  |
+| `search-result.schema.json`               | `GET /search`: grouped hits (people, memories, messages, promises, runs, mind nodes).    |
+| `turn-stats.schema.json`                  | `GET /turns/stats`: how many turns match, by kind and outcome, and their cost.           |
+| `activity-log-stats.schema.json`          | `GET /activity-log/stats`: how many lines match, per category.                           |
 
 ## Connecting
 
@@ -52,7 +60,7 @@ Contract version: **2.12.0** (also in every schema as `x-contract-version`, in `
 - JSON bodies use **camelCase**; query parameters use **snake_case** (`run_id`, `after_id`).
 - Times are ISO 8601 UTC (`2026-12-12T10:05:00.000Z`). Cost days (`/costs`) are local days in the daemon's timezone.
 - Lists are **newest first** (reminders: soonest due first; jobs: by name) and return `{ "items": [...], "nextCursor": "…" | null }`. Pass `cursor=<nextCursor>` with the same filters for the next page. Cursors are opaque.
-- Filters: `since` (inclusive), `until` (exclusive), `lane` or `channel` (lane id like `discord:ch:123`, a channel name `general`/`#general`, or a DM name `DM with Morgan`), `person` (`discord:…` or a display name), `outcome` (turns), `level` (minimum; logs), `module`, `run_id`, `event_id`, `category` (activity log), `status` (reminders), `role`/`model` (costs), `q` (case-insensitive text), `limit` (default 50). An unknown or repeated parameter or a bad value → 400 with `issues`.
+- Filters: `since` (inclusive), `until` (exclusive), `lane` or `channel` (lane id like `discord:ch:123`, a channel name `general`/`#general`, or a DM name `DM with Morgan`), `person` (`discord:…` or a display name), `outcome` (turns), `level` (minimum; logs), `module`, `run_id`, `event_id`, `category` and `person` (activity log), `status` (reminders, memories), `kind` (turns, memories), `role`/`model` (costs), `q` (case-insensitive text), `limit` (default 50). An unknown or repeated parameter or a bad value → 400 with `issues`.
 - Ids: run ids are ULID-like strings; `GET /messages/{id}/run` takes a **Discord message id** (or an internal message id). Yuki's message resolves to the run that wrote it; a user's message resolves to the run that answered it.
 
 ## Live log tail
@@ -85,6 +93,11 @@ A `: ping` comment arrives every 15 s. To resume after a disconnect, send `Last-
 3. **Live logs:** the SSE stream with level and module filters.
 4. **Costs:** `GET /costs?since=…`, grouped by `day` and `role`; `budget` holds today's spend and limit.
 5. **Jobs and reminders:** `GET /jobs`, `GET /reminders?status=pending`.
-6. **Deep links:** `/runs/{runId}` and `/messages/{discordMessageId}` (resolve through `GET /messages/{id}/run`). Activity log lines in Discord link to `{viewer_base_url}/runs/{runId}` when the daemon has `observability.viewer_base_url`.
+6. **Memories:** `GET /memories?q=…` (full-text, best match first; without `q` newest first) and `GET /memories/{id}` with its revisions. Reverting one is an admin request `memory_revert` with `{ "id", "rev" }`; the result codes `unknown_memory` (no such memory or revision) and `memory_failed` (the memory store refused it: its code leads the message) are added.
+7. **People:** `GET /people` (the most recent DM first) and `GET /people/{id}`. Ids contain a colon (`discord:…`); encode it or not, both work.
+8. **Search:** `GET /search?q=…&limit=5`: one call, six groups, each hit with `id`, `kind`, `title`, `snippet`, `personName`, `when`, `visibility` (null for people) and `runId`.
+9. **Counts:** `GET /turns/stats` and `GET /activity-log/stats` take the filters of their lists and return totals for filter chips and headers.
+10. **Right now:** `GET /status` → `now`: `running` runs, `lanes` that moved today, `jobRunning`, and `research` (the curiosity a research run is on).
+11. **Deep links:** `/runs/{runId}` and `/messages/{discordMessageId}` (resolve through `GET /messages/{id}/run`). Activity log lines in Discord link to `{viewer_base_url}/runs/{runId}` when the daemon has `observability.viewer_base_url`.
 
 Private content (DMs, private traces) is served to the owner token. The viewer is a single-user, owner-only tool: do not add sharing, do not cache responses on shared storage, and keep it reachable only through a private path you control (VPN, TLS proxy with authentication, SSH tunnel).

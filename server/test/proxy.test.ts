@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.12.0');
+    expect(openapi.info.version).toBe('2.13.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -46,10 +46,32 @@ describe('proxy allowlist', () => {
     expect(matchProxyRoute('/api/v2/turns')).toBeNull();
   });
 
-  it('404 for anything not allowlisted, 405 for non-GET', async () => {
-    expect((await req(h.port, 'GET', '/api/v1/memories', { headers: { cookie } })).status).toBe(
-      404,
+  it('allowlists the memory, people, search and count routes', () => {
+    expect(matchProxyRoute('/api/v1/memories')?.template).toBe('/api/v1/memories');
+    expect(matchProxyRoute('/api/v1/memories/01JMEM_a-1')?.template).toBe('/api/v1/memories/{id}');
+    expect(matchProxyRoute('/api/v1/people')?.template).toBe('/api/v1/people');
+    expect(matchProxyRoute('/api/v1/people/discord:123456789012345678')?.template).toBe(
+      '/api/v1/people/{id}',
     );
+    expect(matchProxyRoute('/api/v1/people/web.owner')?.template).toBe('/api/v1/people/{id}');
+    expect(matchProxyRoute('/api/v1/search')?.template).toBe('/api/v1/search');
+    expect(matchProxyRoute('/api/v1/turns/stats')?.template).toBe('/api/v1/turns/stats');
+    expect(matchProxyRoute('/api/v1/activity-log/stats')?.template).toBe(
+      '/api/v1/activity-log/stats',
+    );
+    // A dot is allowed in a person id only, and never a path of dots.
+    expect(matchProxyRoute('/api/v1/people/..')).toBeNull();
+    expect(matchProxyRoute('/api/v1/people/.')).toBeNull();
+    expect(matchProxyRoute('/api/v1/people/a/b')).toBeNull();
+    expect(matchProxyRoute('/api/v1/people/a%2Fb')).toBeNull();
+    expect(matchProxyRoute(`/api/v1/people/${'a'.repeat(101)}`)).toBeNull();
+    expect(matchProxyRoute('/api/v1/memories/a.b')).toBeNull();
+    expect(matchProxyRoute('/api/v1/memories/a/revisions')).toBeNull();
+    expect(matchProxyRoute('/api/v1/search/x')).toBeNull();
+  });
+
+  it('404 for anything not allowlisted, 405 for non-GET', async () => {
+    expect((await req(h.port, 'GET', '/api/v1/secrets', { headers: { cookie } })).status).toBe(404);
     expect((await req(h.port, 'GET', '/api/v1/runs/x/y/z', { headers: { cookie } })).status).toBe(
       404,
     );
@@ -181,6 +203,34 @@ describe('proxy forwarding', () => {
       405,
     );
     expect((await req(h.port, 'GET', '/api/v1/promises')).status).toBe(401);
+  });
+
+  it.each([
+    '/api/v1/memories?q=tide&kind=lesson&person=Morgan&status=open&limit=50',
+    '/api/v1/memories/01JMEM0000000000000000001',
+    '/api/v1/people',
+    '/api/v1/people/discord:123456789012345678',
+    '/api/v1/search?q=tide&limit=5',
+    '/api/v1/turns/stats?kind=chat&since=2026-12-01T00:00:00.000Z',
+    '/api/v1/activity-log/stats?person=Morgan&category=memory',
+  ])('proxies %s with its query and passes the 404 of an older core through', async (path) => {
+    h.setUpstream(() => Response.json({ ok: true }));
+    const r = await req(h.port, 'GET', path, { headers: { cookie } });
+    expect(r.status).toBe(200);
+    expect(r.json()).toEqual({ ok: true });
+    expect(h.fetchCalls[0]?.url).toBe(`http://core.test:8787${path}`);
+    expect((h.fetchCalls[0]?.init?.headers as Record<string, string>).authorization).toBe(
+      `Bearer ${API_TOKEN}`,
+    );
+
+    h.setUpstream(() =>
+      Response.json({ error: { code: 'not_found', message: 'not found' } }, { status: 404 }),
+    );
+    const old = await req(h.port, 'GET', path, { headers: { cookie } });
+    expect(old.status).toBe(404);
+    expect(old.json()).toEqual({ error: { code: 'not_found', message: 'not found' } });
+    expect((await req(h.port, 'POST', path, { headers: { cookie } })).status).toBe(405);
+    expect((await req(h.port, 'GET', path)).status).toBe(401);
   });
 
   it('proxies the mind routes with their query and passes the 404 of an older core through', async () => {

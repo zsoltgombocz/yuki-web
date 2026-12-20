@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.12.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.13.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
  * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`, and the
  * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them), and
- * `promise-action-params.schema.json` (`promise_close` / `promise_drop`). A test
+ * `promise-action-params.schema.json` (`promise_close` / `promise_drop`) and
+ * `memory-revert-params.schema.json` (`memory_revert`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -29,6 +30,10 @@ export const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 export const VOICELAB_LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
 /** A promise id as `promise_close` / `promise_drop` take it. */
 export const PROMISE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A memory id as `memory_revert` takes it. */
+export const MEMORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Highest revision number a `memory_revert` may name. */
+export const MEMORY_MAX_REV = 1_000_000;
 /** A voicelab variant id. */
 export const VOICELAB_VARIANT_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 /** Most variants in one voicelab run. */
@@ -91,6 +96,7 @@ export const adminActionSchema = z.enum([
   'backup_run',
   'promise_close',
   'promise_drop',
+  'memory_revert',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -128,6 +134,8 @@ export const adminResultCodeSchema = z.enum([
   'backup_failed',
   'unknown_promise',
   'promise_failed',
+  'unknown_memory',
+  'memory_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -281,3 +289,15 @@ export const promiseActionParamsSchema = z.strictObject({
   id: z.string().regex(PROMISE_ID),
 });
 export type PromiseActionParams = z.infer<typeof promiseActionParamsSchema>;
+
+/**
+ * `memory_revert` params: the memory and the revision to restore. Root answers `unknown_memory`
+ * when there is no such memory or revision and `memory_failed` when the memory store refuses it
+ * (its own code leads the message, e.g. `rewrite_loses_lessons`). The revert is a new revision,
+ * so nothing is lost, and it does not restart the daemon.
+ */
+export const memoryRevertParamsSchema = z.strictObject({
+  id: z.string().regex(MEMORY_ID),
+  rev: z.number().int().min(1).max(MEMORY_MAX_REV),
+});
+export type MemoryRevertParams = z.infer<typeof memoryRevertParamsSchema>;
