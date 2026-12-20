@@ -12,8 +12,10 @@ import { HeartbeatsPage } from './pages/heartbeats';
 import { JobsPage } from './pages/jobs';
 import { LoginPage, NoAccountPage } from './pages/login';
 import { LogsPage } from './pages/logs';
+import { MemoryPage } from './pages/memory';
 import { MessageRedirectPage } from './pages/message-redirect';
 import { OverviewPage } from './pages/overview';
+import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
 import { PersonaPage } from './pages/persona';
 import { RunDetailPage } from './pages/run-detail';
@@ -72,6 +74,9 @@ export function App() {
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
         <Route path="promises" element={<PromisesPage />} />
+        <Route path="people" element={<PeoplePage />} />
+        <Route path="people/:id" element={<PersonPage />} />
+        <Route path="memory" element={<MemoryPage />} />
         <Route
           path="mind"
           element={

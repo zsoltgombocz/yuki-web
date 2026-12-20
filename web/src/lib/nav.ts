@@ -1,7 +1,6 @@
 /*
  * The console's navigation: grouped as the owner thinks about it (what is happening now, her
- * memory and the people she knows, keeping the system running, her persona). People and Memory
- * are reserved for later and shown disabled.
+ * memory and the people she knows, keeping the system running, her persona).
  */
 
 /** Icon names of the navigation (mapped to components by the sidebar). */
@@ -53,8 +52,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Memory & people',
     items: [
       { to: '/promises', label: 'Promises', icon: 'promise' },
-      { to: '/people', label: 'People', icon: 'people', later: true },
-      { to: '/memory', label: 'Memory', icon: 'memory', later: true },
+      { to: '/people', label: 'People', icon: 'people' },
+      { to: '/memory', label: 'Memory', icon: 'memory' },
     ],
   },
   {

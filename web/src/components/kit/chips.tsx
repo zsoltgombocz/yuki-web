@@ -165,10 +165,14 @@ export function LaneChip({ lane, laneName }: { lane: string | null; laneName: st
   );
 }
 
-/** A mind node: its type's colour dot and title. Opens the Mind page. */
-export function NodeChip({ title, type }: { title: string; type: string }) {
+/** A mind node: its type's colour dot and title. Opens the Mind page (with the node selected). */
+export function NodeChip({ title, type, id }: { title: string; type: string; id?: string }) {
   return (
-    <ChipBody to="/mind" title={title} label={`Mind ${type}: ${title}`}>
+    <ChipBody
+      to={id !== undefined ? `/mind?node=${encodeURIComponent(id)}` : '/mind'}
+      title={title}
+      label={`Mind ${type}: ${title}`}
+    >
       <span className={`y-dot ${TYPE_STYLE_CLASS[type] ?? 'bg-cat-note'}`} aria-hidden="true" />
       <span>{title}</span>
     </ChipBody>

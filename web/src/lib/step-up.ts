@@ -92,6 +92,7 @@ const DONE_LABEL: Record<string, string> = {
   backup_run: 'Backup started',
   promise_close: 'Closed',
   promise_drop: 'Dropped',
+  memory_revert: 'Reverted',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -106,7 +107,25 @@ const WAITING_LABEL: Record<string, string> = {
   backup_run: 'starting the backup',
   promise_close: 'closing the promise',
   promise_drop: 'dropping the promise',
+  memory_revert: 'reverting the memory',
 };
+
+/** What the owner reads when the memory store refuses to drop a statement of a lesson. */
+export const LESSONS_REFUSAL = 'Lessons only grow: this version would drop a statement.';
+
+/**
+ * Whether a request is a `memory_revert` refused because the older version leaves out a lesson
+ * statement (the memory store's code, `rewrite_loses_lessons`, leads the result's message).
+ */
+export function isLessonsRefusal(
+  r: Pick<AdminRequest, 'action' | 'result'> | null | undefined,
+): boolean {
+  return (
+    r?.action === 'memory_revert' &&
+    r.result?.code === 'memory_failed' &&
+    r.result.message.trimStart().startsWith('rewrite_loses_lessons')
+  );
+}
 
 /** The status line of a request: its tone, a short title and a muted detail. */
 export interface RequestBanner {
@@ -151,6 +170,7 @@ export function requestBanner(
         detail: message !== '' ? message : 'The server did not pick it up in time. Try again.',
       };
     case 'refused':
+      if (isLessonsRefusal(r)) return { tone: 'bad', title: 'Refused', detail: LESSONS_REFUSAL };
       return { tone: 'bad', title: `Refused${reason(r)}`, detail: message };
     case 'failed':
       return {

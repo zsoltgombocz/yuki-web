@@ -1,0 +1,256 @@
+import { useQuery } from '@tanstack/react-query';
+import { PersonChip } from '../components/kit/chips';
+import { SearchBox, Select } from '../components/kit/controls';
+import { DataTable, LoadOlder, TableMessage, type Column } from '../components/kit/data-table';
+import { DetailDrawer } from '../components/kit/drawer';
+import { RelTime } from '../components/kit/rel-time';
+import { StatusBadge } from '../components/kit/status-badge';
+import { MemoryDetailView, memoryStatusTone } from '../components/memory-view';
+import { ErrorState } from '../components/ui';
+import { getJson } from '../lib/api';
+import { isRouteUnsupported, PEOPLE_MEMORY_MIN_CORE } from '../lib/core-support';
+import { useDrawer } from '../lib/drawer';
+import { toApiParams, useUrlFilters } from '../lib/filters';
+import { formatInt } from '../lib/format';
+import {
+  MEMORY_KINDS,
+  MEMORY_STATUSES,
+  memoryApiPath,
+  memoryDetailSchema,
+  memoryItemSchema,
+  memoryKeys,
+  memoryKindLabel,
+  visibilityLabel,
+  type MemoryItem,
+} from '../lib/memories';
+import { usePagedList } from '../lib/paged';
+import { usePersonaName } from '../lib/persona-name';
+import { useNow, usePeopleList } from '../lib/shell-data';
+import { NeedsNewerCore } from './people';
+
+const KEYS = ['q', 'kind', 'person', 'status'] as const;
+
+function columns(now: number, compact: boolean): Column<MemoryItem>[] {
+  const all: (Column<MemoryItem> & { wide?: boolean })[] = [
+    {
+      key: 'kind',
+      header: 'Kind',
+      cell: (m) => (
+        <span className="y-badge" data-tone="quiet">
+          {memoryKindLabel(m.kind)}
+        </span>
+      ),
+    },
+    {
+      key: 'person',
+      header: 'Person',
+      cell: (m) =>
+        m.personId === null ? (
+          <span className="text-subtle">—</span>
+        ) : (
+          <PersonChip
+            id={m.personId}
+            name={m.personName ?? m.personId}
+            to={`/people?person=${encodeURIComponent(m.personId)}`}
+          />
+        ),
+    },
+    {
+      key: 'content',
+      header: 'Memory',
+      cell: (m) => (
+        <div className="max-w-[30rem] min-w-56 text-[12.5px] leading-snug">
+          {m.title !== null && m.title.trim() !== '' && (
+            <div className="truncate font-medium">{m.title}</div>
+          )}
+          <div className="line-clamp-2 break-words text-muted">{m.content}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (m) => <StatusBadge tone={memoryStatusTone(m.status)} label={m.status} />,
+    },
+    {
+      key: 'updated',
+      header: 'Updated',
+      sortValue: (m) => Date.parse(m.updatedAt),
+      cell: (m) => <RelTime iso={m.updatedAt} now={now} className="text-muted" />,
+    },
+    {
+      key: 'revisions',
+      header: 'Revisions',
+      align: 'right',
+      wide: true,
+      sortValue: (m) => m.revisions,
+      cell: (m) => (
+        <span className={`tabular-nums ${m.revisions === 0 ? 'text-subtle' : ''}`}>
+          {formatInt(m.revisions)}
+        </span>
+      ),
+    },
+    {
+      key: 'visibility',
+      header: 'Visibility',
+      wide: true,
+      cell: (m) => <span className="text-[12px] text-muted">{visibilityLabel(m.visibility)}</span>,
+    },
+  ];
+  return all.filter((c) => !compact || c.wide !== true);
+}
+
+/** One memory in the drawer (`?memory=`). */
+function MemoryPanel({ id, now }: { id: string; now: number }) {
+  const q = useQuery({
+    queryKey: memoryKeys.detail(id),
+    queryFn: ({ signal }) => getJson(memoryApiPath(id), memoryDetailSchema, {}, signal),
+    retry: false,
+  });
+  if (q.isPending)
+    return (
+      <div className="flex flex-col gap-3" aria-label="Loading the memory">
+        <div className="y-skeleton h-6 w-1/2" />
+        <div className="y-skeleton h-24 w-full" />
+        <div className="y-skeleton h-40 w-full" />
+      </div>
+    );
+  if (q.isError)
+    return isRouteUnsupported(q.error) ? (
+      <p className="text-[13px] text-muted">
+        No such memory, or this core cannot show memories (they need {PEOPLE_MEMORY_MIN_CORE}).
+      </p>
+    ) : (
+      <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+    );
+  return <MemoryDetailView detail={q.data} now={now} />;
+}
+
+/**
+ * Memory: what Yuki remembers, searchable (best match first) and filtered by kind, person and
+ * status. A row opens the memory in the drawer (its own URL: `?memory=`) with its full text and
+ * its history, where an older version can be restored.
+ */
+export function MemoryPage() {
+  const name = usePersonaName();
+  const now = useNow();
+  const drawer = useDrawer('memory');
+  const { filters, setFilters } = useUrlFilters(KEYS);
+  const people = usePeopleList();
+  const list = usePagedList('/api/v1/memories', memoryItemSchema, {
+    ...toApiParams(filters, KEYS),
+    limit: 50,
+  });
+  const unsupported = list.isError && isRouteUnsupported(list.error);
+  const compact = drawer.openId !== null;
+  const personOptions = [
+    { value: '', label: 'Anyone' },
+    ...(people.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
+  ];
+  if (filters.person !== '' && !personOptions.some((o) => o.value === filters.person))
+    personOptions.push({ value: filters.person, label: filters.person });
+
+  return (
+    <div
+      className={`grid gap-5 ${compact ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,560px)]' : ''}`}
+    >
+      <div className="flex min-w-0 flex-col gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight">Memory</h1>
+          <p className="mt-0.5 text-[13px] text-muted">
+            {filters.q !== ''
+              ? 'Best matches first'
+              : `What ${name} remembers, the latest change first`}
+            {list.items.length > 0 &&
+              ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown`}
+          </p>
+        </div>
+        {unsupported ? (
+          <NeedsNewerCore what="The Memory page" />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchBox
+                label="Search memories"
+                placeholder="Search memories…"
+                value={filters.q}
+                className="w-72"
+                onChange={(q) => {
+                  setFilters({ q });
+                }}
+              />
+              <Select
+                label="Kind"
+                value={filters.kind}
+                options={[
+                  { value: '', label: 'Any kind' },
+                  ...MEMORY_KINDS.map((k) => ({ value: k, label: memoryKindLabel(k) })),
+                ]}
+                onChange={(kind) => {
+                  setFilters({ kind });
+                }}
+              />
+              <Select
+                label="Person"
+                value={filters.person}
+                options={personOptions}
+                onChange={(person) => {
+                  setFilters({ person });
+                }}
+              />
+              <Select
+                label="Status"
+                value={filters.status}
+                options={[
+                  { value: '', label: 'Any status' },
+                  ...MEMORY_STATUSES.map((s) => ({ value: s, label: s })),
+                ]}
+                onChange={(status) => {
+                  setFilters({ status });
+                }}
+              />
+            </div>
+            <div className="y-card overflow-hidden">
+              <DataTable
+                rows={list.items}
+                columns={columns(now, compact)}
+                rowKey={(m) => m.id}
+                rowLabel={(m) => `${memoryKindLabel(m.kind)}: ${m.title ?? m.content.slice(0, 80)}`}
+                onOpen={(m) => {
+                  drawer.open(m.id);
+                }}
+                selectedKey={drawer.openId}
+                now={now}
+                state={{
+                  loading: list.isPending,
+                  error: list.error,
+                  onRetry: () => void list.refetch(),
+                }}
+                empty={
+                  <TableMessage
+                    icon="empty"
+                    title="No memories match"
+                    text="Try another search or fewer filters."
+                  />
+                }
+                caption="Memories"
+              />
+              <LoadOlder
+                hasMore={list.hasNextPage}
+                loading={list.isFetchingNextPage}
+                onLoad={() => void list.fetchNextPage()}
+                shown={list.items.length}
+                noun="memories"
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {drawer.openId !== null && (
+        <DetailDrawer label={`Memory ${drawer.openId}`} onClose={drawer.close}>
+          <MemoryPanel id={drawer.openId} now={now} />
+        </DetailDrawer>
+      )}
+    </div>
+  );
+}

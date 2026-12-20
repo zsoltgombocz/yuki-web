@@ -4,6 +4,7 @@ import { ApiError, getJson } from './api';
 import { backupKeys, backupStatusSchema } from './backup';
 import { browserClock, type Clock } from './clock';
 import { isMindUnsupported, mindGraphSchema, mindKeys } from './mind';
+import { peopleKeys, personListSchema } from './people';
 import { openPromiseListSchema, promiseKeys } from './promises';
 import { releaseKeys, releasesSchema } from './releases';
 import type { People } from './runs';
@@ -64,21 +65,33 @@ export function useMindGraph() {
   });
 }
 
+/** `GET /api/v1/people` (contract 2.13.0), shared with the People page and the person filters. */
+export function usePeopleList() {
+  return useQuery({
+    queryKey: peopleKeys.list,
+    queryFn: ({ signal }) => getJson('/api/v1/people', personListSchema, {}, signal),
+    refetchInterval: SHELL_REFRESH_MS,
+    retry,
+  });
+}
+
 /**
- * Person ids to display names, from what the core already reports: the mind graph's people and
- * the people promises were made to. Runs only carry person ids, so chips fall back to the DM lane
+ * Person ids to display names, from what the core reports: its people list (contract 2.13.0),
+ * the mind graph's people and the people promises were made to. Chips fall back to the DM lane
  * name or the bare id for anyone not listed here.
  */
 export function usePeople(): People {
   const graph = useMindGraph();
   const promises = usePromiseList();
+  const list = usePeopleList();
   return useMemo(() => {
     const m = new Map<string, string>();
     for (const p of graph.data?.people ?? []) if (p.name.trim() !== '') m.set(p.id, p.name);
     for (const p of promises.data?.items ?? [])
       if (p.person !== null && p.person.name.trim() !== '') m.set(p.person.id, p.person.name);
+    for (const p of list.data?.items ?? []) if (p.name.trim() !== '') m.set(p.id, p.name);
     return m;
-  }, [graph.data, promises.data]);
+  }, [graph.data, promises.data, list.data]);
 }
 
 /** The current time, re-read every `everyMs` so relative times stay fresh. */

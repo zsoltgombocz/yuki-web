@@ -39,6 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   backup_run: 'Backup',
   promise_close: 'Promise closed',
   promise_drop: 'Promise dropped',
+  memory_revert: 'Memory reverted',
 };
 
 /** A readable name for an admin action. */
@@ -88,7 +89,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                     ? 'Waiting for the server to start the backup (usually within seconds).'
                     : request.action === 'promise_close' || request.action === 'promise_drop'
                       ? 'Waiting for the server to update the promise (usually within seconds).'
-                      : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                      : request.action === 'memory_revert'
+                        ? 'Waiting for the server to revert the memory (usually within seconds).'
+                        : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && request.status !== 'pending' && (
@@ -105,7 +108,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('voicelab_') &&
             !r.action.startsWith('persona_epoch_') &&
             r.action !== 'backup_run' &&
-            !r.action.startsWith('promise_') && (
+            !r.action.startsWith('promise_') &&
+            r.action !== 'memory_revert' && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
                   <p>

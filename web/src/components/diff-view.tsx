@@ -56,11 +56,14 @@ export function FileDiffView({
   before,
   after,
   defaultLayout = 'split',
+  labels = { before: 'Live', after: 'Your edit' },
 }: {
   name: string;
   before: string | null;
   after: string | null;
   defaultLayout?: Layout;
+  /** The headings of the two sides (a persona edit: live and yours; a memory: two versions). */
+  labels?: { before: string; after: string };
 }) {
   const [layout, setLayout] = useState<Layout>(defaultLayout);
   const diff = unifiedDiff(before ?? '', after ?? '');
@@ -104,14 +107,14 @@ export function FileDiffView({
             <thead>
               <tr className="text-left text-[11px] text-muted">
                 <th scope="col" colSpan={3} className="border-b border-line px-3 py-1 font-normal">
-                  Live
+                  {labels.before}
                 </th>
                 <th
                   scope="col"
                   colSpan={3}
                   className="border-b border-l border-line px-3 py-1 font-normal"
                 >
-                  Your edit
+                  {labels.after}
                 </th>
               </tr>
             </thead>

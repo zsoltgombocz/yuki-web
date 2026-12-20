@@ -1,26 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { HeartbeatBalanceNotice } from '../components/heartbeat-balance';
-import { RequestOutcome, useAdminRequest } from '../components/admin-requests';
 import { SearchBox } from '../components/kit/controls';
 import { TableMessage } from '../components/kit/data-table';
 import { StatusBadge } from '../components/kit/status-badge';
-import { PromiseRow, type PromiseRowState } from '../components/promises-view';
-import { SendingBanner } from '../components/request-status';
+import { PromiseItem, type Filed } from '../components/promise-item';
 import { ErrorState } from '../components/ui';
-import { getJson, postJson } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { adminRequestListSchema, createdSchema, isOpenRequest } from '../lib/persona';
+import { getJson } from '../lib/api';
+import { adminRequestListSchema, isOpenRequest } from '../lib/persona';
 import { usePersonaName, useStatus } from '../lib/persona-name';
 import { personaKeys } from '../lib/persona-queries';
 import {
   groupPromises,
   isPromisesUnsupported,
   openPromiseListSchema,
-  promiseActionPath,
   promiseKeys,
-  type OpenPromise,
-  type PromiseAction,
   type PromiseGroup,
 } from '../lib/promises';
 import { useNow } from '../lib/shell-data';
@@ -28,96 +23,6 @@ import { relativeTime } from '../lib/time';
 
 /** How often the list is re-read on its own. */
 const REFRESH_MS = 60_000;
-
-/** A request filed on this page for one promise. */
-interface Filed {
-  promiseId: string;
-  requestId: string;
-  /** The promise's text, to name it after it left the list. */
-  content: string;
-}
-
-/**
- * Follows one filed request until root answered, shows its outcome, and then re-reads the
- * promise list (a closed or dropped promise leaves it).
- */
-function FiledOutcome({ requestId }: { requestId: string }) {
-  const qc = useQueryClient();
-  const request = useAdminRequest(requestId);
-  const done = request.data !== undefined && !isOpenRequest(request.data);
-  const handled = useRef(false);
-  useEffect(() => {
-    if (!done || handled.current) return;
-    handled.current = true;
-    void qc.invalidateQueries({ queryKey: promiseKeys.list });
-    void qc.invalidateQueries({ queryKey: personaKeys.requests });
-  }, [done, qc]);
-  if (request.isError)
-    return <ErrorState error={request.error} onRetry={() => void request.refetch()} />;
-  if (request.data === undefined) return <SendingBanner />;
-  return <RequestOutcome request={request.data} />;
-}
-
-/** A promise row with its Close / Drop requests. */
-function PromiseItem({
-  promise,
-  now,
-  name,
-  filed,
-  onFiled,
-}: {
-  promise: OpenPromise;
-  now: number;
-  name: string;
-  filed: Filed | undefined;
-  onFiled: (f: Filed) => void;
-}) {
-  const auth = useAuth();
-  const qc = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
-  const request = useAdminRequest(filed?.requestId ?? null);
-  const send = useMutation({
-    mutationFn: (action: PromiseAction) =>
-      postJson(promiseActionPath(action), { id: promise.id }, createdSchema, auth.csrfToken),
-    onSuccess: ({ id }) => {
-      setConfirming(false);
-      onFiled({ promiseId: promise.id, requestId: id, content: promise.content });
-      void qc.invalidateQueries({ queryKey: personaKeys.requests });
-    },
-  });
-  const waiting =
-    filed !== undefined && (request.data === undefined || isOpenRequest(request.data));
-  const state: PromiseRowState =
-    send.isPending || waiting ? 'busy' : confirming ? 'confirm_drop' : 'idle';
-  return (
-    <PromiseRow
-      promise={promise}
-      now={now}
-      name={name}
-      state={state}
-      outcome={
-        send.isError ? (
-          <ErrorState error={send.error} />
-        ) : filed !== undefined ? (
-          <FiledOutcome requestId={filed.requestId} />
-        ) : undefined
-      }
-      onClose={() => {
-        send.mutate('close');
-      }}
-      onDrop={() => {
-        send.reset();
-        setConfirming(true);
-      }}
-      onConfirmDrop={() => {
-        send.mutate('drop');
-      }}
-      onCancelDrop={() => {
-        setConfirming(false);
-      }}
-    />
-  );
-}
 
 const GROUPS: { key: PromiseGroup; title: string; sub: string; dot: string }[] = [
   {
@@ -229,7 +134,9 @@ export function PromisesPage() {
   const status = useStatus();
   const now = useNow();
   const [filed, setFiled] = useState<Filed[]>([]);
-  const [query, setQuery] = useState('');
+  // The search starts from `?q=` (the global search opens a promise this way).
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(() => params.get('q') ?? '');
   const list = useQuery({
     queryKey: promiseKeys.list,
     queryFn: ({ signal }) => getJson('/api/v1/promises', openPromiseListSchema, {}, signal),

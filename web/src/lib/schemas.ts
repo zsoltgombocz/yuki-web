@@ -21,6 +21,8 @@ export const turnSummarySchema = z.object({
   lane: nullableString,
   laneName: z.string(),
   person: nullableString,
+  /** The person's display name, when the core knows it (contract 2.13.0; absent on an older core). */
+  personName: nullableString.optional(),
   outcome: z.string(),
   models: z.array(z.string()),
   fallback: z.boolean(),
@@ -356,6 +358,29 @@ export const statusSchema = z.object({
       total: z.number(),
       counts: z.record(z.string(), z.number()),
       dominant: z.object({ kind: z.string(), percent: z.number() }).nullable(),
+    })
+    .optional(),
+  /**
+   * What is going on right now (contract 2.13.0; absent on an older core): runs in flight, lanes
+   * that moved in the last day with their last message, the background job running and the
+   * curiosity a research run is on.
+   */
+  now: z
+    .object({
+      running: z.array(
+        z.object({
+          runId: z.string(),
+          lane: nullableString,
+          laneName: z.string(),
+          kind: z.string(),
+          since: z.string(),
+        }),
+      ),
+      lanes: z.array(
+        z.object({ lane: z.string(), laneName: z.string(), lastMessageAt: z.string() }),
+      ),
+      jobRunning: nullableString,
+      research: z.object({ nodeId: z.string(), title: z.string() }).nullable(),
     })
     .optional(),
 });
