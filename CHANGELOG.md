@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, global search, names on runs, right now and the counts need yuki-core 0.11.0 (contract 2.13.0) and hide or explain themselves on an older core.
+
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, the global search, the
 counts, the promises' runs and recently done list, and the spend by origin and inner-life cap need
 yuki-core 0.11.0 (contract 2.13.0).
@@ -454,7 +458,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.3...v0.8.0
 [0.7.3]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.1...v0.7.2
