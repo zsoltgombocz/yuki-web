@@ -1,0 +1,636 @@
+/*
+ * The console's design tokens: one visual language with the Mind page. Dark first (deep blue-black
+ * surfaces, glass overlays, the violet accent), with a light theme of neutral greys and the same
+ * accent. Every colour a page uses comes from these variables, so both themes stay in step.
+ *
+ * Tailwind names (bg-surface, text-muted, border-line, text-ok-fg, …) map onto the variables, so a
+ * class switches with the theme without a `dark:` twin.
+ */
+
+:root {
+  --y-bg: #f4f5f8;
+  --y-surface: #ffffff;
+  --y-raised: #f8f9fb;
+  --y-sunken: #eef0f4;
+  --y-overlay: rgb(255 255 255 / 0.86);
+  --y-border: #e3e5eb;
+  --y-border-strong: #d3d6de;
+  --y-text: #14161f;
+  --y-muted: #5b6178;
+  --y-subtle: #8a90a6;
+  --y-accent: #8b7cf6;
+  --y-accent-fg: #5b4bd6;
+  --y-accent-soft: rgb(139 124 246 / 0.12);
+  --y-control: #ffffff;
+  --y-control-hover: #f4f5f8;
+  --y-hover: rgb(20 22 31 / 0.035);
+  --y-selected: rgb(139 124 246 / 0.1);
+  --y-ok: #4ade80;
+  --y-ok-fg: #15803d;
+  --y-warn: #f5b83d;
+  --y-warn-fg: #b45309;
+  --y-bad: #f87171;
+  --y-bad-fg: #dc2626;
+  --y-run: #8b7cf6;
+  --y-run-fg: #6d5ce8;
+  --y-quiet: #8a90a6;
+  --y-quiet-fg: #5b6178;
+  --y-shadow: 0 1px 2px rgb(20 22 31 / 0.05);
+}
+
+html.dark {
+  --y-bg: #0a0b10;
+  --y-surface: #12141c;
+  --y-raised: #171a24;
+  --y-sunken: #0d0e14;
+  --y-overlay: rgb(20 22 32 / 0.72);
+  --y-border: rgb(255 255 255 / 0.06);
+  --y-border-strong: rgb(255 255 255 / 0.12);
+  --y-text: #e6e8f0;
+  --y-muted: #8a90a6;
+  --y-subtle: #5b6178;
+  --y-accent: #8b7cf6;
+  --y-accent-fg: #b4a9ff;
+  --y-accent-soft: rgb(139 124 246 / 0.16);
+  --y-control: rgb(255 255 255 / 0.04);
+  --y-control-hover: rgb(255 255 255 / 0.07);
+  --y-hover: rgb(255 255 255 / 0.025);
+  --y-selected: rgb(139 124 246 / 0.12);
+  --y-ok-fg: #4ade80;
+  --y-warn-fg: #f5b83d;
+  --y-bad-fg: #f87171;
+  --y-run-fg: #b4a9ff;
+  --y-quiet-fg: #8a90a6;
+  --y-shadow: none;
+}
+
+@theme inline {
+  --color-canvas: var(--y-bg);
+  --color-surface: var(--y-surface);
+  --color-raised: var(--y-raised);
+  --color-sunken: var(--y-sunken);
+  --color-overlay: var(--y-overlay);
+  --color-line: var(--y-border);
+  --color-line-strong: var(--y-border-strong);
+  --color-fg: var(--y-text);
+  --color-muted: var(--y-muted);
+  --color-subtle: var(--y-subtle);
+  --color-brand: var(--y-accent);
+  --color-brand-fg: var(--y-accent-fg);
+  --color-brand-soft: var(--y-accent-soft);
+  --color-control: var(--y-control);
+  --color-control-hover: var(--y-control-hover);
+  --color-hover: var(--y-hover);
+  --color-selected: var(--y-selected);
+  --color-ok: var(--y-ok);
+  --color-ok-fg: var(--y-ok-fg);
+  --color-warn: var(--y-warn);
+  --color-warn-fg: var(--y-warn-fg);
+  --color-bad: var(--y-bad);
+  --color-bad-fg: var(--y-bad-fg);
+  --color-run: var(--y-run);
+  --color-run-fg: var(--y-run-fg);
+  --color-quiet: var(--y-quiet);
+  --color-quiet-fg: var(--y-quiet-fg);
+  /* Node-type colours shared with the Mind page. */
+  --color-cat-curiosity: #f5b83d;
+  --color-cat-opinion: #9b8cff;
+  --color-cat-project: #4fd1e8;
+  --color-cat-habit: #4ade80;
+  --color-cat-spark: #f472b6;
+  --color-cat-note: #94a3b8;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Shared components (see the component sheet): badges, chips, controls, tables, drawers.     */
+/* ------------------------------------------------------------------------------------------ */
+
+@layer components {
+  .y-card {
+    @apply rounded-xl border border-line bg-surface;
+    box-shadow: var(--y-shadow);
+  }
+  .y-card-title {
+    @apply text-[13px] font-semibold text-fg;
+  }
+  .y-section-label {
+    @apply text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
+  }
+  .y-link {
+    @apply font-medium text-brand-fg hover:underline;
+  }
+  .y-num {
+    @apply tabular-nums;
+  }
+  .y-mono {
+    @apply font-mono text-[12px];
+  }
+
+  /* Status badge: one of five meanings, a dot and a word on a tinted pill. */
+  .y-badge {
+    --c: var(--y-quiet);
+    --c-fg: var(--y-quiet-fg);
+    @apply inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-full border px-2 text-[12px] leading-none font-medium whitespace-nowrap;
+    color: var(--c-fg);
+    border-color: color-mix(in srgb, var(--c) 32%, transparent);
+    background: color-mix(in srgb, var(--c) 12%, transparent);
+  }
+  .y-badge::before {
+    content: '';
+    @apply size-1.5 shrink-0 rounded-full;
+    background: var(--c);
+  }
+  .y-badge[data-tone='ok'] {
+    --c: var(--y-ok);
+    --c-fg: var(--y-ok-fg);
+  }
+  .y-badge[data-tone='warn'] {
+    --c: var(--y-warn);
+    --c-fg: var(--y-warn-fg);
+  }
+  .y-badge[data-tone='bad'] {
+    --c: var(--y-bad);
+    --c-fg: var(--y-bad-fg);
+  }
+  .y-badge[data-tone='run'] {
+    --c: var(--y-run);
+    --c-fg: var(--y-run-fg);
+  }
+  .y-badge[data-tone='run']::before {
+    animation: y-pulse 1.6s ease-in-out infinite;
+  }
+  .y-badge[data-dot='false']::before {
+    display: none;
+  }
+
+  /* A count or word in the sidebar or a tile ("1", "new", "later"). */
+  .y-pill {
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold;
+  }
+  .y-pill[data-tone='warn'] {
+    @apply bg-warn text-[#1a1306];
+  }
+  .y-pill[data-tone='bad'] {
+    @apply bg-bad text-[#1f0a0a];
+  }
+  .y-pill[data-tone='new'] {
+    @apply bg-brand text-white;
+  }
+  .y-pill[data-tone='later'] {
+    @apply border border-line font-medium text-subtle;
+  }
+
+  /* Entity chip: a person, run, lane, mind node, promise or job, the same way everywhere. */
+  .y-chip {
+    @apply inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line bg-control px-1.5 text-[12px] leading-none font-medium text-fg transition-colors duration-150;
+  }
+  .y-chip > span:last-child {
+    @apply truncate;
+  }
+  a.y-chip:hover,
+  button.y-chip:hover {
+    @apply border-line-strong bg-control-hover;
+  }
+  .y-chip[data-mono='true'] {
+    @apply font-mono text-[11.5px] tracking-tight;
+  }
+  .y-chip-icon {
+    @apply size-3.5 shrink-0 text-muted;
+  }
+  .y-dot {
+    @apply inline-block size-2 shrink-0 rounded-full;
+  }
+  .y-avatar {
+    @apply inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white;
+  }
+  .y-avatar[data-size='md'] {
+    @apply size-7 text-[12px];
+  }
+  .y-avatar[data-hue='0'] {
+    @apply bg-[#8b7cf6];
+  }
+  .y-avatar[data-hue='1'] {
+    @apply bg-[#2dd4bf];
+  }
+  .y-avatar[data-hue='2'] {
+    @apply bg-[#f472b6];
+  }
+  .y-avatar[data-hue='3'] {
+    @apply bg-[#f59e0b];
+  }
+  .y-avatar[data-hue='4'] {
+    @apply bg-[#38bdf8];
+  }
+  .y-avatar[data-hue='5'] {
+    @apply bg-[#22c55e];
+  }
+
+  /* A preview card that opens on hover or keyboard focus of its trigger (no script needed). */
+  .y-hover {
+    @apply relative inline-flex max-w-full min-w-0;
+  }
+  .y-hover-card {
+    @apply invisible absolute top-full left-0 z-40 mt-1.5 w-72 rounded-xl border border-line bg-raised p-3 text-[12px] text-fg opacity-0 shadow-xl transition-opacity duration-150;
+  }
+  .y-hover:hover > .y-hover-card,
+  .y-hover:focus-within > .y-hover-card {
+    @apply visible opacity-100 delay-300;
+  }
+
+  /* Controls: 36px tall, 8px corners, a faint fill, a violet focus ring. */
+  .y-control {
+    @apply h-9 rounded-lg border border-line bg-control text-[13px] text-fg shadow-none transition-colors duration-200 hover:border-line-strong hover:bg-control-hover;
+  }
+  .y-control:focus,
+  .y-control:focus-visible {
+    @apply border-brand ring-3 ring-brand/25 outline-none;
+  }
+  .y-select {
+    @apply cursor-pointer appearance-none py-0 pr-8 pl-3;
+  }
+  .y-select option {
+    @apply bg-surface text-fg;
+  }
+  .y-select-chevron {
+    @apply pointer-events-none absolute right-2.5 size-3.5 rotate-90 text-muted;
+  }
+  .y-search {
+    @apply w-full py-0 pr-9 pl-8 placeholder:text-subtle;
+  }
+  .y-kbd {
+    @apply pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-line bg-control px-1 font-mono text-[11px] leading-none text-muted;
+  }
+  .y-segmented {
+    @apply inline-flex h-9 items-center gap-0.5 rounded-lg border border-line bg-control p-[3px];
+  }
+  .y-segment {
+    @apply inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted transition-colors duration-200 hover:text-fg;
+  }
+  .y-segment:focus-visible {
+    @apply ring-2 ring-brand/60 outline-none;
+  }
+  .y-segment[aria-checked='true'],
+  .y-segment[aria-selected='true'],
+  .y-segment[aria-pressed='true'] {
+    @apply bg-control-hover text-fg shadow-xs;
+  }
+  .y-btn {
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .y-btn[data-size='sm'] {
+    @apply h-8 px-2.5 text-[12.5px];
+  }
+  .y-btn[data-variant='primary'] {
+    @apply border-brand bg-brand text-white hover:bg-[#7a6af0];
+  }
+  .y-btn[data-variant='ghost'] {
+    @apply border-transparent bg-transparent text-muted hover:bg-control-hover hover:text-fg;
+  }
+  .y-btn[data-variant='danger'] {
+    @apply border-bad/40 bg-bad/10 text-bad-fg hover:bg-bad/20;
+  }
+  .y-icon-btn {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-control text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;
+  }
+  .y-icon-btn[data-size='sm'] {
+    @apply size-8;
+  }
+
+  /* Removable filter chip and the dashed "+ Filter" button. */
+  .y-filter-chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft pr-1 pl-3 text-[12.5px] text-fg;
+  }
+  .y-filter-chip b {
+    @apply font-medium text-brand-fg;
+  }
+  .y-filter-chip button {
+    @apply inline-flex size-6 items-center justify-center rounded-full text-muted hover:bg-control-hover hover:text-fg;
+  }
+  .y-filter-add {
+    @apply inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-line-strong px-3 text-[12.5px] text-muted hover:text-fg;
+  }
+  .y-menu {
+    @apply absolute z-40 mt-1.5 min-w-52 rounded-xl border border-line bg-raised p-1.5 text-[13px] shadow-xl;
+  }
+  .y-menu-item {
+    @apply flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-fg hover:bg-control-hover;
+  }
+
+  /* Data table: sticky header, whole-row click with a hover state and a violet bar on selection. */
+  .y-table {
+    @apply w-full border-separate border-spacing-0 text-left text-[13px];
+  }
+  .y-table thead th {
+    @apply sticky top-0 z-[1] border-b border-line bg-raised px-3 py-2.5 text-[12px] font-medium whitespace-nowrap text-muted;
+  }
+  .y-table thead th:first-child {
+    @apply pl-4;
+  }
+  .y-table tbody td {
+    @apply border-b border-line px-3 py-2.5 align-middle;
+  }
+  .y-table[data-density='dense'] tbody td {
+    @apply py-1.5;
+  }
+  .y-table tbody td:first-child {
+    @apply pl-4;
+  }
+  .y-table tbody tr[data-clickable='true'] {
+    @apply cursor-pointer transition-colors duration-100;
+  }
+  .y-table tbody tr[data-clickable='true']:hover,
+  .y-table tbody tr[data-clickable='true']:focus-visible {
+    @apply bg-hover outline-none;
+  }
+  .y-table tbody tr[data-clickable='true']:focus-visible td {
+    @apply bg-brand-soft;
+  }
+  .y-table tbody tr[aria-selected='true'] td {
+    @apply bg-selected;
+  }
+  .y-table tbody tr[aria-selected='true'] td:first-child {
+    box-shadow: inset 3px 0 0 var(--y-accent);
+  }
+  .y-table tbody tr.y-day td {
+    @apply cursor-default border-b-0 bg-transparent px-4 pt-4 pb-1.5;
+  }
+  .y-sort {
+    @apply inline-flex items-center gap-1 hover:text-fg;
+  }
+  .y-sort[data-active='true'] {
+    @apply text-fg;
+  }
+
+  /* Day separator: "Today · Sun, Dec 20" with a hairline. */
+  .y-day-label {
+    @apply flex items-center gap-3 text-[12px] font-semibold text-fg after:h-px after:flex-1 after:bg-line;
+  }
+
+  .y-skeleton {
+    @apply animate-pulse rounded-md bg-control-hover;
+  }
+
+  /* Detail drawer: a panel on the right with its own URL. */
+  .y-drawer {
+    @apply flex flex-col overflow-hidden rounded-xl border border-line bg-surface;
+    box-shadow: var(--y-shadow);
+  }
+  .y-drawer-enter {
+    animation: y-drawer 220ms ease-out;
+  }
+
+  /* Vertical timeline of steps, each a compact row that expands. */
+  .y-step-icon {
+    @apply relative z-[1] inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-muted;
+  }
+  .y-step-icon[data-tone='bad'] {
+    @apply border-bad/40 bg-bad/10 text-bad-fg;
+  }
+  .y-timeline > li {
+    @apply relative;
+  }
+  .y-timeline > li:not(:last-child)::before {
+    content: '';
+    @apply absolute top-7 bottom-0 left-[13.5px] w-px bg-line;
+  }
+
+  /* An activity item's category icon on a tinted square. */
+  .y-cat-icon {
+    --c: var(--y-quiet);
+    @apply inline-flex size-8 shrink-0 items-center justify-center rounded-lg;
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 14%, transparent);
+  }
+  .y-cat-icon[data-cat='reply'] {
+    --c: var(--y-accent);
+  }
+  .y-cat-icon[data-cat='decision'] {
+    --c: var(--y-warn);
+  }
+  .y-cat-icon[data-cat='heartbeat'] {
+    --c: #f472b6;
+  }
+  .y-cat-icon[data-cat='memory'] {
+    --c: #94a3b8;
+  }
+  .y-cat-icon[data-cat='tools'] {
+    --c: #4fd1e8;
+  }
+  .y-cat-icon[data-cat='nightly'] {
+    --c: #9b8cff;
+  }
+  .y-cat-icon[data-cat='backup'] {
+    --c: #38bdf8;
+  }
+  .y-cat-icon[data-cat='alert'] {
+    --c: var(--y-bad);
+  }
+  .y-cat-icon[data-cat='cost'] {
+    --c: var(--y-ok);
+  }
+
+  /* Chat bubbles of a run's moment. */
+  .y-bubble {
+    @apply max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words whitespace-pre-wrap;
+  }
+  .y-bubble[data-role='user'] {
+    @apply rounded-bl-md border-line bg-raised text-fg;
+  }
+  .y-bubble[data-role='yuki'] {
+    @apply rounded-br-md border-brand/30 bg-brand-soft text-fg;
+  }
+
+  /* The global alert strip under the top bar. */
+  .y-alert-strip {
+    --c: var(--y-bad);
+    --c-fg: var(--y-bad-fg);
+    @apply flex min-h-9 items-center gap-2.5 border-b px-4 py-1.5 text-[13px];
+    border-color: color-mix(in srgb, var(--c) 25%, transparent);
+    background: color-mix(in srgb, var(--c) 10%, var(--y-bg));
+  }
+  .y-alert-strip[data-tone='warn'] {
+    --c: var(--y-warn);
+    --c-fg: var(--y-warn-fg);
+  }
+
+  /* An attention item on the Overview. */
+  .y-attention {
+    --c: var(--y-quiet);
+    --c-fg: var(--y-quiet-fg);
+    @apply flex items-start gap-3 rounded-lg border p-3;
+    border-color: color-mix(in srgb, var(--c) 22%, transparent);
+    background: color-mix(in srgb, var(--c) 8%, transparent);
+  }
+  .y-attention[data-tone='bad'] {
+    --c: var(--y-bad);
+    --c-fg: var(--y-bad-fg);
+  }
+  .y-attention[data-tone='warn'] {
+    --c: var(--y-warn);
+    --c-fg: var(--y-warn-fg);
+  }
+  .y-attention[data-tone='info'] {
+    --c: var(--y-accent);
+    --c-fg: var(--y-accent-fg);
+  }
+
+  /* Sidebar navigation. */
+  .y-nav-link {
+    @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;
+  }
+  .y-nav-link[aria-current='page'] {
+    @apply bg-brand-soft text-fg;
+  }
+  .y-nav-link[aria-current='page'] svg {
+    @apply text-brand-fg;
+  }
+  .y-nav-link[aria-disabled='true'] {
+    @apply cursor-not-allowed text-subtle hover:bg-transparent hover:text-subtle;
+  }
+  .y-nav-group {
+    @apply px-2.5 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-subtle uppercase;
+  }
+  .y-nav-dot {
+    @apply absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface;
+  }
+
+  /* Bars and sparklines are SVG; their colours come from these classes (no inline styles). */
+  .y-spark-line {
+    fill: none;
+    stroke: var(--y-accent);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .y-spark-area {
+    fill: color-mix(in srgb, var(--y-accent) 16%, transparent);
+  }
+  .y-spark[data-tone='warn'] .y-spark-line {
+    stroke: var(--y-warn);
+  }
+  .y-spark[data-tone='warn'] .y-spark-area {
+    fill: color-mix(in srgb, var(--y-warn) 16%, transparent);
+  }
+  .y-spark[data-tone='bad'] .y-spark-line {
+    stroke: var(--y-bad);
+  }
+  .y-spark[data-tone='bad'] .y-spark-area {
+    fill: color-mix(in srgb, var(--y-bad) 16%, transparent);
+  }
+  .y-spark-dot {
+    fill: var(--y-accent);
+  }
+  .y-spark[data-tone='warn'] .y-spark-dot {
+    fill: var(--y-warn);
+  }
+  .y-spark[data-tone='bad'] .y-spark-dot {
+    fill: var(--y-bad);
+  }
+  .y-ring-track {
+    fill: none;
+    stroke: var(--y-control-hover);
+  }
+  .y-ring-value {
+    fill: none;
+    stroke: var(--y-accent);
+    stroke-linecap: round;
+  }
+  .y-ring[data-tone='warn'] .y-ring-value {
+    stroke: var(--y-warn);
+  }
+  .y-ring[data-tone='bad'] .y-ring-value {
+    stroke: var(--y-bad);
+  }
+  .y-bar {
+    fill: color-mix(in srgb, var(--y-accent) 45%, var(--y-surface));
+  }
+  .y-bar[data-current='true'] {
+    fill: var(--y-accent);
+  }
+  .y-bar-track {
+    fill: var(--y-control-hover);
+  }
+  .y-fill-promise {
+    fill: #4fd1e8;
+  }
+  .y-fill-roam {
+    fill: #f5b83d;
+  }
+  .y-fill-inner {
+    fill: #9b8cff;
+  }
+  .y-fill-rest {
+    fill: #5b6178;
+  }
+  .y-fill-other {
+    fill: #94a3b8;
+  }
+  .y-layer-0 {
+    fill: #f472b6;
+  }
+  .y-layer-1 {
+    fill: #f5b83d;
+  }
+  .y-layer-2 {
+    fill: #4fd1e8;
+  }
+  .y-layer-3 {
+    fill: #9b8cff;
+  }
+  .y-layer-4 {
+    fill: #94a3b8;
+  }
+  .y-layer-5 {
+    fill: #4ade80;
+  }
+  .y-swatch-promise {
+    @apply bg-[#4fd1e8];
+  }
+  .y-swatch-roam {
+    @apply bg-[#f5b83d];
+  }
+  .y-swatch-inner {
+    @apply bg-[#9b8cff];
+  }
+  .y-swatch-rest {
+    @apply bg-[#5b6178];
+  }
+  .y-swatch-other {
+    @apply bg-[#94a3b8];
+  }
+}
+
+@keyframes y-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes y-drawer {
+  from {
+    opacity: 0;
+    translate: 12px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .y-badge[data-tone='run']::before,
+  .y-drawer-enter,
+  .y-skeleton {
+    animation: none;
+  }
+  .y-hover-card,
+  .y-chip,
+  .y-control,
+  .y-nav-link {
+    transition: none;
+  }
+}
