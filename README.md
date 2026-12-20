@@ -137,33 +137,49 @@ badges mark stale promises, a failed backup and an available update. A thin aler
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
 heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page or search the runs or the
 activity log; `/` focuses a page's search box. The console is dark first; the theme switch is in
-the sidebar footer.
+the sidebar footer. On a phone a bottom bar holds Overview, Activity, Runs and Mind, and More opens
+the full menu.
 
-| Page             | What it shows                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (daemon, mode, lanes), what needs you, latest activity, mind, spend |
-| Activity         | The activity log as a feed by day: category chips, search, lane; an entry opens its run              |
-| Runs             | Every run in a table; the whole row opens the run in a drawer; filters as chips in the URL           |
-| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)       |
-| Heartbeats       | Heartbeat runs, the outreach decisions with their reasons, a warning when one kind dominates         |
-| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list         |
-| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume                 |
-| Costs            | Spend per day and role against the daily budget                                                      |
-| Jobs & reminders | Background jobs with their state; reminders by status                                                |
-| Promises         | Open promises oldest first (person, due, waiting, stale); close (done) or drop (archive)             |
-| Export           | A day or up to 31 days as one gzip JSON download, traces optional                                    |
-| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests         |
-| Backup           | Last run, local copy, scheduled jobs, per-target snapshot, check and restore test; back up now       |
-| Update           | Installed versions, newer releases with their notes, update with progress and rollback               |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results               |
-| Account          | Login audit, sessions (end one or all), log out, change the authenticator                            |
+Every action that needs your authenticator (persona apply, rollback and clean start, update,
+voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
+(or "Use a recovery code"), then a status line that follows the request to its end ("Waiting for
+the server…" → "Applied ✓", or "Refused: …" with the reason). Promise and backup requests, which
+need no code, show the same status line.
+
+| Page             | What it shows                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Overview         | Is she OK: stat tiles, right now (daemon, mode, lanes), what needs you, latest activity, mind, spend             |
+| Activity         | The activity log as a feed by day: category chips, search, lane; an entry opens its run                          |
+| Runs             | Every run in a table; the whole row opens the run in a drawer; filters as chips in the URL                       |
+| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
+| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
+| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list                     |
+| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
+| Costs            | Today vs budget, this week, the daily spend stacked by role with the budget line, top runs, cost per model       |
+| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
+| Promises         | Open promises grouped (stale, can act now, waiting on someone) as cards; close or drop; recently done            |
+| Export           | A day or up to 31 days as one gzip JSON download, traces optional                                                |
+| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
+| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
+| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
+| Account          | Login audit, sessions (end one or all), log out, change the authenticator                                        |
 
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
-applies to Activity, Runs, Heartbeats, Logs and Costs. Deep links: `/runs/<run id>` (the run page),
+applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
 `/runs?run=<run id>` and `/activity?run=<run id>` (the list with the run open in the drawer; back,
 forward and Esc close it) and `/messages/<Discord message id>` (opens the run that wrote or
 answered the message). The trace's rationale is the model's own explanation and is labelled as
 unverified.
+
+**Heartbeats** reads what each hour went to (promise, roam / research, inner, rest) and the
+outreach decisions (wrote, chose not to, refused by a rule; to whom, the kind and her own reason)
+from the state of the core's `heartbeat` job (`GET /api/v1/jobs`). That state is read entry by
+entry and anything unreadable is skipped; a core that keeps no such log shows hours with a
+heartbeat run as "other" and the decisions from the activity log. The week view marks a day when
+one kind took more than half of at least six heartbeats. **Costs** finds the most expensive runs
+and the runs that switched model among the latest 1 000 runs of each kind (chat and proactive,
+heartbeat, nightly, weekly, research, mind) in the range.
 
 ## Persona
 
@@ -171,12 +187,14 @@ The Persona page edits the live persona files (top-level `.md`, `.yaml` and `.ym
 256 KiB each; symbolic links and other files are left out). The web reads them through the core
 API (`GET /api/v1/persona`): its own uid has no access to the persona directory, and needs none.
 
-1. **Edit** a file in the plain text editor, or add a new one. Changed files are marked; the draft
-   stays in memory while you move around the console, and leaving or reloading the page with
-   unsaved changes asks first. Nothing is written yet.
-2. **Review changes** shows a unified diff per changed or new file. Files are never deleted by an
-   edit.
-3. **Apply** opens a confirm dialog with the summary, an optional note and your **authenticator
+1. **Edit** a file in the plain text editor (Markdown files have a preview), or add a new one. The
+   file list marks files as edited, new or too large; the draft stays in memory while you move
+   around the console, and leaving or reloading the page with unsaved changes asks first. Nothing
+   is written yet. A card beside the editor shows the live persona's name, its clean start, the
+   number of files, when a change was last applied, and the saved versions and rollbacks.
+2. **Review & apply** shows the diff per changed or new file, side by side (live and your edit) or
+   inline, with line numbers, and checks the size limits. Files are never deleted by an edit.
+3. **Apply** opens the step-up dialog with the summary, an optional note and your **authenticator
    code** (or a recovery code). Every apply needs a fresh code; a code is accepted once (the same
    30-second step is refused the second time), and 5 attempts per minute at most.
 4. yuki-web checks the change (names, sizes, at most 20 files, 2 MiB in all; it refuses a preview
@@ -209,7 +227,7 @@ page says so: run `sudo yukictl web enable` again (it writes it into `/etc/yuki/
 ### Clean start
 
 The **Clean start** tab lets a new persona begin without the old one's life (a persona epoch in
-yuki-core). It shows the persona's name, as the core reports it (the title of `character.md`), and
+yuki-core). It shows what a clean start archives and what it keeps side by side, the persona's name, as the core reports it (the title of `character.md`), and
 whether a clean start is active and since when. Starting one:
 
 - archives the old persona's own memories (what she learned about herself, journal, lessons,
@@ -232,12 +250,13 @@ name from the core's status, or "Yuki" when the core reports none.
 
 ## Backup
 
-The Backup page shows the state of yuki-core's backups (`GET /api/v1/backup`): when the last
-backup ran, the local copy (database copy and export), the scheduled backup, repository check and
+The Backup page answers "am I safe?" first (backed up, partly failed with the newest good copy,
+older than two days, or no backup yet) and then shows the state of yuki-core's backups
+(`GET /api/v1/backup`): when the last backup ran, the local copy (database copy and export), the scheduled backup, repository check and
 restore test jobs, and per restic target (by name only; repository addresses never reach the web)
 the last snapshot with its file count or its error, the last repository check and the last
-restore test, each ok or failed, or "never". Without targets the page says the backups stay on
-the server.
+restore test, each ok or failed, or "never", with the error to copy. Without targets the page says
+the backups stay on the server. The history lists the backup lines of the activity log.
 
 **Back up now** files a `backup_run` request (params `{}`) for root, which starts
 `yukictl backup run` in the background and answers at once. It needs no authenticator code (a
@@ -251,17 +270,19 @@ so.
 
 ## Promises
 
-The Promises page lists the persona's open promises (`GET /api/v1/promises`), oldest first: who
-it was made to (or "nobody in particular"), what it is, when it was made, and badges for
-"waiting on someone" (it waits on someone else, so no heartbeat works on it), "due …" (not before
-that time) and "stale" (no progress for days, worth closing or dropping). **Close (done)** files a
+The Promises page lists the persona's open promises (`GET /api/v1/promises`) in three groups:
+**stale** (no progress for days: keep, close or drop), **can act now** and **waiting on someone**
+(it waits on someone else, or is not due yet, so no heartbeat works on it), each oldest first. A
+card shows who it was made to (or "nobody in particular"), one badge, what it is, when it was
+made, when it is due (or how late) and when it last moved; a search box filters the cards.
+**Close · done** files a
 `promise_close` request and **Drop** a `promise_drop` request (params `{ id }`) for root; Drop
 asks to confirm on the page first. A dropped promise is archived, not deleted. Neither needs an
 authenticator code nor restarts the daemon, but both need the session, the CSRF token and a
 same-origin request, and are audited; while a request for a promise waits for root, a second one
 for the same promise is refused as busy. Once root answered (closed, dropped, or
-`unknown_promise` when it was no longer open), the page re-reads the list and keeps the outcome
-visible.
+`unknown_promise` when it was no longer open), the page re-reads the list; **Recently done** lists
+the promises closed or dropped from the page with the server's answer.
 
 When the core's status reports that one kind of heartbeat (promise work, roaming, inner life or
 rest) took more than its configured share of the last 24 hours, the Overview and Heartbeats pages
@@ -322,7 +343,7 @@ The Update page installs a newer yuki-core release. **Root does the work**: it f
 release list itself from the core's release repository (the web never fetches anything from
 GitHub) and runs the installer; yuki-web only files requests and shows root's files.
 
-- **Installed** shows the installed yuki-core and yuki-web versions (from root's
+- **Versions** shows the installed and the newest available yuki-core side by side, the yuki-web version (from root's
   `YUKI_ADMIN_DIR/releases.json`; the running core's version from its status) and when the list
   was last fetched, with the error of the last fetch if it failed. Root refreshes the list hourly;
   **Check for updates** files a `refresh_releases` request (no authenticator code: it changes
@@ -345,6 +366,9 @@ GitHub) and runs the installer; yuki-web only files requests and shows root's fi
   that), the installer restores the previous yuki-core and yuki-web, restarts them and runs doctor
   again. The result then says `rolled_back` with the failed checks. A database migration the new
   release applied stays (migrations only add); the result message names the pre-update backup.
+- **Progress** lists the steps while it runs: approved with your code, taken by the server, the
+  installer's own steps as root reports them, installing and restarting, the checks after
+  installing, then updated or rolled back. You can leave the page; it keeps going.
 - **The result** shows from → to, every installer step (✓/✗), the doctor summary (checks passed,
   the failed ones by name) and, prominently, a rollback. After a successful update the page
   reloads the versions; when the web itself was updated it offers a reload to load the new console.

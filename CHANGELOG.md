@@ -7,6 +7,48 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Heartbeats**: today hour by hour (or the last 7 days), one block per hour coloured by what it
+  went to (promise, roam / research, inner, rest), with her outreach decisions as markers above
+  (wrote, chose not to, refused by a rule); the 24-hour balance and a note for any day one kind
+  took over; the decisions as a table (hour, decision, to whom, kind, her own reason, the run);
+  and the heartbeat runs opening in the drawer. What each hour went to comes from the core's
+  heartbeat log when it keeps one; otherwise hours with a heartbeat run show as "other".
+- **Promises**: grouped into stale (needs a decision), can act now and waiting on someone, as
+  cards with the person, one badge, when it was made, when it is due (or how late) and when it
+  last moved; Close · done and Drop (with an inline confirmation) and the request's status on the
+  card; a search box; and the promises recently closed or dropped with the server's answer.
+- **Costs**: tiles for today against the budget, this week against the last, the range and the
+  runs that switched model; the daily spend of 7 or 30 days stacked by role with the budget line;
+  the most expensive runs (opening in the drawer); and the cost per model with calls, tokens, share
+  and fallbacks. The top bar's date range no longer shows on Costs (it has its own switch).
+- **Backup**: one answer first (backed up, partly failed with the newest good copy, older than two
+  days, or none yet), a card per target with its snapshot, check and restore test and the error to
+  copy, Back up now with the request's status and progress, and the backup history from the
+  activity log.
+- **Update**: installed and available versions side by side, Update to the newest release in the
+  header, and while it runs a list of steps (approved with your code, taken by the server, the
+  installer's own steps, installing and restarting, the checks after installing, then updated or
+  rolled back) under the request's status line.
+- **Persona**: a card with the live persona (name, clean start, files, last applied, saved
+  versions, rollbacks); the four apply steps (edit, review diff, confirm code, applied), with
+  Review & apply leading to the diff and then the step-up dialog; files marked edited, new or too
+  large; a Markdown preview; the size limits checked inline; the diff side by side or inline with
+  line numbers; and the clean start as what is archived and what is kept, side by side.
+- **One step-up dialog and one status line for every action that needs your authenticator**
+  (persona apply, rollback and clean start, update, voicelab run): the code in six boxes (paste
+  works) with a switch to a recovery code, and a status line that follows the request ("Waiting for
+  the server…" → "Applied ✓" / "Refused: reason"). Promise and backup requests use the same line.
+- **Jobs & reminders, Logs, Voicelab, Export and Account** use the shared look: jobs with readable
+  names, outcome badges and their state folded away; reminders filtered by status with person and
+  run chips; logs with History and Live tail as a switch, the minimum level as a segmented control
+  and filters as removable chips; the voicelab form as numbered steps, the replayed moment as chat
+  bubbles and the replies to rank as cards.
+- **Mind**: the toolbar uses the shared controls; the graph is unchanged.
+- **On a phone**: a bottom tab bar (Overview, Activity, Runs, Mind, More) and a search button for
+  the command palette.
+
 ## [0.8.0] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0.
