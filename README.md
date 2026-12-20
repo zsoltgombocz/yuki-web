@@ -132,29 +132,38 @@ address without a TLS proxy in front.
 
 ## Using it
 
-| Page             | What it shows                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| Overview         | Mode, lanes, queue, outbox, today's budget and the latest activity                             |
-| Activity         | The activity log: category, lane and text filters, date range, infinite scroll                 |
-| Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person          |
-| Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines      |
-| Heartbeats       | Heartbeat runs, the outreach decisions with their reasons, a warning when one kind dominates   |
-| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list   |
-| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume           |
-| Costs            | Spend per day and role against the daily budget                                                |
-| Jobs & reminders | Background jobs with their state; reminders by status                                          |
-| Promises         | Open promises oldest first (person, due, waiting, stale); close (done) or drop (archive)       |
-| Export           | A day or up to 31 days as one gzip JSON download, traces optional                              |
-| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests   |
-| Backup           | Last run, local copy, scheduled jobs, per-target snapshot, check and restore test; back up now |
-| Update           | Installed versions, newer releases with their notes, update with progress and rollback         |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results         |
-| Account          | Login audit, sessions (end one or all), log out, change the authenticator                      |
+The sidebar groups the pages (Live, Memory & people, Operations, Persona) and collapses to icons;
+badges mark stale promises, a failed backup and an available update. A thin alert strip appears
+under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
+heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page or search the runs or the
+activity log; `/` focuses a page's search box. The console is dark first; the theme switch is in
+the sidebar footer.
 
-The search box and the date range in the top bar filter the current page; every filter lives in
-the URL, so a filtered view can be bookmarked. Deep links: `/runs/<run id>` and
-`/messages/<Discord message id>` (opens the run that wrote or answered the message). The trace's
-rationale is the model's own explanation and is labelled as unverified.
+| Page             | What it shows                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| Overview         | Is she OK: stat tiles, right now (daemon, mode, lanes), what needs you, latest activity, mind, spend |
+| Activity         | The activity log as a feed by day: category chips, search, lane; an entry opens its run              |
+| Runs             | Every run in a table; the whole row opens the run in a drawer; filters as chips in the URL           |
+| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)       |
+| Heartbeats       | Heartbeat runs, the outreach decisions with their reasons, a warning when one kind dominates         |
+| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list         |
+| Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume                 |
+| Costs            | Spend per day and role against the daily budget                                                      |
+| Jobs & reminders | Background jobs with their state; reminders by status                                                |
+| Promises         | Open promises oldest first (person, due, waiting, stale); close (done) or drop (archive)             |
+| Export           | A day or up to 31 days as one gzip JSON download, traces optional                                    |
+| Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests         |
+| Backup           | Last run, local copy, scheduled jobs, per-target snapshot, check and restore test; back up now       |
+| Update           | Installed versions, newer releases with their notes, update with progress and rollback               |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results               |
+| Account          | Login audit, sessions (end one or all), log out, change the authenticator                            |
+
+Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
+applies to Activity, Runs, Heartbeats, Logs and Costs. Deep links: `/runs/<run id>` (the run page),
+`/runs?run=<run id>` and `/activity?run=<run id>` (the list with the run open in the drawer; back,
+forward and Esc close it) and `/messages/<Discord message id>` (opens the run that wrote or
+answered the message). The trace's rationale is the model's own explanation and is labelled as
+unverified.
 
 ## Persona
 
