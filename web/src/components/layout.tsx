@@ -4,7 +4,14 @@ import { alertStripItems, attentionItems, navBadges, type NavBadge } from '../li
 import { useAuth } from '../lib/auth';
 import { RANGE_OPTIONS, presetRange, rangePreset, type RangePreset } from '../lib/date-range';
 import { formatUptime } from '../lib/format';
-import { breadcrumb, NAV_GROUPS, topBarTools, type NavIcon } from '../lib/nav';
+import {
+  breadcrumb,
+  NAV_GROUPS,
+  PHONE_TABS,
+  phoneTab,
+  topBarTools,
+  type NavIcon,
+} from '../lib/nav';
 import { usePersonaDirty } from '../lib/persona-draft';
 import { PersonaNameProvider, usePersonaName, useStatus } from '../lib/persona-name';
 import { useBackupStatus, useNow, usePromiseList, useReleaseList } from '../lib/shell-data';
@@ -23,6 +30,7 @@ import {
   IconMenu,
   IconMind,
   IconMoon,
+  IconMore,
   IconOverview,
   IconPersona,
   IconPromise,
@@ -368,6 +376,57 @@ function PageSearch() {
   );
 }
 
+/**
+ * The phone's bottom bar: Overview, Activity, Runs and Mind one tap away, and More for the full
+ * menu. Shown below the large breakpoint, where the sidebar is hidden.
+ */
+function PhoneTabBar({ onMore, badges }: { onMore: () => void; badges: Record<string, NavBadge> }) {
+  const location = useLocation();
+  const active = phoneTab(location.pathname);
+  const moreBadge = Object.entries(badges).some(([to]) => !PHONE_TABS.some((t) => t.to === to));
+  return (
+    <nav
+      aria-label="Quick"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+    >
+      <ul className="grid grid-cols-5">
+        {PHONE_TABS.map((t) => {
+          const Icon = ICONS[t.icon];
+          const on = active === t.to;
+          return (
+            <li key={t.to}>
+              <Link
+                to={t.to}
+                aria-current={on ? 'page' : undefined}
+                className={`flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${on ? 'text-brand-fg' : 'text-muted'}`}
+              >
+                <Icon className="size-5" />
+                {t.label}
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            onClick={onMore}
+            aria-current={active === 'more' ? 'page' : undefined}
+            className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${active === 'more' ? 'text-brand-fg' : 'text-muted'}`}
+          >
+            <IconMore className="size-5" />
+            More
+            {moreBadge && (
+              <span className="absolute top-2.5 right-[calc(50%-14px)] size-2 rounded-full bg-warn ring-2 ring-surface">
+                <span className="sr-only">(something needs attention)</span>
+              </span>
+            )}
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 function TopBar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => void }) {
   const location = useLocation();
   const crumbs = breadcrumb(location.pathname);
@@ -405,7 +464,20 @@ function TopBar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => vo
         </ol>
       </nav>
       <div className="ml-auto flex items-center gap-2">
-        {tools.search && <PageSearch />}
+        {tools.search && (
+          <div className="hidden md:block">
+            <PageSearch />
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onPalette}
+          className="y-icon-btn lg:hidden"
+          data-size="sm"
+          aria-label="Go to or search"
+        >
+          <IconSearch className="size-4" />
+        </button>
         <button
           type="button"
           onClick={onPalette}
@@ -502,10 +574,19 @@ function Shell() {
           }}
         />
         <AlertStrip items={strip} />
-        <main className="mx-auto w-full max-w-[1920px] p-4 sm:p-6" data-session={state?.state}>
+        <main
+          className="mx-auto w-full max-w-[1920px] p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6"
+          data-session={state?.state}
+        >
           <Outlet />
         </main>
       </div>
+      <PhoneTabBar
+        badges={badges}
+        onMore={() => {
+          setMenuOpen(true);
+        }}
+      />
       {palette && (
         <CommandPalette
           onClose={() => {

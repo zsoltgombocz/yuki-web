@@ -143,3 +143,22 @@ export function paletteActions(query: string): PaletteAction[] {
     ...pages,
   ];
 }
+
+/** The tabs of the phone's bottom bar; "More" opens the full menu. */
+export const PHONE_TABS: readonly NavItem[] = [
+  { to: '/', label: 'Overview', icon: 'overview' },
+  { to: '/activity', label: 'Activity', icon: 'activity' },
+  { to: '/runs', label: 'Runs', icon: 'runs' },
+  { to: '/mind', label: 'Mind', icon: 'mind' },
+];
+
+/**
+ * Which bottom-bar tab a path belongs to: its own tab (a run's page counts as Runs), else "more"
+ * for every page reached through the menu.
+ */
+export function phoneTab(pathname: string): string {
+  if (pathname === '/') return '/';
+  const first = `/${pathname.split('/').find((p) => p !== '') ?? ''}`;
+  if (first === '/messages') return '/runs';
+  return PHONE_TABS.some((t) => t.to === first) ? first : 'more';
+}
