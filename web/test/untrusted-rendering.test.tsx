@@ -26,7 +26,9 @@ import { FilterBar } from '../src/components/kit/filter-bar';
 import { StatusBadge } from '../src/components/kit/status-badge';
 import { StatTile } from '../src/components/kit/stat-tile';
 import { RunSide, RunStory } from '../src/components/run-story';
-import { AuditTable, SessionsTable } from '../src/components/account-view';
+import { AuditTable, auditTone, SessionsTable } from '../src/components/account-view';
+import { AccountSecurityCards } from '../src/pages/account';
+import { ExportStatus } from '../src/pages/export';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';
@@ -1340,6 +1342,10 @@ const RENDERERS: [string, () => ReactElement][] = [
       );
     },
   ],
+  [
+    'ExportStatus (server message)',
+    () => <ExportStatus state={{ kind: 'failed', message: evil() }} onCancel={noop} />,
+  ],
   // (end of renderers)
 ];
 
@@ -1575,6 +1581,43 @@ describe('untrusted content is rendered inert', () => {
 
     const busy = render(<ul>{promiseRow(p, 'busy')}</ul>);
     expect(busy.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it('lists this browser first and offers End only for the other sessions', () => {
+    const at = Date.parse('2026-12-20T12:00:00.000Z');
+    const html = render(
+      <SessionsTable
+        items={[
+          { ...session(), id: 'other', client: 'Firefox on Linux', lastSeenAt: at - 60_000 },
+          { ...session(), id: 'me', client: 'Safari on macOS', lastSeenAt: at - 3_600_000 },
+        ]}
+        currentId="me"
+        busy={false}
+        now={at}
+        onRevoke={noop}
+      />,
+    );
+    expect(html.indexOf('Safari on macOS')).toBeLessThan(html.indexOf('Firefox on Linux'));
+    expect(html).toContain('this browser');
+    expect(html.match(/>End</g)).toHaveLength(1);
+    expect(html).toContain('aria-label="End the session of Firefox on Linux"');
+    expect(html).toContain('1 min ago');
+  });
+
+  it('colours the login audit by event', () => {
+    expect(auditTone('login')).toBe('ok');
+    expect(auditTone('failure')).toBe('bad');
+    expect(auditTone('totp_change')).toBe('warn');
+    expect(auditTone('logout')).toBe('quiet');
+    expect(auditTone('something_new')).toBe('quiet');
+  });
+
+  it('explains the password, the authenticator and the recovery codes', () => {
+    const html = render(<AccountSecurityCards onChangeAuthenticator={noop} />);
+    expect(html).toContain('sudo yukictl web reset-password');
+    expect(html).toContain('Change authenticator');
+    expect(html).toContain('Recovery codes');
+    expect(html).toContain('This page cannot change the password.');
   });
 
   it('shows the inner-life tile with its cap, share and tone', () => {
