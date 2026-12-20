@@ -233,3 +233,38 @@ export function promiseDue(
     late: days >= 1,
   };
 }
+
+/** When a promise last moved: `last moved just now`, `… 3 h ago`, `… 2 d ago`. */
+export function lastMovedText(progressAt: string, now: number): string {
+  const t = Date.parse(progressAt);
+  if (!Number.isFinite(t)) return `last moved ${progressAt}`;
+  const diff = Math.max(0, now - t);
+  if (diff < 60_000) return 'last moved just now';
+  if (diff < 3_600_000) return `last moved ${Math.round(diff / 60_000)} min ago`;
+  if (diff < 86_400_000) return `last moved ${Math.round(diff / 3_600_000)} h ago`;
+  return `last moved ${Math.floor(diff / 86_400_000)} d ago`;
+}
+
+/** How a closed promise ended, as its badge says it. Unknown statuses are shown as they are. */
+export function closedBadge(status: string): { label: string; tone: 'ok' | 'quiet' } {
+  if (status === 'done') return { label: 'kept', tone: 'ok' };
+  if (status === 'dropped') return { label: 'dropped', tone: 'quiet' };
+  return { label: status, tone: 'quiet' };
+}
+
+/** Recently closed promises, newest first; null when the core does not send them (older core). */
+export function recentlyClosedOf(
+  list: { recentlyClosed?: readonly ClosedPromise[] | undefined } | undefined,
+): ClosedPromise[] | null {
+  if (list?.recentlyClosed === undefined) return null;
+  return [...list.recentlyClosed].sort((a, b) => {
+    const d = Date.parse(b.closedAt) - Date.parse(a.closedAt);
+    return Number.isFinite(d) && d !== 0 ? d : a.id.localeCompare(b.id);
+  });
+}
+
+/** How many of the closed promises were kept (done) in the last 7 days. */
+export function keptThisWeek(closed: readonly ClosedPromise[], now: number): number {
+  return closed.filter((c) => c.status === 'done' && now - Date.parse(c.closedAt) <= 7 * 86_400_000)
+    .length;
+}

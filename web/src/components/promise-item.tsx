@@ -59,10 +59,13 @@ export function PromiseItem({
   name,
   filed,
   onFiled,
+  runHref,
 }: {
   promise: OpenPromise;
   now: number;
   name: string;
+  /** Where the run that made the promise opens. */
+  runHref?: (runId: string) => string;
   filed: Filed | undefined;
   onFiled: (f: Filed) => void;
 }) {
@@ -89,6 +92,7 @@ export function PromiseItem({
       now={now}
       name={name}
       state={state}
+      {...(runHref !== undefined ? { runHref } : {})}
       outcome={
         send.isError ? (
           <ErrorState error={send.error} />

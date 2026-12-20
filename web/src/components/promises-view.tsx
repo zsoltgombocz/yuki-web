@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../lib/format';
 import {
+  lastMovedText,
   promiseDue,
   promiseHeadBadge,
   promisePersonLabel,
@@ -8,7 +9,7 @@ import {
 } from '../lib/promises';
 import { relativeTime, shortDate } from '../lib/time';
 import { IconCheck, IconClose } from './icons';
-import { PersonChip } from './kit/chips';
+import { PersonChip, RunChip } from './kit/chips';
 import { StatusBadge } from './kit/status-badge';
 
 /** Where a promise card is: idle, asking to confirm a drop, or with a request on its way. */
@@ -16,8 +17,9 @@ export type PromiseRowState = 'idle' | 'confirm_drop' | 'busy';
 
 /**
  * One open promise as a card: to whom (a chip), its one badge (stale, waiting, ready), what she
- * promised, when it was made, when it is due and when it last moved; Close and Drop (Drop asks to
- * confirm inline) and the status of a request filed for it. Every value from the core is text.
+ * promised, when it was made (and in which run, when the core says), when it is due and when it
+ * last moved; Close and Drop (Drop asks to confirm inline) and the status of a request filed for
+ * it. Every value from the core is text.
  */
 export function PromiseRow({
   promise,
@@ -25,6 +27,7 @@ export function PromiseRow({
   state,
   outcome,
   name = 'Yuki',
+  runHref,
   onClose,
   onDrop,
   onConfirmDrop,
@@ -37,6 +40,8 @@ export function PromiseRow({
   outcome?: ReactNode;
   /** The persona's name, for the drop confirmation. */
   name?: string;
+  /** Where the run that made the promise opens (the run drawer); no run chip without it. */
+  runHref?: (runId: string) => string;
   onClose: () => void;
   onDrop: () => void;
   onConfirmDrop: () => void;
@@ -46,6 +51,7 @@ export function PromiseRow({
   const due = promiseDue(promise, now);
   const made = Date.parse(promise.createdAt);
   const who = promisePersonLabel(promise);
+  const runId = promise.runId ?? null;
   return (
     <li
       className={`y-card flex flex-col gap-3 p-4 ${promise.stale ? 'border-warn/40' : ''}`}
@@ -64,10 +70,16 @@ export function PromiseRow({
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
         <dt className="text-muted">Made</dt>
-        <dd className="text-right tabular-nums">
+        <dd className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-right tabular-nums">
           <time dateTime={promise.createdAt} title={formatDateTime(promise.createdAt)}>
             {Number.isFinite(made) ? shortDate(made) : promise.createdAt}
           </time>
+          {runId !== null && runHref !== undefined && (
+            <>
+              <span className="text-muted">· made in run</span>
+              <RunChip runId={runId} to={runHref(runId)} />
+            </>
+          )}
         </dd>
         <dt className="text-muted">Due</dt>
         <dd className={`text-right tabular-nums ${due.late ? 'text-warn-fg' : ''}`}>
@@ -82,7 +94,7 @@ export function PromiseRow({
         <dt className="text-muted">Last progress</dt>
         <dd className="text-right tabular-nums">
           <time dateTime={promise.progressAt} title={formatDateTime(promise.progressAt)}>
-            {relativeTime(promise.progressAt, now)}
+            {lastMovedText(promise.progressAt, now)}
           </time>
           {promise.heartbeatAt !== null && (
             <span className="text-muted">

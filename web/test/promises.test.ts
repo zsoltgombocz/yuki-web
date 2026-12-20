@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/lib/api';
 import {
+  closedBadge,
+  keptThisWeek,
+  lastMovedText,
+  recentlyClosedOf,
+  type ClosedPromise,
   heartbeatKindLabel,
   heartbeatWarningOf,
   isPromisesUnsupported,
@@ -189,5 +194,83 @@ describe('promise groups', () => {
     expect(promiseDue({ dueAt: new Date(NOW + 2 * 3_600_000).toISOString() }, NOW).text).toBe(
       'due in 2 h',
     );
+  });
+});
+
+describe('closed promises and last progress', () => {
+  const closed = (over: Partial<ClosedPromise> = {}): ClosedPromise => ({
+    id: 'c1',
+    content: 'x',
+    person: null,
+    status: 'done',
+    closedAt: '2026-12-14T10:00:00.000Z',
+    runId: null,
+    ...over,
+  });
+
+  it('says when a promise last moved', () => {
+    expect(lastMovedText('2026-12-15T11:59:40.000Z', NOW)).toBe('last moved just now');
+    expect(lastMovedText('2026-12-15T11:20:00.000Z', NOW)).toBe('last moved 40 min ago');
+    expect(lastMovedText('2026-12-15T07:00:00.000Z', NOW)).toBe('last moved 5 h ago');
+    expect(lastMovedText('2026-12-13T09:00:00.000Z', NOW)).toBe('last moved 2 d ago');
+    expect(lastMovedText('nonsense', NOW)).toBe('last moved nonsense');
+    // A clock a little ahead of the server is not "in the future".
+    expect(lastMovedText('2026-12-15T12:00:30.000Z', NOW)).toBe('last moved just now');
+  });
+
+  it('names how a promise ended', () => {
+    expect(closedBadge('done')).toEqual({ label: 'kept', tone: 'ok' });
+    expect(closedBadge('dropped')).toEqual({ label: 'dropped', tone: 'quiet' });
+    expect(closedBadge('expired')).toEqual({ label: 'expired', tone: 'quiet' });
+  });
+
+  it('uses the recently closed list only when the core sends it, newest first', () => {
+    expect(recentlyClosedOf(undefined)).toBeNull();
+    expect(recentlyClosedOf({})).toBeNull();
+    expect(recentlyClosedOf({ recentlyClosed: [] })).toEqual([]);
+    const list = recentlyClosedOf({
+      recentlyClosed: [
+        closed({ id: 'old', closedAt: '2026-12-10T10:00:00.000Z' }),
+        closed({ id: 'new', closedAt: '2026-12-14T10:00:00.000Z' }),
+      ],
+    });
+    expect(list?.map((c) => c.id)).toEqual(['new', 'old']);
+  });
+
+  it('counts the promises kept this week', () => {
+    expect(
+      keptThisWeek(
+        [
+          closed(),
+          closed({ status: 'dropped' }),
+          closed({ closedAt: '2026-12-01T10:00:00.000Z' }),
+          closed({ closedAt: '2026-12-12T10:00:00.000Z' }),
+        ],
+        NOW,
+      ),
+    ).toBe(2);
+  });
+
+  it('parses a list from a newer core and from an older one', () => {
+    const base = {
+      id: 'p1',
+      content: 'x',
+      person: null,
+      createdAt: '2026-12-10T10:00:00.000Z',
+      status: 'open',
+      dueAt: null,
+      progressAt: '2026-12-10T10:00:00.000Z',
+      heartbeatAt: null,
+      stale: false,
+    };
+    const newer = openPromiseListSchema.parse({
+      items: [{ ...base, runId: 'r1' }],
+      recentlyClosed: [closed({ runId: 'r0' })],
+    });
+    expect(newer.items[0]?.runId).toBe('r1');
+    expect(newer.recentlyClosed?.[0]?.runId).toBe('r0');
+    const older = openPromiseListSchema.parse({ items: [base] });
+    expect(older.items[0]?.runId).toBeUndefined();
+    expect(older.recentlyClosed).toBeUndefined();
   });
 });

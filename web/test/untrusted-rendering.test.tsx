@@ -32,6 +32,7 @@ import { RequestOutcome, RequestsTable } from '../src/components/admin-requests'
 import { FileDiffView } from '../src/components/diff-view';
 import { HeartbeatBalanceNotice } from '../src/components/heartbeat-balance';
 import { PromiseRow } from '../src/components/promises-view';
+import { RecentlyClosed } from '../src/pages/promises';
 import { MindGraph } from '../src/components/mind-graph';
 import {
   MindEmptyExplanation,
@@ -69,7 +70,7 @@ import { ResultsView, VoicelabRunsTable } from '../src/components/voicelab-resul
 import type { ReportSituation, VoicelabResults, VoicelabRun } from '../src/lib/voicelab';
 import type { AdminRequest } from '../src/lib/persona';
 import type { BackupStatus, BackupTarget } from '../src/lib/backup';
-import type { OpenPromise } from '../src/lib/promises';
+import type { ClosedPromise, OpenPromise } from '../src/lib/promises';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import { CleanStartColumns, CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
@@ -559,11 +560,24 @@ const openPromise = (over: Partial<OpenPromise> = {}): OpenPromise => ({
 
 const noop = (): void => undefined;
 
+const closedPromise = (over: Partial<ClosedPromise> = {}): ClosedPromise => ({
+  id: evil(),
+  content: evil(),
+  person: { id: evil(), name: evil() },
+  status: 'done',
+  closedAt: '2026-12-14T10:00:00.000Z',
+  runId: evil(),
+  ...over,
+});
+
+const runDrawerHref = (id: string): string => `/promises?run=${encodeURIComponent(id)}`;
+
 const promiseRow = (promise: OpenPromise, state: 'idle' | 'confirm_drop' | 'busy') => (
   <PromiseRow
     promise={promise}
     now={BACKUP_NOW}
     state={state}
+    runHref={runDrawerHref}
     onClose={noop}
     onDrop={noop}
     onConfirmDrop={noop}
@@ -1129,7 +1143,22 @@ const RENDERERS: [string, () => ReactElement][] = [
       <ul>
         {promiseRow(openPromise(), 'idle')}
         {promiseRow(openPromise({ person: null, dueAt: null, stale: false }), 'confirm_drop')}
+        {promiseRow(openPromise({ runId: evil() }), 'idle')}
       </ul>
+    ),
+  ],
+  [
+    'RecentlyClosed',
+    () => (
+      <RecentlyClosed
+        items={[
+          closedPromise(),
+          closedPromise({ status: evil(), person: null, runId: null }),
+          closedPromise({ status: 'dropped' }),
+        ]}
+        now={BACKUP_NOW}
+        runHref={runDrawerHref}
+      />
     ),
   ],
   ['RequestOutcome (promise)', () => <RequestOutcome request={promiseRequest()} />],
@@ -1526,6 +1555,46 @@ describe('untrusted content is rendered inert', () => {
 
     const busy = render(<ul>{promiseRow(p, 'busy')}</ul>);
     expect(busy.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it('shows the run that made a promise and when it last moved', () => {
+    const p = openPromise({ runId: 'javascript:alert(1)', progressAt: '2026-12-13T09:00:00.000Z' });
+    const html = render(<ul>{promiseRow(p, 'idle')}</ul>);
+    expect(html).toContain('made in run');
+    expect(html).toContain('href="/promises?run=javascript%3Aalert(1)"');
+    expect(html).not.toContain('href="javascript:');
+    expect(html).toContain('last moved 2 d ago');
+    // An older core sends no run: no chip, no dangling words.
+    const old = render(<ul>{promiseRow(openPromise({ runId: undefined }), 'idle')}</ul>);
+    expect(old).not.toContain('made in run');
+    const none = render(<ul>{promiseRow(openPromise({ runId: null }), 'idle')}</ul>);
+    expect(none).not.toContain('made in run');
+  });
+
+  it('lists the recently closed promises with their result, person and run', () => {
+    const html = render(
+      <RecentlyClosed
+        items={[
+          closedPromise({
+            content: 'send Morgan the recipe',
+            person: { id: 'p1', name: 'Morgan' },
+            runId: '01MA3KDXYZ',
+          }),
+          closedPromise({ content: 'look up tides', status: 'dropped', person: null, runId: null }),
+        ]}
+        now={BACKUP_NOW}
+        runHref={runDrawerHref}
+      />,
+    );
+    expect(html).toContain('send Morgan the recipe');
+    expect(html).toContain('Morgan');
+    expect(html).toContain('>kept<');
+    expect(html).toContain('>dropped<');
+    expect(html).toContain('nobody in particular');
+    expect(html).toContain('href="/promises?run=01MA3KDXYZ"');
+    expect(html.match(/href="\/promises\?run=/g)).toHaveLength(1);
+    const empty = render(<RecentlyClosed items={[]} now={BACKUP_NOW} runHref={runDrawerHref} />);
+    expect(empty).toContain('Nothing kept or dropped in the last 7 days.');
   });
 
   it('warns about unbalanced heartbeats and links promises only when they are the cause', () => {

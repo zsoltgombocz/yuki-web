@@ -133,6 +133,7 @@ export function PersonDetailView({
               promise={p}
               now={now}
               name={name}
+              runHref={runHref}
               filed={filed.find((f) => f.promiseId === p.id)}
               onFiled={(f) => {
                 setFiled((prev) => [f, ...prev.filter((x) => x.promiseId !== f.promiseId)]);
