@@ -219,22 +219,10 @@ describe('navigation', () => {
       { label: '01MA9QX4…' },
     ]);
     expect(breadcrumb('/nowhere')).toEqual([{ label: 'Not found' }]);
+    expect(breadcrumb('/search')).toEqual([{ label: 'Search' }]);
     expect(breadcrumb('/people')).toEqual([{ label: 'People' }]);
     expect(topBarTools('/logs')).toEqual({ search: true, dates: true });
     expect(topBarTools('/runs')).toEqual({ search: false, dates: true });
     expect(topBarTools('/mind')).toEqual({ search: false, dates: false });
-  });
-});
-
-describe('command palette', () => {
-  it('offers pages to go to and, with text, searches of runs and activity', async () => {
-    const { paletteActions } = await import('../src/lib/nav');
-    expect(paletteActions('').length).toBe(16);
-    expect(paletteActions('pro').map((a) => a.label)).toEqual([
-      'Search runs for “pro”',
-      'Search activity for “pro”',
-      'Go to Promises',
-    ]);
-    expect(paletteActions('a&b')[0]?.to).toBe('/runs?q=a%26b');
   });
 });

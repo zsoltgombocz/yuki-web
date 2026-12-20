@@ -1,28 +1,226 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { paletteActions } from '../lib/nav';
-import { IconArrowRight, IconSearch } from './icons';
+import { getJson } from '../lib/api';
+import { isRouteUnsupported, NEEDS_NEWER_CORE } from '../lib/core-support';
+import {
+  markMatches,
+  PALETTE_LIMIT,
+  paletteModel,
+  SEARCH_MIN_CHARS,
+  searchKeys,
+  searchResultSchema,
+  type PaletteItem,
+  type PaletteModel,
+} from '../lib/search';
+import { useNow } from '../lib/shell-data';
+import { relativeTime } from '../lib/time';
+import {
+  IconArrowRight,
+  IconBubble,
+  IconDatabase,
+  IconMind,
+  IconPromise,
+  IconRuns,
+  IconSearch,
+  IconUsers,
+} from './icons';
+
+/** How long the palette waits after the last key before it searches. */
+const DEBOUNCE_MS = 200;
+
+/** The index after moving `delta` rows in a list of `length`, wrapping around. */
+export function moveIndex(index: number, delta: number, length: number): number {
+  if (length <= 0) return 0;
+  return (((index + delta) % length) + length) % length;
+}
+
+/** `value`, but only once it stopped changing for `ms` (at once for 0). */
+function useDebounced(value: string, ms: number): string {
+  const [out, setOut] = useState(value);
+  useEffect(() => {
+    if (ms <= 0) return;
+    const t = window.setTimeout(() => {
+      setOut(value);
+    }, ms);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [value, ms]);
+  return ms <= 0 ? value : out;
+}
+
+/** The icon of a palette row (or a search hit) by its type. */
+export function ItemIcon({ type }: { type: PaletteItem['type'] }) {
+  const cls = 'size-3.5';
+  switch (type) {
+    case 'people':
+      return <IconUsers className={cls} />;
+    case 'runs':
+      return <IconRuns className={cls} />;
+    case 'messages':
+      return <IconBubble className={cls} />;
+    case 'memories':
+      return <IconDatabase className={cls} />;
+    case 'promises':
+      return <IconPromise className={cls} />;
+    case 'mindNodes':
+      return <IconMind className={cls} />;
+    case 'search':
+    case 'all':
+      return <IconSearch className={cls} />;
+    case 'page':
+      return <IconArrowRight className={cls} />;
+  }
+}
+
+/** A text with the query's matches marked (as `<mark>` elements; the text stays React text). */
+export function Marked({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {markMatches(text, query).map((p, i) =>
+        p.hit ? (
+          <mark key={i} className="y-mark">
+            {p.text}
+          </mark>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The palette's grouped list: sections with headings, one row active. */
+export function PaletteList({
+  model,
+  active,
+  query,
+  onHover,
+  onRun,
+}: {
+  model: PaletteModel;
+  active: number;
+  query: string;
+  onHover: (i: number) => void;
+  onRun: (i: number) => void;
+}) {
+  // The flat index of each row, so the arrow keys move across the sections.
+  const offsets = model.sections.map((_, si) =>
+    model.sections.slice(0, si).reduce((n, x) => n + x.items.length, 0),
+  );
+  return (
+    <div
+      id="palette-list"
+      role="listbox"
+      aria-label="Results"
+      className="max-h-[60vh] overflow-y-auto p-1.5"
+    >
+      {model.sections.map((s, si) => (
+        <div key={s.title} role="group" aria-label={s.title}>
+          <div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold tracking-wider text-subtle uppercase">
+            {s.title}
+          </div>
+          {s.items.map((a, ai) => {
+            const i = (offsets[si] ?? 0) + ai;
+            const plain = a.type === 'page' || a.type === 'search' || a.type === 'all';
+            return (
+              <div
+                key={a.id}
+                id={`palette-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] ${i === active ? 'bg-brand-soft' : 'hover:bg-control-hover'}`}
+                onMouseEnter={() => {
+                  onHover(i);
+                }}
+                onClick={() => {
+                  onRun(i);
+                }}
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-control text-muted">
+                  <ItemIcon type={a.type} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    {plain ? a.label : <Marked text={a.label} query={query} />}
+                  </span>
+                  {a.snippet !== undefined && (
+                    <span className="block truncate text-[11.5px] text-muted">
+                      <Marked text={a.snippet} query={query} />
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 text-[11px] text-muted">{a.hint}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {model.items.length === 0 && (
+        <div className="px-3 py-6 text-center text-[13px] text-muted">Nothing matches.</div>
+      )}
+    </div>
+  );
+}
 
 /**
- * The ⌘K command palette: go to any page, or search the runs or the activity log for a text.
- * Arrow keys move, Enter runs, Esc closes.
+ * The ⌘K command palette: go to any page, search the runs or the activity log for a text, and
+ * the global search over people, runs, messages, memories, promises and mind nodes, grouped.
+ * Arrow keys move through every row, Enter opens it, Esc closes. On a core without the search
+ * (older than contract 2.13.0) only the pages and the run and activity searches are offered.
  */
-export function CommandPalette({ onClose }: { onClose: () => void }) {
+export function CommandPalette({
+  onClose,
+  debounceMs = DEBOUNCE_MS,
+}: {
+  onClose: () => void;
+  debounceMs?: number;
+}) {
+  const now = useNow(60_000);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const actions = paletteActions(query);
-  const active = Math.min(index, Math.max(0, actions.length - 1));
+  const q = useDebounced(query.trim(), debounceMs);
+  const enabled = q.length >= SEARCH_MIN_CHARS;
+  const search = useQuery({
+    queryKey: searchKeys.query(q, PALETTE_LIMIT),
+    queryFn: ({ signal }) =>
+      getJson('/api/v1/search', searchResultSchema, { q, limit: PALETTE_LIMIT }, signal),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const unsupported = search.isError && isRouteUnsupported(search.error);
+  // Hits only for the text in the box: while the next answer is on its way, none are shown.
+  const result = enabled && q === query.trim() ? (search.data ?? null) : null;
+  const model = paletteModel(query, result, (iso) => relativeTime(iso, now));
+  const active = Math.min(index, Math.max(0, model.items.length - 1));
   useEffect(() => {
     input.current?.focus();
   }, []);
+  // Keep the active row in view while the arrow keys move through a long list.
+  useEffect(() => {
+    const el = document.getElementById(`palette-${String(active)}`);
+    if (el !== null && 'scrollIntoView' in el) el.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   const run = (i: number): void => {
-    const a = actions[i];
+    const a = model.items[i];
     if (a === undefined) return;
     onClose();
     void navigate(a.to);
   };
+  const footer =
+    query.trim().length < SEARCH_MIN_CHARS
+      ? 'Type to search people, runs, messages, memories, promises and her mind.'
+      : unsupported
+        ? `Searching people, memories and messages ${NEEDS_NEWER_CORE}.`
+        : search.isError
+          ? 'The search failed; pages and run search still work.'
+          : search.isFetching
+            ? 'Searching…'
+            : null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]"
@@ -48,9 +246,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"
-            aria-activedescendant={actions[active] !== undefined ? `palette-${active}` : undefined}
+            aria-activedescendant={
+              model.items[active] !== undefined ? `palette-${active}` : undefined
+            }
             aria-label="Type a page or a text to search"
-            placeholder="Go to a page, or search runs and activity…"
+            placeholder="Search people, runs, memories… or go to a page"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -59,10 +259,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setIndex((active + 1) % Math.max(1, actions.length));
+                setIndex(moveIndex(active, 1, model.items.length));
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                setIndex((active - 1 + actions.length) % Math.max(1, actions.length));
+                setIndex(moveIndex(active, -1, model.items.length));
               } else if (e.key === 'Enter') {
                 e.preventDefault();
                 run(active);
@@ -75,37 +275,21 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           />
           <kbd className="y-kbd">Esc</kbd>
         </div>
-        <ul
-          id="palette-list"
-          role="listbox"
-          aria-label="Commands"
-          className="max-h-80 overflow-y-auto p-1.5"
-        >
-          {actions.map((a, i) => (
-            <li
-              key={a.id}
-              id={`palette-${i}`}
-              role="option"
-              aria-selected={i === active}
-              className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[13px] ${i === active ? 'bg-brand-soft' : 'hover:bg-control-hover'}`}
-              onMouseEnter={() => {
-                setIndex(i);
-              }}
-              onClick={() => {
-                run(i);
-              }}
-            >
-              <IconArrowRight className="size-3.5 text-muted" />
-              <span className="min-w-0 flex-1 truncate">{a.label}</span>
-              <span className="text-[11px] text-muted">{a.hint}</span>
-            </li>
-          ))}
-          {actions.length === 0 && (
-            <li className="px-3 py-6 text-center text-[13px] text-muted">No page matches.</li>
-          )}
-        </ul>
-        <div className="border-t border-line px-4 py-2 text-[11.5px] text-muted">
-          People, memories and messages are not searchable yet.
+        <PaletteList
+          model={model}
+          active={active}
+          query={query.trim()}
+          onHover={setIndex}
+          onRun={run}
+        />
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-[11.5px] text-muted">
+          <span>
+            <kbd className="y-kbd">↑</kbd> <kbd className="y-kbd">↓</kbd> move
+          </span>
+          <span>
+            <kbd className="y-kbd">↵</kbd> open
+          </span>
+          {footer !== null && <span className="ml-auto truncate">{footer}</span>}
         </div>
       </div>
     </div>

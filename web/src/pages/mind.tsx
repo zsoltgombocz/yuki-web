@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   IconBubble,
   IconChevron,
@@ -425,6 +426,17 @@ export function MindPage() {
 
   // What is shown: the replay's model, the paused copy, or the live model.
   const model = snap.model;
+
+  // A deep link (`/mind?node=<id>`, from search or a chip) selects that node once it is in the
+  // graph; selecting brings it to the middle as clicking it does.
+  const [params] = useSearchParams();
+  const linkedNode = params.get('node');
+  const [adoptedLink, setAdoptedLink] = useState<string | null>(null);
+  if (linkedNode !== null && linkedNode !== adoptedLink && model?.nodes.has(linkedNode) === true) {
+    setAdoptedLink(linkedNode);
+    setSelectedId(linkedNode);
+    setTab('graph');
+  }
   const shownModel = replay !== null ? replay.replay.model : (paused ?? model);
   const replayAt = replay?.replay.at ?? null;
   // During a replay, recency is measured against the replay's time, so its fresh nodes glow.

@@ -20,6 +20,7 @@ import { PromisesPage } from './pages/promises';
 import { PersonaPage } from './pages/persona';
 import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
+import { SearchPage } from './pages/search';
 import { SetupPage } from './pages/setup';
 import { UpdatePage } from './pages/update';
 import { VoicelabPage } from './pages/voicelab';
@@ -77,6 +78,7 @@ export function App() {
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:id" element={<PersonPage />} />
         <Route path="memory" element={<MemoryPage />} />
+        <Route path="search" element={<SearchPage />} />
         <Route
           path="mind"
           element={

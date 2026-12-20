@@ -87,6 +87,7 @@ export function breadcrumb(pathname: string): { label: string; to?: string }[] {
   const parts = pathname.split('/').filter((p) => p !== '');
   const first = `/${parts[0] ?? ''}`;
   if (first === '/account') return [{ label: 'Account' }];
+  if (first === '/search') return [{ label: 'Search' }];
   if (first === '/messages') return [{ label: 'Runs', to: '/runs' }, { label: 'Message' }];
   const page = navPages().find((n) => n.to === first);
   if (page === undefined) return [{ label: 'Not found' }];
@@ -108,39 +109,6 @@ export function topBarTools(pathname: string): { search: boolean; dates: boolean
     default:
       return { search: false, dates: false };
   }
-}
-
-/** One command of the ⌘K palette. */
-export interface PaletteAction {
-  id: string;
-  label: string;
-  hint: string;
-  to: string;
-}
-
-/**
- * The palette's commands for a query: "go to" every matching page, and with text, search the runs
- * or the activity log for it. (Searching people, memories and messages needs a search endpoint the
- * core does not have yet.)
- */
-export function paletteActions(query: string): PaletteAction[] {
-  const q = query.trim();
-  const lower = q.toLowerCase();
-  const pages = navPages()
-    .filter((p) => lower === '' || p.label.toLowerCase().includes(lower))
-    .map((p) => ({ id: `go:${p.to}`, label: `Go to ${p.label}`, hint: 'Page', to: p.to }));
-  if (q === '') return pages;
-  const enc = encodeURIComponent(q);
-  return [
-    { id: 'search:runs', label: `Search runs for “${q}”`, hint: 'Runs', to: `/runs?q=${enc}` },
-    {
-      id: 'search:activity',
-      label: `Search activity for “${q}”`,
-      hint: 'Activity',
-      to: `/activity?q=${enc}`,
-    },
-    ...pages,
-  ];
 }
 
 /** The tabs of the phone's bottom bar; "More" opens the full menu. */
