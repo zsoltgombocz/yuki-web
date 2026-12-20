@@ -465,6 +465,10 @@ html.dark {
     border-color: color-mix(in srgb, var(--c) 22%, transparent);
     background: color-mix(in srgb, var(--c) 8%, transparent);
   }
+  .y-attention[data-tone='ok'] {
+    --c: var(--y-ok);
+    --c-fg: var(--y-ok-fg);
+  }
   .y-attention[data-tone='bad'] {
     --c: var(--y-bad);
     --c-fg: var(--y-bad-fg);

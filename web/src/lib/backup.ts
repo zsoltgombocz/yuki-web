@@ -133,3 +133,77 @@ export function targetHealth(t: BackupTarget): 'ok' | 'failed' | 'never' {
   if (parts.length === 0) return 'never';
   return parts.every((p) => p.ok) ? 'ok' : 'failed';
 }
+
+/** The big answer at the top of the Backup page: am I safe? */
+export interface BackupHeadline {
+  tone: 'ok' | 'warn' | 'bad' | 'quiet';
+  title: string;
+  detail: string;
+}
+
+/** A target's newest successful snapshot time (ms), or null. */
+function lastGood(t: BackupTarget): number | null {
+  if (!t.backup?.ok) return null;
+  const at = Date.parse(t.backup.at);
+  return Number.isFinite(at) ? at : null;
+}
+
+/** Days after which a backup counts as old (a nightly backup that stopped running). */
+export const BACKUP_OLD_DAYS = 2;
+
+/**
+ * The headline of the backup state: nothing ran yet; every target failed; some failed (partly
+ * safe, naming the failed ones); the newest backup is older than {@link BACKUP_OLD_DAYS} days;
+ * or all fresh. Local-only setups are judged by the last run alone.
+ */
+export function backupHeadline(status: BackupStatus, now: number): BackupHeadline {
+  if (status.lastRunAt === null && status.targets.every((t) => t.backup === null))
+    return {
+      tone: 'quiet',
+      title: 'No backup yet',
+      detail: 'The first one runs at the scheduled time, or start one now.',
+    };
+  const failed = status.targets.filter((t) => targetHealth(t) === 'failed');
+  const last = status.lastRunAt !== null ? Date.parse(status.lastRunAt) : NaN;
+  const when = status.lastRunAt !== null ? formatRelative(status.lastRunAt, now) : 'never';
+  if (status.targets.length > 0 && failed.length === status.targets.length)
+    return {
+      tone: 'bad',
+      title: `Last backup failed · ${when}`,
+      detail: `No target has a good copy from the last run: ${failed.map((t) => t.name).join(', ')}.`,
+    };
+  if (failed.length > 0) {
+    const good = status.targets
+      .map(lastGood)
+      .filter((x): x is number => x !== null)
+      .sort((a, b) => b - a)[0];
+    return {
+      tone: 'bad',
+      title: `Last backup partly failed · ${when}`,
+      detail: `${failed.map((t) => t.name).join(', ')} failed${
+        good !== undefined
+          ? `; the newest good copy is from ${formatRelative(new Date(good).toISOString(), now)}`
+          : ''
+      }.`,
+    };
+  }
+  if (Number.isFinite(last) && now - last > BACKUP_OLD_DAYS * 86_400_000)
+    return {
+      tone: 'warn',
+      title: `Last backup ${when}`,
+      detail: 'That is older than expected: check that the backup timer runs on the server.',
+    };
+  return {
+    tone: 'ok',
+    title: `Backed up ${when}`,
+    detail:
+      status.targets.length === 0
+        ? 'Kept on this server only (no off-site target is configured).'
+        : `Every copy is fresh: ${status.targets.map((t) => t.name).join(', ')}.`,
+  };
+}
+
+/** Whether a backup activity line reports a failure (by its type, e.g. `backup_failed`). */
+export function backupEntryFailed(type: string): boolean {
+  return /fail|error/i.test(type);
+}

@@ -8,6 +8,8 @@ import {
   targetHealth,
   watchOf,
   type BackupTarget,
+  backupHeadline,
+  backupEntryFailed,
 } from '../src/lib/backup';
 import type { AdminRequest } from '../src/lib/persona';
 
@@ -116,5 +118,62 @@ describe('backupStatusSchema', () => {
       }).success,
     ).toBe(true);
     expect(backupStatusSchema.safeParse({ lastRunAt: null }).success).toBe(false);
+  });
+});
+
+describe('backup headline', () => {
+  const HNOW = Date.parse('2026-12-20T12:00:00.000Z');
+  const target = (name: string, ok: boolean | null, at = '2026-12-20T03:00:00.000Z') => ({
+    name,
+    backup: ok === null ? null : { at, ok },
+    check: null,
+    restoreTest: null,
+  });
+  const st = (
+    targets: ReturnType<typeof target>[],
+    lastRunAt: string | null = '2026-12-20T03:17:00.000Z',
+  ) => ({
+    lastRunAt,
+    local: { exportFiles: 1 },
+    jobs: [],
+    targets,
+  });
+
+  it('says when nothing ran yet', () => {
+    expect(backupHeadline(st([], null), HNOW).tone).toBe('quiet');
+  });
+
+  it('is partly safe when one target failed, naming it and the newest good copy', () => {
+    const h = backupHeadline(
+      st([target('homelab', false), target('cloud', true, '2026-12-20T03:12:00.000Z')]),
+      HNOW,
+    );
+    expect(h.tone).toBe('bad');
+    expect(h.title).toBe('Last backup partly failed · 9 h ago');
+    expect(h.detail).toBe('homelab failed; the newest good copy is from 9 h ago.');
+  });
+
+  it('fails when every target failed', () => {
+    expect(backupHeadline(st([target('homelab', false)]), HNOW).title).toBe(
+      'Last backup failed · 9 h ago',
+    );
+  });
+
+  it('warns about an old backup and is fine when fresh', () => {
+    expect(backupHeadline(st([target('cloud', true)], '2026-12-16T03:00:00.000Z'), HNOW).tone).toBe(
+      'warn',
+    );
+    const ok = backupHeadline(st([target('cloud', true)]), HNOW);
+    expect(ok).toEqual({
+      tone: 'ok',
+      title: 'Backed up 9 h ago',
+      detail: 'Every copy is fresh: cloud.',
+    });
+    expect(backupHeadline(st([]), HNOW).detail).toContain('this server only');
+  });
+
+  it('reads failures from activity types', () => {
+    expect(backupEntryFailed('backup_failed')).toBe(true);
+    expect(backupEntryFailed('backup_done')).toBe(false);
   });
 });
