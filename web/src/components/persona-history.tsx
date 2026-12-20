@@ -114,7 +114,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
             outcome !== undefined && outcome.status !== 'pending' ? (
               <button
                 type="button"
-                className="btn px-2 py-1 text-xs"
+                className="btn btn-sm"
                 onClick={() => {
                   setRequestId(null);
                 }}
@@ -176,7 +176,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
-                      className="btn px-2 py-1 text-xs"
+                      className="btn btn-sm"
                       aria-expanded={compare === v.id}
                       onClick={() => {
                         setCompare(compare === v.id ? null : v.id);
@@ -186,7 +186,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
                     </button>
                     <button
                       type="button"
-                      className="btn px-2 py-1 text-xs"
+                      className="btn btn-sm"
                       disabled={outcome?.status === 'pending'}
                       onClick={() => {
                         setDialogError(null);

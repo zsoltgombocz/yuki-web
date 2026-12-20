@@ -60,6 +60,9 @@
   .btn {
     @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
+  .btn-sm {
+    @apply h-8 px-2.5 text-[12.5px];
+  }
   .btn-primary {
     @apply border-brand bg-brand text-white hover:bg-[#7a6af0];
   }

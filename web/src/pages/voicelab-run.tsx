@@ -50,7 +50,7 @@ export function VoicelabRunPage() {
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`-mb-px border-b-2 px-3 py-2 font-medium ${
+      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
         active ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
       }`}
     >

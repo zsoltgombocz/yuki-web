@@ -53,15 +53,15 @@ export function SituationView({
           {situation.history.map((line, i) => (
             <li
               key={i}
-              className={`max-w-[85%] rounded-lg px-3 py-1.5 ${
-                line.from === 'yuki' ? 'self-start bg-brand-soft' : 'self-end bg-control-hover'
-              }`}
+              className={`flex max-w-[85%] flex-col gap-1 ${line.from === 'yuki' ? 'self-end items-end' : 'self-start'}`}
             >
-              <span className="block text-xs text-muted">
+              <span className="y-bubble" data-role={line.from === 'yuki' ? 'yuki' : 'user'}>
+                {line.text}
+              </span>
+              <span className="px-1 text-[11px] text-muted">
                 {line.from === 'yuki' ? name : 'You'}
                 {line.at !== null ? ` · ${line.at}` : ''}
               </span>
-              <span className="pre font-sans text-sm">{line.text}</span>
             </li>
           ))}
         </ol>
@@ -190,12 +190,14 @@ export function RankingList({
                 e.preventDefault();
               }}
               onDrop={onDrop(i)}
-              className={`flex gap-3 rounded-lg border bg-raised p-3 ${
+              className={`flex gap-3 rounded-xl border bg-surface p-3 transition-colors hover:border-line-strong ${
                 dragging === label ? 'border-brand opacity-60' : 'border-line'
               } cursor-grab`}
             >
               <div className="flex shrink-0 flex-col items-center gap-1">
-                <span className="text-lg font-semibold tabular-nums text-muted">{i + 1}</span>
+                <span className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-raised text-[13px] font-semibold tabular-nums">
+                  {i + 1}
+                </span>
                 <Badge tone="accent">{label}</Badge>
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -213,7 +215,7 @@ export function RankingList({
               <div className="flex shrink-0 flex-col gap-1">
                 <button
                   type="button"
-                  className="btn px-2 py-0.5 text-xs"
+                  className="btn btn-sm"
                   aria-label={`Move ${label} up`}
                   disabled={i === 0}
                   onClick={() => {
@@ -224,7 +226,7 @@ export function RankingList({
                 </button>
                 <button
                   type="button"
-                  className="btn px-2 py-0.5 text-xs"
+                  className="btn btn-sm"
                   aria-label={`Move ${label} down`}
                   disabled={i === order.length - 1}
                   onClick={() => {

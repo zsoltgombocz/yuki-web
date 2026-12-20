@@ -153,11 +153,11 @@ export function VoicelabRunsTable({ items }: { items: VoicelabRun[] }) {
               <td className="whitespace-nowrap text-right">
                 {r.report !== null && (
                   <div className="flex justify-end gap-2">
-                    <Link to={to} className="btn px-2 py-1 text-xs">
+                    <Link to={to} className="btn btn-sm">
                       Rate
                     </Link>
                     {r.rated === r.report.situations && (
-                      <Link to={`${to}?view=results`} className="btn px-2 py-1 text-xs">
+                      <Link to={`${to}?view=results`} className="btn btn-sm">
                         Results
                       </Link>
                     )}

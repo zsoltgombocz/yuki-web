@@ -97,7 +97,7 @@ function RunProgress({ id, onDismiss }: { id: string; onDismiss: () => void }) {
       title="Run"
       actions={
         final || q.isError ? (
-          <button type="button" className="btn px-2 py-1 text-xs" onClick={onDismiss}>
+          <button type="button" className="btn btn-sm" onClick={onDismiss}>
             Dismiss
           </button>
         ) : undefined
@@ -343,7 +343,7 @@ export function NewRunPanel() {
           }}
         />
       )}
-      <Card title="Span">
+      <Card title="1 · Time range">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.date} className="label">
@@ -392,7 +392,7 @@ export function NewRunPanel() {
         </p>
       </Card>
 
-      <Card title="Variants">
+      <Card title="2 · Variants">
         {variants.isPending ? (
           <Spinner />
         ) : variants.isError ? (
@@ -474,7 +474,7 @@ export function NewRunPanel() {
         </p>
       </Card>
 
-      <Card title="Persona">
+      <Card title="3 · Persona">
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">Persona for this run</legend>
           <label className="flex items-center gap-2">
@@ -513,7 +513,7 @@ export function NewRunPanel() {
         )}
       </Card>
 
-      <Card title="Estimate and start">
+      <Card title="4 · Estimate and start">
         <div className="flex flex-col gap-3">
           {problems.length > 0 && (
             <ul className="list-disc pl-5 text-bad-fg">

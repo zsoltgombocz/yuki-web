@@ -102,7 +102,7 @@ export function VoicelabPage() {
             onClick={() => {
               select(t.id);
             }}
-            className={`-mb-px border-b-2 px-3 py-2 font-medium ${
+            className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
               tab === t.id ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
             }`}
           >

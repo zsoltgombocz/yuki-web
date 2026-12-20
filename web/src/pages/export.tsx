@@ -74,7 +74,7 @@ export function ExportPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="btn px-2 py-1 text-xs"
+              className="btn btn-sm"
               onClick={() => {
                 setFrom(today);
                 setTo(today);
@@ -84,7 +84,7 @@ export function ExportPage() {
             </button>
             <button
               type="button"
-              className="btn px-2 py-1 text-xs"
+              className="btn btn-sm"
               onClick={() => {
                 setFrom(localDay(new Date(browserClock.now() - 6 * 86_400_000)));
                 setTo(today);
@@ -94,7 +94,7 @@ export function ExportPage() {
             </button>
             <button
               type="button"
-              className="btn px-2 py-1 text-xs"
+              className="btn btn-sm"
               onClick={() => {
                 setFrom(localDay(new Date(browserClock.now() - 30 * 86_400_000)));
                 setTo(today);

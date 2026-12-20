@@ -221,7 +221,7 @@ export function PersonaEpochPanel() {
             outcome !== undefined && outcome.status !== 'pending' ? (
               <button
                 type="button"
-                className="btn px-2 py-1 text-xs"
+                className="btn btn-sm"
                 onClick={() => {
                   setRequestId(null);
                 }}
