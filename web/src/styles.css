@@ -135,6 +135,52 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  /*
+   * The toolbar above the stage: the view switch, the two filters and the search box share one
+   * look (36px tall, 8px corners, a faint surface and border, a violet focus ring). It sits on the
+   * page, not on the stage, so it follows the app theme.
+   */
+  .mind-control {
+    @apply h-9 rounded-lg border border-zinc-200 bg-white text-[13px] text-zinc-900 shadow-none transition-colors duration-200 hover:border-zinc-300 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#e6e8f0] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.06];
+  }
+  .mind-control:focus,
+  .mind-control:focus-visible {
+    @apply border-[#8b7cf6] ring-3 ring-[#8b7cf6]/25 outline-none dark:border-[#8b7cf6];
+  }
+  .mind-select {
+    @apply cursor-pointer appearance-none py-0 pr-8 pl-3;
+  }
+  .mind-select option {
+    @apply bg-white text-zinc-900 dark:bg-[#141620] dark:text-[#e6e8f0];
+  }
+  /* The chevron drawn over a native select (the select keeps its keyboard and screen reader behaviour). */
+  .mind-select-chevron {
+    @apply pointer-events-none absolute right-2.5 size-3.5 rotate-90 text-zinc-400 dark:text-[#8a90a6];
+  }
+  .mind-search {
+    @apply w-60 py-0 pr-9 pl-8 placeholder:text-zinc-400 dark:placeholder:text-[#5d6378];
+  }
+  .mind-search::-webkit-search-cancel-button {
+    @apply cursor-pointer;
+  }
+  .mind-kbd {
+    @apply pointer-events-none absolute right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-zinc-200 bg-zinc-50 px-1 font-mono text-[11px] leading-none text-zinc-500 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-[#8a90a6];
+  }
+  .mind-segmented {
+    @apply inline-flex h-9 items-center gap-0.5 rounded-lg border border-zinc-200 bg-white p-[3px] dark:border-white/[0.08] dark:bg-white/[0.04];
+  }
+  .mind-segment {
+    @apply inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-zinc-500 transition-colors duration-200 hover:text-zinc-900 dark:text-[#8a90a6] dark:hover:text-[#e6e8f0];
+  }
+  .mind-segment:focus-visible {
+    @apply outline-none ring-2 ring-[#8b7cf6]/60;
+  }
+  .mind-segment[aria-selected='true'] {
+    @apply bg-zinc-100 text-zinc-900 shadow-xs dark:bg-white/[0.08] dark:text-[#e6e8f0];
+  }
+  .mind-segment:disabled {
+    @apply cursor-not-allowed text-zinc-400 hover:text-zinc-400 dark:text-[#5d6378] dark:hover:text-[#5d6378];
+  }
   .mind-stage select,
   .mind-stage input {
     border-color: var(--mind-border);

@@ -5,6 +5,8 @@ import {
   areaPaths,
   changeSummary,
   compartmentOptions,
+  compositeOver,
+  contrastRatio,
   createMindStore,
   createReplay,
   drawerText,
@@ -20,6 +22,7 @@ import {
   labelText,
   loadEventLog,
   MIND_BACKGROUND,
+  MIND_LABELS,
   MIND_STAGE,
   mindCounter,
   mergeNodeDetail,
@@ -31,6 +34,7 @@ import {
   modelFromGraph,
   needsRefit,
   NO_FILTERS,
+  parseColor,
   nodeDecor,
   nodeMatches,
   nodeSize,
@@ -671,6 +675,52 @@ describe('the stage and the camera', () => {
     expect(labelText('x'.repeat(32))).toHaveLength(32);
     expect(initialOf(' zsolt')).toBe('Z');
     expect(initialOf('')).toBe('?');
+  });
+});
+
+describe('node labels on the stage', () => {
+  const rgba = (c: string) => {
+    const p = parseColor(c);
+    if (p === null) throw new Error(`unreadable colour ${c}`);
+    return p;
+  };
+  const stage = rgba(MIND_STAGE.background);
+  const text = rgba(MIND_LABELS.text);
+
+  it('reads the colours sigma is given', () => {
+    expect(parseColor('#0b0d14')).toEqual({ r: 11, g: 13, b: 20, a: 1 });
+    expect(parseColor('#fff')).toEqual({ r: 255, g: 255, b: 255, a: 1 });
+    expect(parseColor('rgba(20, 22, 32, 0.85)')).toEqual({ r: 20, g: 22, b: 32, a: 0.85 });
+    expect(parseColor('rgb(1,2,3)')).toEqual({ r: 1, g: 2, b: 3, a: 1 });
+    expect(parseColor('white')).toBeNull();
+    expect(compositeOver({ r: 255, g: 0, b: 0, a: 0.5 }, { r: 0, g: 0, b: 255, a: 1 })).toEqual({
+      r: 127.5,
+      g: 0,
+      b: 127.5,
+      a: 1,
+    });
+    expect(contrastRatio(rgba('#000'), rgba('#fff'))).toBeCloseTo(21);
+    expect(contrastRatio(rgba('#777'), rgba('#777'))).toBeCloseTo(1);
+  });
+
+  it('draws the hovered and selected label on a dark pill, never a white box', () => {
+    const pill = compositeOver(rgba(MIND_LABELS.focus.color), stage);
+    // Dark: the pill stays close to the stage colour.
+    expect(contrastRatio(pill, stage)).toBeLessThan(1.3);
+    expect(contrastRatio(text, pill)).toBeGreaterThan(7);
+    expect(rgba(MIND_LABELS.focus.borderColor).a).toBeLessThanOrEqual(0.1);
+    expect(MIND_LABELS.focus.cornerRadius).toBe(6);
+  });
+
+  it('keeps every label light on a dark plate, readable even across the brightest node', () => {
+    const plate = rgba(MIND_LABELS.background);
+    expect(contrastRatio(text, compositeOver(plate, stage))).toBeGreaterThan(7);
+    for (const t of ['curiosity', 'opinion', 'project', 'habit', 'spark', 'note']) {
+      const under = rgba(typeStyle(t).color);
+      expect(contrastRatio(text, compositeOver(plate, under))).toBeGreaterThan(4.5);
+    }
+    expect(contrastRatio(text, rgba('#ffffff'))).toBeLessThan(1.3);
+    expect(contrastRatio(text, compositeOver(plate, rgba('#ffffff')))).toBeGreaterThan(3);
   });
 });
 

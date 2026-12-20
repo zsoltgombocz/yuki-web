@@ -24,7 +24,7 @@ import {
   initialOf,
   labelText,
   MIND_BACKGROUND,
-  MIND_STAGE,
+  MIND_LABELS,
   mixColor,
   needsRefit,
   nodeDecor,
@@ -42,9 +42,9 @@ import { TypeDot, typeTextClass } from './mind-view';
  * The WebGL view of her mind (sigma.js over a graphology graph). This component stays thin: what
  * to show (filters, replay, live updates) is decided by the page with the pure functions of
  * lib/mind.ts; here the view is synced into the graph, laid out by ForceAtlas2 in a worker, and
- * animated. Labels are canvas text drawn by sigma; the decorations (private rings, person
- * initials, check marks, stars, glows), the floating thoughts and the hover card are React
- * elements over the canvas. Nothing here builds HTML from model text.
+ * animated. Labels are drawn by sigma (light text on a dark plate, see MIND_LABELS); the
+ * decorations (private rings, person initials, check marks, stars, glows), the floating thoughts
+ * and the hover card are React elements over the canvas. Nothing here builds HTML from model text.
  */
 
 /** A thought floating near its node for a few seconds. */
@@ -193,8 +193,19 @@ export function MindGraph(props: MindGraphProps) {
             DEFAULT_STYLES.nodes,
             {
               shape: { attribute: 'shape', defaultValue: 'circle' },
-              labelColor: MIND_STAGE.text,
-              labelSize: 12,
+              labelColor: MIND_LABELS.text,
+              labelSize: MIND_LABELS.size,
+              labelBackgroundColor: MIND_LABELS.background,
+              labelBackgroundPadding: MIND_LABELS.backgroundPadding,
+              // Replaces sigma's default hover look (a white box with light text): the hovered
+              // node and its label sit on a dark glass pill instead. The node keeps its own glow.
+              backdropColor: MIND_LABELS.focus.color,
+              backdropBorderColor: MIND_LABELS.focus.borderColor,
+              backdropBorderWidth: MIND_LABELS.focus.borderWidth,
+              backdropCornerRadius: MIND_LABELS.focus.cornerRadius,
+              backdropPadding: MIND_LABELS.focus.padding,
+              backdropShadowColor: MIND_LABELS.focus.shadowColor,
+              backdropShadowBlur: MIND_LABELS.focus.shadowBlur,
             },
           ],
           edges: [
@@ -227,6 +238,8 @@ export function MindGraph(props: MindGraphProps) {
             const near = key === focus || graph.areNeighbors(key, focus);
             if (key === focus) {
               out.labelVisibility = 'visible';
+              // The selected node keeps the same dark pill as a hovered one.
+              out.backdropVisibility = 'visible';
               out.zIndex = 3;
               out.highlighted = true;
             } else if (!near && pulse === 0) {

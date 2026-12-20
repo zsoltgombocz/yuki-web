@@ -726,6 +726,78 @@ export const MIND_STAGE = {
 /** The graph's background (colours fade toward it with age). */
 export const MIND_BACKGROUND = MIND_STAGE.background;
 
+/**
+ * How sigma draws node labels on the stage. Labels are light text on a dark translucent plate, so
+ * they stay readable where they cross links or other nodes. The hovered and the selected node sit
+ * on a dark glass pill around the node and its label; sigma's own default is a white box with
+ * light text, which is unreadable on this background.
+ */
+export const MIND_LABELS = {
+  text: MIND_STAGE.text,
+  size: 12,
+  background: 'rgba(11, 13, 20, 0.8)',
+  backgroundPadding: 3,
+  focus: {
+    color: 'rgba(20, 22, 32, 0.85)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    cornerRadius: 6,
+    padding: 6,
+    shadowColor: 'rgba(0, 0, 0, 0.45)',
+    shadowBlur: 12,
+  },
+} as const;
+
+/** A colour as 0–255 channels and a 0–1 alpha. */
+export interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+/** Reads `#rgb`, `#rrggbb` or `rgb()/rgba()` with comma-separated numbers; null for anything else. */
+export function parseColor(color: string): Rgba | null {
+  const c = color.trim().toLowerCase();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(c);
+  if (hex !== null) {
+    const h = hex[1] ?? '';
+    const full = h.length === 3 ? h.replace(/./g, (d) => d + d) : h;
+    return {
+      r: parseInt(full.slice(0, 2), 16),
+      g: parseInt(full.slice(2, 4), 16),
+      b: parseInt(full.slice(4, 6), 16),
+      a: 1,
+    };
+  }
+  const fn = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(c);
+  if (fn === null) return null;
+  const n = (v: string | undefined, max: number, fallback: number): number => {
+    const x = v === undefined ? fallback : Number(v);
+    return Number.isFinite(x) ? Math.max(0, Math.min(max, x)) : fallback;
+  };
+  return { r: n(fn[1], 255, 0), g: n(fn[2], 255, 0), b: n(fn[3], 255, 0), a: n(fn[4], 1, 1) };
+}
+
+/** A translucent colour painted over an opaque one: the colour the eye ends up seeing. */
+export function compositeOver(top: Rgba, under: Rgba): Rgba {
+  const mix = (a: number, b: number): number => a * top.a + b * (1 - top.a);
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+}
+
+/** The WCAG contrast ratio of two opaque colours (1 to 21). */
+export function contrastRatio(a: Rgba, b: Rgba): number {
+  const lum = (c: Rgba): number => {
+    const ch = (v: number): number => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
 /** The style of a type; unknown types look like notes. */
 export function typeStyle(type: string): TypeStyle {
   return (TYPE_STYLES as Record<string, TypeStyle | undefined>)[type] ?? TYPE_STYLES.note;

@@ -534,10 +534,7 @@ export function MindPage() {
       {header}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-white/5 dark:bg-[#141620]"
-            role="tablist"
-          >
+          <div className="mind-segmented" role="tablist">
             {(['graph', 'list'] as const).map((t) => (
               <button
                 key={t}
@@ -547,11 +544,7 @@ export function MindPage() {
                 onClick={() => {
                   setTab(t);
                 }}
-                className={`rounded-lg px-3.5 py-1 text-sm font-medium transition-colors duration-300 ${
-                  tab === t
-                    ? 'bg-white text-zinc-900 shadow-xs dark:bg-white/10 dark:text-[#e6e8f0]'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-[#8a90a6] dark:hover:text-[#e6e8f0]'
-                }`}
+                className="mind-segment"
               >
                 {t === 'graph' ? 'Graph' : 'List'}
               </button>
@@ -561,7 +554,7 @@ export function MindPage() {
               role="tab"
               aria-selected={false}
               disabled
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg px-3.5 py-1 text-sm font-medium text-zinc-400 dark:text-[#5d6378]"
+              className="mind-segment"
             >
               Timeline
               <span className="rounded-full border border-current px-1.5 text-[10px] leading-4">
@@ -569,36 +562,44 @@ export function MindPage() {
               </span>
             </button>
           </div>
-          <select
-            aria-label="Compartment"
-            value={compartmentValue(filters.compartment)}
-            onChange={(e) => {
-              const c = compartments.find((o) => o.value === e.target.value);
-              if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
-            }}
-          >
-            {compartments.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Last touched"
-            value={filters.touchedWithin}
-            onChange={(e) => {
-              const v = TOUCHED.find((o) => o.value === e.target.value);
-              if (v !== undefined) setFilters((f) => ({ ...f, touchedWithin: v.value }));
-            }}
-          >
-            {TOUCHED.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <div className="relative flex items-center">
+            <select
+              aria-label="Compartment"
+              value={compartmentValue(filters.compartment)}
+              onChange={(e) => {
+                const c = compartments.find((o) => o.value === e.target.value);
+                if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
+              }}
+              className="mind-control mind-select"
+            >
+              {compartments.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <IconChevron className="mind-select-chevron" />
+          </div>
+          <div className="relative flex items-center">
+            <select
+              aria-label="Last touched"
+              value={filters.touchedWithin}
+              onChange={(e) => {
+                const v = TOUCHED.find((o) => o.value === e.target.value);
+                if (v !== undefined) setFilters((f) => ({ ...f, touchedWithin: v.value }));
+              }}
+              className="mind-control mind-select"
+            >
+              {TOUCHED.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <IconChevron className="mind-select-chevron" />
+          </div>
           <label className="relative flex items-center">
-            <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-zinc-400" />
+            <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-zinc-400 dark:text-[#8a90a6]" />
             <input
               ref={search}
               type="search"
@@ -608,11 +609,9 @@ export function MindPage() {
               onChange={(e) => {
                 setFilters((f) => ({ ...f, search: e.target.value }));
               }}
-              className="w-60 pr-8 pl-8"
+              className="mind-control mind-search"
             />
-            <kbd className="pointer-events-none absolute right-2 rounded border border-zinc-300 px-1.5 font-mono text-[10px] text-zinc-400 dark:border-white/10">
-              /
-            </kbd>
+            <kbd className="mind-kbd">/</kbd>
           </label>
           <span className="ml-auto text-xs text-zinc-500 tabular-nums dark:text-[#8a90a6]">
             {mindCounter(view.nodes.length, total, today)}

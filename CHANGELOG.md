@@ -7,6 +7,15 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Mind page labels**: a hovered or selected node no longer shows a white box with faint light
+  text; it sits on a dark glass pill with light text. Every node label is light text on a dark
+  translucent plate, so it stays readable over links and other nodes.
+- **Mind page toolbar**: the Graph / List / Timeline switch, the compartment and time filters and
+  the search box share one look (rounded, 36px tall, a faint surface and border, a custom chevron,
+  a violet focus ring), in the light and the dark theme. The filters are still native selects.
+
 ## [0.7.1] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0.
