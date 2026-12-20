@@ -43,7 +43,7 @@ import {
   type SearchResult,
 } from '../src/lib/search';
 import { requestBanner } from '../src/lib/step-up';
-import { MemoryPage } from '../src/pages/memory';
+import { columns as memoryColumns, MemoryPage } from '../src/pages/memory';
 import { PeoplePage } from '../src/pages/people';
 import { SearchPage, SearchResults } from '../src/pages/search';
 
@@ -421,6 +421,30 @@ describe('global search: the palette in the browser', () => {
     expect(container.textContent).toContain('Runs matching “tide”');
     key(input, 'Enter');
     expect(where).toBe('/runs?q=tide');
+  });
+});
+
+describe('memory table beside the drawer', () => {
+  it('folds kind and status into the memory cell so no column needs a sideways scroll', () => {
+    expect(memoryColumns(NOW, false).map((c) => c.key)).toEqual([
+      'kind',
+      'person',
+      'content',
+      'status',
+      'updated',
+      'revisions',
+      'visibility',
+    ]);
+    const compact = memoryColumns(NOW, true);
+    expect(compact.map((c) => c.key)).toEqual(['content', 'person', 'updated']);
+    const cell = compact[0];
+    if (cell === undefined) throw new Error('no column');
+    const html = renderToStaticMarkup(
+      <MemoryRouter>{cell.cell(memory({ status: 'active', content: XSS }))}</MemoryRouter>,
+    );
+    expect(html).toContain('>active<');
+    expect(html).toContain('&lt;img');
+    expect(html).not.toContain('<img');
   });
 });
 

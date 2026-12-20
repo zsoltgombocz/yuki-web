@@ -30,8 +30,56 @@ import { NeedsNewerCore } from './people';
 
 const KEYS = ['q', 'kind', 'person', 'status'] as const;
 
-function columns(now: number, compact: boolean): Column<MemoryItem>[] {
-  const all: (Column<MemoryItem> & { wide?: boolean })[] = [
+/**
+ * The columns of the full table, and the compact set beside an open drawer: kind, status and the
+ * memory in one cell, then the person and when it changed, so nothing needs a sideways scroll.
+ */
+export function columns(now: number, compact: boolean): Column<MemoryItem>[] {
+  if (compact)
+    return [
+      {
+        key: 'content',
+        header: 'Memory',
+        className: 'max-w-0 w-full',
+        cell: (m) => (
+          <div className="flex min-w-0 flex-col gap-1 text-[12.5px] leading-snug">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="y-badge" data-tone="quiet">
+                {memoryKindLabel(m.kind)}
+              </span>
+              <StatusBadge tone={memoryStatusTone(m.status)} label={m.status} />
+              {m.title !== null && m.title.trim() !== '' && (
+                <span className="truncate font-medium">{m.title}</span>
+              )}
+            </span>
+            <span className="line-clamp-2 break-words text-muted">{m.content}</span>
+          </div>
+        ),
+      },
+      {
+        key: 'person',
+        header: 'Person',
+        cell: (m) =>
+          m.personId === null ? (
+            <span className="text-subtle">—</span>
+          ) : (
+            <PersonChip
+              id={m.personId}
+              name={m.personName ?? m.personId}
+              to={`/people?person=${encodeURIComponent(m.personId)}`}
+            />
+          ),
+      },
+      {
+        key: 'updated',
+        header: 'Updated',
+        sortValue: (m) => Date.parse(m.updatedAt),
+        cell: (m) => (
+          <RelTime iso={m.updatedAt} now={now} className="whitespace-nowrap text-muted" />
+        ),
+      },
+    ];
+  const all: Column<MemoryItem>[] = [
     {
       key: 'kind',
       header: 'Kind',
@@ -82,7 +130,6 @@ function columns(now: number, compact: boolean): Column<MemoryItem>[] {
       key: 'revisions',
       header: 'Revisions',
       align: 'right',
-      wide: true,
       sortValue: (m) => m.revisions,
       cell: (m) => (
         <span className={`tabular-nums ${m.revisions === 0 ? 'text-subtle' : ''}`}>
@@ -93,11 +140,10 @@ function columns(now: number, compact: boolean): Column<MemoryItem>[] {
     {
       key: 'visibility',
       header: 'Visibility',
-      wide: true,
       cell: (m) => <span className="text-[12px] text-muted">{visibilityLabel(m.visibility)}</span>,
     },
   ];
-  return all.filter((c) => !compact || c.wide !== true);
+  return all;
 }
 
 /** One memory in the drawer (`?memory=`). */
