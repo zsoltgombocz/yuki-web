@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CommandPalette, moveIndex } from '../src/components/command-palette';
+import { CommandPalette, followActive, moveIndex } from '../src/components/command-palette';
 import { MemoryDetailView, RevertControls } from '../src/components/memory-view';
 import { PersonDetailView } from '../src/components/person-view';
 import { ApiError } from '../src/lib/api';
@@ -249,6 +249,14 @@ describe('global search: the palette model', () => {
     expect(moveIndex(4, 1, 5)).toBe(0);
     expect(moveIndex(2, 1, 0)).toBe(0);
   });
+
+  it('keeps the active row on the same item when the list changes', () => {
+    expect(followActive(['a', 'b', 'c'], ['x', 'a', 'b', 'c'], 2)).toBe(3);
+    expect(followActive(['a', 'b'], ['b', 'a'], 0)).toBe(1);
+    expect(followActive(['a', 'b'], ['x', 'y'], 1)).toBe(0);
+    expect(followActive([], ['x'], 0)).toBe(0);
+    expect(followActive(['a'], [], 0)).toBe(0);
+  });
 });
 
 describe('global search: the palette in the browser', () => {
@@ -339,6 +347,48 @@ describe('global search: the palette in the browser', () => {
     key(input, 'Enter');
     expect(where).toBe('/runs?run=01RUN1');
     expect(closed).toBe(1);
+  });
+
+  it('keeps the highlighted row when a new answer arrives between two key presses', async () => {
+    const qc = client();
+    qc.setQueryData(searchKeys.query('tide', 5), result());
+    const input = mount(qc);
+    type(input, 'tide');
+    // Runs search, activity search, Morgan, then the heartbeat run.
+    key(input, 'ArrowDown', 3);
+    expect(container.querySelector('[aria-selected="true"]')?.textContent).toContain('Heartbeat');
+    // A fresher answer for the same text: one more person slides in above the run.
+    await act(async () => {
+      qc.setQueryData(searchKeys.query('tide', 5), {
+        ...result(),
+        people: [
+          hit({ id: 'discord:2', kind: 'person', title: 'Taylor', when: null }),
+          hit({ id: 'discord:1', kind: 'person', title: 'Morgan', when: null }),
+        ],
+      });
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('Taylor');
+      });
+    });
+    expect(container.querySelector('[aria-selected="true"]')?.textContent).toContain('Heartbeat');
+    key(input, 'Enter');
+    expect(where).toBe('/runs?run=01RUN1');
+  });
+
+  it('goes back to the first row when the highlighted one is gone', async () => {
+    const qc = client();
+    qc.setQueryData(searchKeys.query('tide', 5), result());
+    const input = mount(qc);
+    type(input, 'tide');
+    key(input, 'ArrowDown', 3);
+    await act(async () => {
+      qc.setQueryData(searchKeys.query('tide', 5), { ...result(), runs: [] });
+      await vi.waitFor(() => {
+        expect(container.textContent).not.toContain('Heartbeat');
+      });
+    });
+    key(input, 'Enter');
+    expect(where).toBe('/runs?q=tide');
   });
 
   it('moves up from the first row to the last (all results)', () => {

@@ -35,6 +35,21 @@ export function moveIndex(index: number, delta: number, length: number): number 
   return (((index + delta) % length) + length) % length;
 }
 
+/**
+ * The active row after the list changed (a search answer arrived, the text changed): the row that
+ * was active keeps the highlight where it moved to; when it is gone, the first row.
+ */
+export function followActive(
+  prevIds: readonly string[],
+  nextIds: readonly string[],
+  index: number,
+): number {
+  const id = prevIds[index];
+  if (id === undefined) return 0;
+  const at = nextIds.indexOf(id);
+  return at === -1 ? 0 : at;
+}
+
 /** `value`, but only once it stopped changing for `ms` (at once for 0). */
 function useDebounced(value: string, ms: number): string {
   const [out, setOut] = useState(value);
@@ -196,6 +211,15 @@ export function CommandPalette({
   // Hits only for the text in the box: while the next answer is on its way, none are shown.
   const result = enabled && q === query.trim() ? (search.data ?? null) : null;
   const model = paletteModel(query, result, (iso) => relativeTime(iso, now));
+  // When the rows change between two key presses, the index follows the row it pointed at, so
+  // Enter never opens a row that slid in under the highlight.
+  const ids = model.items.map((i) => i.id);
+  const signature = ids.join('\u0000');
+  const [seen, setSeen] = useState({ signature, ids });
+  if (seen.signature !== signature) {
+    setSeen({ signature, ids });
+    setIndex(followActive(seen.ids, ids, index));
+  }
   const active = Math.min(index, Math.max(0, model.items.length - 1));
   useEffect(() => {
     input.current?.focus();
