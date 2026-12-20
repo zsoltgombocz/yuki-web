@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0
 (contract 2.12.0) and says so on an older core.
 
@@ -235,7 +237,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.3.0...v0.4.0
