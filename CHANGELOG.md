@@ -7,6 +7,25 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+The mind export needs yuki-core 0.12.0 (contract 2.14.0); everything else still works with
+contract `^2.10.0`.
+
+### Added
+
+- **Mind export**: an Export button in the Mind page's toolbar opens a panel that downloads what
+  her mind did between two local days as one gzip JSON file for analysis
+  (`yuki-mind-<from>_<to>.json.gz`): the graph at the start and at the end, every node's history and
+  itch over time, events, thoughts, research runs with their cost and the thought ticks per day.
+  Quick picks Today, 7 days (default), 30 days and This epoch (when a persona epoch is active);
+  progress and cancel like the Export page. The Export page has the same download as a second
+  card, **Mind**. On an older core it says "needs yuki-core 0.12.0 (contract 2.14.0)".
+- The proxy allowlists `GET /api/v1/mind/export` as a download, streamed like `/api/v1/export`.
+
+### Changed
+
+- Contracts 2.14.0 copied from yuki-core (additive: `mind-export.schema.json` and the route in
+  `openapi.json`); the supported range stays `^2.10.0`.
+
 ## [0.9.0] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, global search, names on runs, right now and the counts need yuki-core 0.11.0 (contract 2.13.0) and hide or explain themselves on an older core.

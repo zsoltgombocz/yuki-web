@@ -155,7 +155,7 @@ requests, which need no code, show the same status line.
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list                     |
+| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list; export a range     |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
 | Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
@@ -163,7 +163,7 @@ requests, which need no code, show the same status line.
 | People           | Everyone she knows, grouped; a person's threads, promises, curiosities, facts, mind nodes and runs               |
 | Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
 | Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
-| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional                              |
+| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export             |
 | Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
 | Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
 | Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
@@ -195,6 +195,10 @@ the browser and saves it as `yuki-export-<days>.json.gz`: it shows "Preparing…
 (and the share when the size is known), can be cancelled, and shows the server's message when it
 fails. "Include run traces" adds the full prompts and replies, private DMs included; the page says
 so. Earlier downloads are not listed: the browser's download list is the history.
+
+A second card, **Mind**, downloads what her mind did between two days (`GET /api/v1/mind/export`,
+yuki-core 0.12.0, contract 2.14.0) as `yuki-mind-<from>_<to>.json.gz`, with the same progress and
+cancel; it is described under Mind.
 
 ## Persona
 
@@ -378,6 +382,15 @@ labelled public or private to the people it belongs to.
 - **Filters**: type (the legend chips), compartment (public or private with a named person), last
   touched, and a search (press `/` to jump to it). The **List** tab is a dense sortable table of
   the same nodes.
+- **Export**: the toolbar's Export button opens a small panel to download what her mind did
+  between two local days for analysis (`GET /api/v1/mind/export`, through the proxy like the
+  Export page): the graph at the start and at the end, every node's history and itch over time,
+  the events, thoughts, research runs with their cost, thought ticks per day and counts, private
+  compartments included with their labels. Quick picks Today, 7 days (the default), 30 days and,
+  when a persona epoch is active, This epoch (from the day it started); at most 31 days. The file
+  is `yuki-mind-<from>_<to>.json.gz`; the download shows its progress and can be cancelled, and
+  goes on while the panel is closed. On a core without it the panel says "needs yuki-core 0.12.0
+  (contract 2.14.0)".
 
 Titles, bodies and thoughts are written by the model and are shown as plain text only (graph
 labels are drawn on the canvas). With no nodes yet the page explains how her mind fills; on a core

@@ -28,7 +28,7 @@ import { StatTile } from '../src/components/kit/stat-tile';
 import { RunSide, RunStory } from '../src/components/run-story';
 import { AuditTable, auditTone, SessionsTable } from '../src/components/account-view';
 import { AccountSecurityCards } from '../src/pages/account';
-import { ExportStatus } from '../src/pages/export';
+import { ExportStatus } from '../src/components/download';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';

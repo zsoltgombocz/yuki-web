@@ -25,6 +25,7 @@ import {
   ThoughtList,
 } from '../components/mind-view';
 import { Select } from '../components/kit/controls';
+import { MindExportButton } from '../components/mind-export-panel';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
@@ -62,7 +63,7 @@ import {
   type TouchedWithin,
 } from '../lib/mind';
 import { useMindStream, type MindStreamStatus } from '../lib/mind-stream';
-import { usePersonaName } from '../lib/persona-name';
+import { usePersonaName, useStatus } from '../lib/persona-name';
 
 const clock = browserClock;
 /** How long a thought floats near its node. */
@@ -170,6 +171,7 @@ function LivePill({
  */
 export function MindPage() {
   const name = usePersonaName();
+  const epochStart = useStatus().data?.persona?.epoch?.startedAt ?? null;
   const qc = useQueryClient();
   const graphQuery = useQuery({
     queryKey: mindKeys.graph,
@@ -610,6 +612,7 @@ export function MindPage() {
           <span className="ml-auto text-xs text-muted tabular-nums">
             {mindCounter(view.nodes.length, total, today)}
           </span>
+          <MindExportButton epochStart={epochStart} />
         </div>
 
         {tab === 'list' ? (

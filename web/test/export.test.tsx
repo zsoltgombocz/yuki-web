@@ -15,7 +15,7 @@ import {
   formatBytes,
   type ExportState,
 } from '../src/lib/export';
-import { ExportStatus } from '../src/pages/export';
+import { ExportStatus } from '../src/components/download';
 
 const NOW = new Date(2026, 11, 20, 21, 40).getTime();
 const noop = (): void => undefined;
