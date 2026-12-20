@@ -163,3 +163,51 @@ export function constellation(
       };
     });
 }
+
+/** One row of the Overview's lanes table. */
+export interface LaneRow {
+  lane: string;
+  laneName: string;
+  state: string;
+  queued: number;
+  /** The lane's last message (contract 2.13.0), or null when unknown or not in the last day. */
+  lastMessageAt: string | null;
+}
+
+/**
+ * The lanes table: every lane the status reports with its state and queue, joined with the last
+ * message of the lanes that moved in the last day (`status.now`, contract 2.13.0). A lane that
+ * only `now` knows is added as idle. Lanes with a message come first, the latest first.
+ */
+export function laneRows(status: Pick<Status, 'lanes' | 'now'>): LaneRow[] {
+  const last = new Map((status.now?.lanes ?? []).map((l) => [l.lane, l]));
+  const rows: LaneRow[] = status.lanes.map((l) => ({
+    lane: l.lane,
+    laneName: l.laneName,
+    state: l.state,
+    queued: l.queued,
+    lastMessageAt: last.get(l.lane)?.lastMessageAt ?? null,
+  }));
+  for (const l of status.now?.lanes ?? [])
+    if (!rows.some((r) => r.lane === l.lane))
+      rows.push({
+        lane: l.lane,
+        laneName: l.laneName,
+        state: 'idle',
+        queued: 0,
+        lastMessageAt: l.lastMessageAt,
+      });
+  const at = (r: LaneRow): number => {
+    const t = r.lastMessageAt === null ? Number.NaN : Date.parse(r.lastMessageAt);
+    return Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY;
+  };
+  return rows
+    .map((r, i) => ({ r, i, t: at(r) }))
+    .sort((a, b) => (a.t === b.t ? a.i - b.i : a.t < b.t ? 1 : -1))
+    .map((x) => x.r);
+}
+
+/** A background job's name in words (`mind_tick` → `mind tick`). */
+export function jobLabel(name: string): string {
+  return name.replace(/_/g, ' ');
+}

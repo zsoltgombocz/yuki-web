@@ -120,8 +120,31 @@ export function firstLine(text: string | null | undefined, max = 140): string | 
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
+/** A run's person as the core named them (contract 2.13.0), or null when it did not. */
+function namedByCore(run: { personName?: string | null | undefined }): string | null {
+  const n = run.personName?.trim();
+  return n === undefined || n === '' ? null : n;
+}
+
+/**
+ * The name on a run's person chip: the name the core reports with the run, else
+ * {@link personLabel}'s guess (known people, the DM lane, the bare id).
+ */
+export function runPersonLabel(
+  person: string,
+  run: { laneName: string; personName?: string | null | undefined },
+  people: People,
+): string {
+  return namedByCore(run) ?? personLabel(person, people, run.laneName);
+}
+
 /** The person a run was with, as a name, or null when it was with nobody in particular. */
-export function runPersonName(run: Pick<TurnSummary, 'person' | 'laneName'>, people: People) {
+export function runPersonName(
+  run: Pick<TurnSummary, 'person' | 'laneName' | 'personName'>,
+  people: People,
+) {
+  const named = namedByCore(run);
+  if (named !== null) return named;
   if (run.person !== null) return personLabel(run.person, people, run.laneName);
   return dmPartner(run.laneName);
 }
@@ -133,7 +156,7 @@ export function runPersonName(run: Pick<TurnSummary, 'person' | 'laneName'>, peo
 export function runHeadline(
   run: Pick<
     TurnSummary,
-    'kind' | 'outcome' | 'person' | 'laneName' | 'reply' | 'question' | 'error'
+    'kind' | 'outcome' | 'person' | 'laneName' | 'reply' | 'question' | 'error' | 'personName'
   >,
   people: People,
 ): string {
@@ -189,7 +212,7 @@ export interface WhyItRan {
 
 /** Why a run ran, from the trace's turn when there is one, else from its kind. */
 export function whyItRan(
-  run: Pick<TurnSummary, 'kind' | 'person' | 'laneName'>,
+  run: Pick<TurnSummary, 'kind' | 'person' | 'laneName' | 'personName'>,
   trace: Pick<Trace, 'turn'> | undefined,
   people: People,
 ): WhyItRan {

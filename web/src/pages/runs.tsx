@@ -15,6 +15,7 @@ import { FilterBar, type FilterField } from '../components/kit/filter-bar';
 import { KindIcon } from '../components/kit/kind-icon';
 import { RelTime } from '../components/kit/rel-time';
 import { StatusBadge } from '../components/kit/status-badge';
+import { runsTotalLine, useTurnStats } from '../lib/counts';
 import { useDrawer } from '../lib/drawer';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { formatDuration, formatInt, formatUsd } from '../lib/format';
@@ -23,7 +24,7 @@ import { useStatus } from '../lib/persona-name';
 import {
   kindInfo,
   laneLabel,
-  personLabel,
+  runPersonLabel,
   runPagePath,
   runSummaryLines,
   shortId,
@@ -133,7 +134,7 @@ function Who({ t, people }: { t: TurnSummary; people: People }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
       {t.person !== null ? (
-        <PersonChip id={t.person} name={personLabel(t.person, people, t.laneName)} />
+        <PersonChip id={t.person} name={runPersonLabel(t.person, t, people)} />
       ) : (
         <LaneChip lane={t.lane} laneName={t.laneName} />
       )}
@@ -194,7 +195,7 @@ function useColumns(people: People, now: number, hidden: readonly Optional[], co
               <span className="flex min-w-0 items-center gap-2">
                 <KindCell kind={t.kind} />
                 {t.person !== null && (
-                  <PersonChip id={t.person} name={personLabel(t.person, people, t.laneName)} />
+                  <PersonChip id={t.person} name={runPersonLabel(t.person, t, people)} />
                 )}
               </span>
               <span className={`truncate text-[12.5px] ${s.failed ? 'text-bad-fg' : 'text-muted'}`}>
@@ -365,7 +366,10 @@ export function RunsPage() {
   const people = usePeople();
   const now = useNow();
   const status = useStatus();
-  const list = usePagedList('/api/v1/turns', turnSummarySchema, toApiParams(filters, KEYS));
+  const apiParams = toApiParams(filters, KEYS);
+  const list = usePagedList('/api/v1/turns', turnSummarySchema, apiParams);
+  // The total for the filters (contract 2.13.0); an older core: count what is loaded.
+  const stats = useTurnStats(apiParams);
   const [sort, setSort] = useState<Sort>({ key: 'when', dir: 'desc' });
   const [density, setDensity] = useState<'comfortable' | 'dense'>(() =>
     readPref(DENSITY_KEY, (v) => (v === 'dense' ? 'dense' : null), 'comfortable'),
@@ -406,8 +410,10 @@ export function RunsPage() {
               {filters.kind === ''
                 ? 'Chat and proactive turns'
                 : `${kindInfo(filters.kind).label} runs`}
-              {list.items.length > 0 &&
-                ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown · ${failed} failed · ${formatUsd(spent)}`}
+              {stats.data !== undefined
+                ? ` · ${runsTotalLine(stats.data)}`
+                : list.items.length > 0 &&
+                  ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown · ${failed} failed · ${formatUsd(spent)}`}
             </p>
           </div>
           {!compact && (

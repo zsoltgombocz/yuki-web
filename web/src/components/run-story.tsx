@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { personPagePath } from '../lib/people';
 import { usePersonaName } from '../lib/persona-name';
 import {
   kindInfo,
   personLabel,
+  runPersonLabel,
   runChecks,
   runHeadline,
   runSteps,
@@ -123,7 +125,7 @@ function Summary({
         )}
         <LaneChip lane={r.lane} laneName={r.laneName} />
         {r.person !== null && (
-          <PersonChip id={r.person} name={personLabel(r.person, people, r.laneName)} />
+          <PersonChip id={r.person} name={runPersonLabel(r.person, r, people)} />
         )}
       </div>
       {r.error !== null && (
@@ -177,7 +179,9 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
           const who = isYuki
             ? name
             : m.personId !== null
-              ? personLabel(m.personId, people, d.run.laneName)
+              ? m.personId === d.run.person
+                ? runPersonLabel(m.personId, d.run, people)
+                : personLabel(m.personId, people, d.run.laneName)
               : 'Someone';
           const lastYuki = isYuki && !d.messages.slice(i + 1).some((x) => x.role === 'yuki');
           return (
@@ -537,7 +541,11 @@ export function RunSide({ data, people }: { data: RunStoryData; people: People }
             <>
               <dt className="text-muted">Person</dt>
               <dd className="min-w-0 justify-self-end">
-                <PersonChip id={r.person} name={personLabel(r.person, people, r.laneName)} />
+                <PersonChip
+                  id={r.person}
+                  name={runPersonLabel(r.person, r, people)}
+                  to={personPagePath(r.person)}
+                />
               </dd>
             </>
           )}

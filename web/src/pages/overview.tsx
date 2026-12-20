@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { ActivityFeed, laneNameMap } from '../components/activity-feed';
 import { IconAlert, IconInfoDot, IconXCircle } from '../components/icons';
 import { BalanceBar, Bars, Ring, Sparkline } from '../components/kit/charts';
-import { LaneChip } from '../components/kit/chips';
+import { JobChip, LaneChip, NodeChip, RunChip } from '../components/kit/chips';
+import { RelTime } from '../components/kit/rel-time';
 import { StatTile, Delta } from '../components/kit/stat-tile';
 import { StatusBadge } from '../components/kit/status-badge';
 import { getJson } from '../lib/api';
@@ -14,11 +15,14 @@ import { isMindUnsupported, mindKeys, thoughtsOnDay, thoughtsPageSchema } from '
 import {
   constellation,
   heartbeatParts,
+  jobLabel,
+  laneRows,
   overviewHeadline,
   turnStats,
   weekSpend,
 } from '../lib/overview';
 import { usePersonaName, useStatus } from '../lib/persona-name';
+import { kindInfo } from '../lib/runs';
 import {
   activityEntrySchema,
   costSummarySchema,
@@ -69,8 +73,11 @@ function Card({
 
 const LANE_TONE: Record<string, 'run' | 'warn' | 'quiet'> = { running: 'run', waiting: 'warn' };
 
-function RightNow({ status }: { status: Status }) {
+function RightNow({ status, now }: { status: Status; now: number }) {
   const busy = status.lanes.filter((l) => l.state !== 'idle');
+  const rows = laneRows(status);
+  const live = status.now;
+  const showLast = live !== undefined;
   return (
     <Card title="Right now" action={{ to: '/activity', label: 'Open Activity' }}>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -82,22 +89,60 @@ function RightNow({ status }: { status: Status }) {
           pending · {status.outboxPending} in the outbox
         </span>
       </div>
-      {busy.length > 0 && (
-        <ul className="mt-2.5 flex flex-col gap-1.5">
-          {busy.map((l) => (
-            <li key={l.lane} className="flex flex-wrap items-center gap-2 text-[13px]">
-              <StatusBadge
-                tone={LANE_TONE[l.state] ?? 'quiet'}
-                label={l.state === 'running' ? 'working' : l.state}
-              />
-              <span className="text-muted">in</span>
-              <LaneChip lane={l.lane} laneName={l.laneName} />
-              {l.queued > 0 && <span className="text-muted">· {l.queued} waiting</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {status.lanes.length > 0 && (
+      {live !== undefined
+        ? (live.running.length > 0 || live.jobRunning !== null || live.research !== null) && (
+            <ul className="mt-2.5 flex flex-col gap-1.5" aria-label="What she is doing">
+              {live.running.map((r) => (
+                <li key={r.runId} className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <StatusBadge tone="run" label={kindInfo(r.kind).label.toLowerCase()} />
+                  {r.lane !== null || r.laneName !== '' ? (
+                    <>
+                      <span className="text-muted">in</span>
+                      <LaneChip lane={r.lane} laneName={r.laneName} />
+                    </>
+                  ) : null}
+                  <RunChip
+                    runId={r.runId}
+                    kind={r.kind}
+                    to={`/runs?run=${encodeURIComponent(r.runId)}`}
+                  />
+                  <span className="text-muted">· since {relativeTime(r.since, now)}</span>
+                </li>
+              ))}
+              {live.jobRunning !== null && (
+                <li className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <StatusBadge tone="run" label="background job" />
+                  <JobChip name={jobLabel(live.jobRunning)} backup={live.jobRunning === 'backup'} />
+                </li>
+              )}
+              {live.research !== null && (
+                <li className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <StatusBadge tone="run" label="researching" />
+                  <NodeChip
+                    id={live.research.nodeId}
+                    title={live.research.title}
+                    type="curiosity"
+                  />
+                </li>
+              )}
+            </ul>
+          )
+        : busy.length > 0 && (
+            <ul className="mt-2.5 flex flex-col gap-1.5">
+              {busy.map((l) => (
+                <li key={l.lane} className="flex flex-wrap items-center gap-2 text-[13px]">
+                  <StatusBadge
+                    tone={LANE_TONE[l.state] ?? 'quiet'}
+                    label={l.state === 'running' ? 'working' : l.state}
+                  />
+                  <span className="text-muted">in</span>
+                  <LaneChip lane={l.lane} laneName={l.laneName} />
+                  {l.queued > 0 && <span className="text-muted">· {l.queued} waiting</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+      {rows.length > 0 && (
         <div className="mt-3 overflow-hidden rounded-lg border border-line">
           <table className="y-table" data-density="dense">
             <thead>
@@ -107,10 +152,15 @@ function RightNow({ status }: { status: Status }) {
                 <th scope="col" className="text-right">
                   Queue
                 </th>
+                {showLast && (
+                  <th scope="col" className="text-right">
+                    Last message
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
-              {status.lanes.map((l) => (
+              {rows.map((l) => (
                 <tr key={l.lane}>
                   <td>
                     <LaneChip lane={l.lane} laneName={l.laneName} />
@@ -122,6 +172,15 @@ function RightNow({ status }: { status: Status }) {
                     />
                   </td>
                   <td className="text-right tabular-nums">{l.queued}</td>
+                  {showLast && (
+                    <td className="text-right text-muted tabular-nums">
+                      {l.lastMessageAt === null ? (
+                        <span className="text-subtle">—</span>
+                      ) : (
+                        <RelTime iso={l.lastMessageAt} now={now} />
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -480,7 +539,7 @@ export function OverviewPage() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          {s !== undefined && <RightNow status={s} />}
+          {s !== undefined && <RightNow status={s} now={now} />}
           <Card title="Latest activity" action={{ to: '/activity', label: 'All activity' }}>
             {recent.isPending ? (
               <div className="flex flex-col gap-3">
