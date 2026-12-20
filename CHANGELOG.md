@@ -7,7 +7,38 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, the global search and the
+counts need yuki-core 0.11.0 (contract 2.13.0).
+
+### Added
+
+- **People**: everyone the persona knows, grouped (you, talked this week, earlier, never in a DM),
+  with outreach, the last DM, what is open and the mind nodes about them. A person opens in the
+  drawer (or at `/people/<id>`) with open threads, promises (Close and Drop), curiosities, the
+  newest 50 facts, the mind nodes about them and the recent runs.
+- **Memory**: what she remembers, searchable and filtered by kind, person and status. A memory
+  opens with its full text and its history: every revision with when, why, the run that changed it
+  and a diff against the version that followed, and **Revert to this version** (confirmed on the
+  page, no authenticator code, audited, one at a time per memory; `POST /admin/memories/revert`
+  files a `memory_revert` request). A lesson is never shortened: such a revert is refused with
+  "Lessons only grow: this version would drop a statement."
+- **Global search** in the ⌘K palette: people, runs, messages, memories, promises and mind nodes,
+  grouped, with the keyboard; Enter opens the person, run, memory, promise or node. **Search
+  results** (`/search?q=`) shows every group with its count and "see all".
+- **Counts**: the Runs header shows the total and cost of the active filters ("412 runs ·
+  $3.10"); the Activity category chips show their counts; Activity filters by person.
+- `/mind?node=<id>` selects that node on the Mind page.
+
 ### Changed
+
+- **Names on runs** come from the core when it sends them, everywhere a person chip is shown;
+  the old guesses (known names, the DM lane, the bare id) remain the fallback.
+- **Overview, right now**: the runs in flight, the background job running and the curiosity being
+  researched (opening it on the Mind page); the lanes table shows each lane's last message.
+- Contracts 2.13.0 copied from yuki-core (memories, people, search, counts, the status's "right
+  now", the person's name on runs, the `memory_revert` action with `unknown_memory` and
+  `memory_failed`). The supported range stays `^2.10.0`: on an older core the new routes answer
+  404 and the pages say they need yuki-core 0.11.0.
 
 - **Heartbeats**: today hour by hour (or the last 7 days), one block per hour coloured by what it
   went to (promise, roam / research, inner, rest), with her outreach decisions as markers above

@@ -135,22 +135,24 @@ address without a TLS proxy in front.
 The sidebar groups the pages (Live, Memory & people, Operations, Persona) and collapses to icons;
 badges mark stale promises, a failed backup and an available update. A thin alert strip appears
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
-heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page or search the runs or the
-activity log; `/` focuses a page's search box. The console is dark first; the theme switch is in
+heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page, search the runs or the
+activity log, or search everything (people, runs, messages, memories, promises and her mind,
+grouped; the arrow keys move through every hit and Enter opens it); "All results" opens the
+Search page. `/` focuses a page's search box. The console is dark first; the theme switch is in
 the sidebar footer. On a phone a bottom bar holds Overview, Activity, Runs and Mind, and More opens
 the full menu.
 
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
 voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
 (or "Use a recovery code"), then a status line that follows the request to its end ("Waiting for
-the server…" → "Applied ✓", or "Refused: …" with the reason). Promise and backup requests, which
-need no code, show the same status line.
+the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert and backup
+requests, which need no code, show the same status line.
 
 | Page             | What it shows                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (daemon, mode, lanes), what needs you, latest activity, mind, spend             |
-| Activity         | The activity log as a feed by day: category chips, search, lane; an entry opens its run                          |
-| Runs             | Every run in a table; the whole row opens the run in a drawer; filters as chips in the URL                       |
+| Overview         | Is she OK: stat tiles, right now (runs in flight, job, research, lanes), what needs you, activity, mind, spend   |
+| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
+| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
 | Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list                     |
@@ -158,6 +160,9 @@ need no code, show the same status line.
 | Costs            | Today vs budget, this week, the daily spend stacked by role with the budget line, top runs, cost per model       |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
 | Promises         | Open promises grouped (stale, can act now, waiting on someone) as cards; close or drop; recently done            |
+| People           | Everyone she knows, grouped; a person's threads, promises, curiosities, facts, mind nodes and runs               |
+| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
+| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
 | Export           | A day or up to 31 days as one gzip JSON download, traces optional                                                |
 | Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
 | Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
@@ -168,8 +173,9 @@ need no code, show the same status line.
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
 applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
 `/runs?run=<run id>` and `/activity?run=<run id>` (the list with the run open in the drawer; back,
-forward and Esc close it) and `/messages/<Discord message id>` (opens the run that wrote or
-answered the message). The trace's rationale is the model's own explanation and is labelled as
+forward and Esc close it), `/people?person=<id>` and `/people/<id>`, `/memory?memory=<id>`,
+`/search?q=<text>`, `/mind?node=<id>` (the node selected) and `/messages/<Discord message id>`
+(opens the run that wrote or answered the message). The trace's rationale is the model's own explanation and is labelled as
 unverified.
 
 **Heartbeats** reads what each hour went to (promise, roam / research, inner, rest) and the
@@ -290,6 +296,33 @@ show a warning (for example "Working on promises took 86% of the last 14 heartbe
 with a link to the Promises page when promises are the cause, and the top bar shows a small
 "heartbeats unbalanced" link. A core older than contract 2.11.0 reports neither: the Promises
 page says so and the warning stays hidden; everything else keeps working.
+
+## People and Memory
+
+**People** lists everyone the persona knows (`GET /api/v1/people`) in groups: you, talked this
+week, earlier, never in a DM; each with outreach (on, reduced, off), the last DM, what is open
+(threads, promises, curiosities, facts) and how many mind nodes are about them. A row opens the
+person in the drawer: last DM and last heard, open threads, promises with Close and Drop (the same
+requests as the Promises page), curiosities, the newest 50 facts, the mind nodes about them (they
+open the Mind page with the node selected) and the recent runs (they open the run drawer).
+
+**Memory** searches what she remembers (`GET /api/v1/memories`; with a search text the best match
+comes first) and filters by kind, person and status. A row opens the memory with its full text, who
+it is about, who may see it and its history (`GET /api/v1/memories/{id}`): each revision with when,
+why, the run that changed it and a diff against the version that followed. **Revert to this
+version** asks to confirm on the page and files a `memory_revert` request (params `{ id, rev }`)
+through `POST /admin/memories/revert`. The revert is written as a new revision, so nothing is lost
+and it can be undone the same way; it needs no authenticator code, but the session, the CSRF token
+and a same-origin request, and it is audited. While a revert of a memory waits for root, a second
+one for the same memory is refused as busy. Root answers `unknown_memory` (no such memory or
+revision) or `memory_failed` (the memory store refused it); a lesson only ever grows, so a version
+that would drop one of its statements is refused with "Lessons only grow: this version would drop
+a statement."
+
+People, Memory, the global search, the counts on Runs and Activity, the person filter on Activity,
+the names on runs and the fuller "right now" on the Overview need yuki-core 0.11.0 (contract
+2.13.0). On an older core the People, Memory and Search pages say so, the palette keeps the pages
+and the run and activity searches, and the rest shows what it showed before.
 
 ## Mind
 
@@ -519,7 +552,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.12.0)
+contracts/       the yuki-core contract documents this version is built against (2.13.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```
