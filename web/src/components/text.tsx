@@ -6,22 +6,24 @@ import { useState } from 'react';
  * data, or interprets markdown.
  */
 
-/** Pre-wrapped text, collapsed past `maxChars` with a toggle. */
+/** Pre-wrapped text, collapsed past `maxChars` with a toggle. `prose` uses the body font. */
 export function TextBlock({
   text,
   maxChars = 1200,
   className,
+  prose = false,
 }: {
   text: string;
   maxChars?: number;
   className?: string;
+  prose?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const long = text.length > maxChars;
   const shown = long && !open ? `${text.slice(0, maxChars)}…` : text;
   return (
     <div className={className}>
-      <div className="pre">{shown}</div>
+      <div className={prose ? 'break-words whitespace-pre-wrap' : 'pre'}>{shown}</div>
       {long && (
         <button
           type="button"

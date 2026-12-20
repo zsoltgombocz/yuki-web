@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** The theme preference. Only this preference is kept in local storage (never tokens). */
+/**
+ * The theme preference. Only this preference is kept in local storage (never tokens). The console
+ * is dark first: without a stored choice it is dark.
+ */
 export type ThemePref = 'light' | 'dark' | 'system';
 
 const KEY = 'yuki-web-theme';
@@ -8,9 +11,9 @@ const KEY = 'yuki-web-theme';
 function readPref(): ThemePref {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return v === 'light' || v === 'system' ? v : 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 }
 
@@ -41,7 +44,7 @@ export function useTheme(): { pref: ThemePref; setPref: (p: ThemePref) => void }
   }, [pref]);
   const setPref = useCallback((p: ThemePref) => {
     try {
-      if (p === 'system') localStorage.removeItem(KEY);
+      if (p === 'dark') localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, p);
     } catch {
       // storage unavailable: keep it for this page only

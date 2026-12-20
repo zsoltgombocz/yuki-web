@@ -7,6 +7,47 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Changed
+
+- **A new look for the whole console** (dark first, with a light theme): one visual language with
+  the Mind page (deep blue-black surfaces, the violet accent, the node-type colours), the same
+  status badge everywhere (ok, warning, failed, running, skipped/quiet), entity chips for people,
+  runs, lanes, mind nodes, promises and jobs, human times ("12 min ago", "yesterday 21:40") with
+  the exact time on hover, and 36px controls with custom chevrons. Without a stored choice the
+  console is now dark; the theme switch sits in the sidebar footer.
+- **App shell**: the sidebar is grouped (Live, Memory & people, Operations, Persona) and collapses
+  to icons; it shows a badge for stale promises, a failed backup and an available update. The top
+  bar has a breadcrumb, date range presets on the pages that use them, a status pill (core version,
+  online, mode) and a ⌘K palette to go to a page or search the runs or the activity log. A thin
+  alert strip appears under it only when something is wrong (daemon offline, budget exceeded,
+  backup failed, heartbeats unbalanced), with a link to the cause.
+- **Overview** answers first ("Yuki is well. Two things need you."): stat tiles (today's spend
+  against the budget, conversations and messages vs yesterday, the last 24 hours of heartbeats
+  with their balance, thoughts today, open promises), right now (daemon, mode, queues, lanes), what
+  needs your attention, the latest activity, a small picture of her mind with the latest thought,
+  and the spend of the last 7 days.
+- **Runs**: the whole row opens the run in a drawer beside the list (Enter too; Cmd/Ctrl-click
+  opens the run page in a new tab). The drawer has its own URL (`/runs?run=<id>`), so back and
+  forward open and close it and Esc closes it. The table has day separators, sortable columns, a
+  density switch, a column menu, a search box and removable filter chips; filters live in the URL.
+- **Run page and drawer** tell a run in one order: a summary ("Replied to Morgan in DM", when, how
+  long, cost, model, lane, person), the conversation as chat bubbles with her mood, why it ran
+  (with the decision chain of a proactive message), the steps (model and tool calls, each
+  expandable), the checks (badges; only what fired is highlighted with its reason), and the
+  technical details collapsed (context layers as token bars, the full prompts and raw responses,
+  the unverified rationale, log and activity lines, raw JSON with a copy button).
+- **Activity** is a feed grouped by day with an icon per category, lane and run chips, category
+  chips, search and a lane filter; an entry with a run opens it in the same drawer.
+
+### Added
+
+- `jsdom` as a development dependency, for the tests of row clicks, the drawer's URL and the
+  filter bar.
+
+### Removed
+
+- The reserved "Avatar (later)" entry in the sidebar.
+
 ## [0.7.3] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0.
