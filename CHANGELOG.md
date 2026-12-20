@@ -7,8 +7,11 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
-Works with yuki-core contract `^2.10.0`; the promise list, closing and dropping promises and the
-heartbeat balance warning need contract 2.11.0 and are hidden or explained on an older core.
+## [0.6.0] - 2026-12-20
+
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the promise list, closing and dropping
+promises and the heartbeat balance warning need yuki-core 0.9.0 (contract 2.11.0) and are hidden
+or explained on an older core.
 
 ### Added
 
@@ -195,7 +198,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.2.0...v0.3.0
