@@ -23,6 +23,7 @@ import {
   MindUnsupported,
   ThoughtList,
 } from '../components/mind-view';
+import { Select } from '../components/kit/controls';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
@@ -534,7 +535,7 @@ export function MindPage() {
       {header}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="mind-segmented" role="tablist">
+          <div className="y-segmented" role="tablist" aria-label="View">
             {(['graph', 'list'] as const).map((t) => (
               <button
                 key={t}
@@ -544,7 +545,7 @@ export function MindPage() {
                 onClick={() => {
                   setTab(t);
                 }}
-                className="mind-segment"
+                className="y-segment"
               >
                 {t === 'graph' ? 'Graph' : 'List'}
               </button>
@@ -554,7 +555,7 @@ export function MindPage() {
               role="tab"
               aria-selected={false}
               disabled
-              className="mind-segment"
+              className="y-segment disabled:cursor-not-allowed disabled:text-subtle disabled:hover:text-subtle"
             >
               Timeline
               <span className="rounded-full border border-current px-1.5 text-[10px] leading-4">
@@ -562,44 +563,25 @@ export function MindPage() {
               </span>
             </button>
           </div>
-          <div className="relative flex items-center">
-            <select
-              aria-label="Compartment"
-              value={compartmentValue(filters.compartment)}
-              onChange={(e) => {
-                const c = compartments.find((o) => o.value === e.target.value);
-                if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
-              }}
-              className="mind-control mind-select"
-            >
-              {compartments.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <IconChevron className="mind-select-chevron" />
-          </div>
-          <div className="relative flex items-center">
-            <select
-              aria-label="Last touched"
-              value={filters.touchedWithin}
-              onChange={(e) => {
-                const v = TOUCHED.find((o) => o.value === e.target.value);
-                if (v !== undefined) setFilters((f) => ({ ...f, touchedWithin: v.value }));
-              }}
-              className="mind-control mind-select"
-            >
-              {TOUCHED.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <IconChevron className="mind-select-chevron" />
-          </div>
+          <Select
+            label="Compartment"
+            value={compartmentValue(filters.compartment)}
+            options={compartments}
+            onChange={(v) => {
+              const c = compartments.find((o) => o.value === v);
+              if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
+            }}
+          />
+          <Select<TouchedWithin>
+            label="Last touched"
+            value={filters.touchedWithin}
+            options={TOUCHED}
+            onChange={(v) => {
+              setFilters((f) => ({ ...f, touchedWithin: v }));
+            }}
+          />
           <label className="relative flex items-center">
-            <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-zinc-400 dark:text-[#8a90a6]" />
+            <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-muted" />
             <input
               ref={search}
               type="search"
@@ -609,11 +591,11 @@ export function MindPage() {
               onChange={(e) => {
                 setFilters((f) => ({ ...f, search: e.target.value }));
               }}
-              className="mind-control mind-search"
+              className="y-control y-search w-60"
             />
-            <kbd className="mind-kbd">/</kbd>
+            <kbd className="y-kbd absolute right-2">/</kbd>
           </label>
-          <span className="ml-auto text-xs text-zinc-500 tabular-nums dark:text-[#8a90a6]">
+          <span className="ml-auto text-xs text-muted tabular-nums">
             {mindCounter(view.nodes.length, total, today)}
           </span>
         </div>
