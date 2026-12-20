@@ -7,6 +7,29 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Mind graph, nodes losing their dot**: on opening the page (and whenever the stage changed
+  size, for example when the details panel slid in) the nodes could show only their rings, with
+  no filled dot, until the first click. The canvas was resized, which clears it, without being
+  drawn again; it is now drawn right away.
+- **Mind graph, links and rings beside the nodes**: links are straight and end on each node's
+  outline (a curved link met its node at an angle and looked as if it ended beside it), and the
+  rings, glows, stars and check marks are placed from the graph's own frame at the size it draws,
+  so they sit exactly on their nodes, also while a node glows larger.
+- **Mind graph, jumpy layout**: the graph is laid out before it appears and fades in already at
+  rest, with the camera easing in to fit it. The layout keeps its momentum between frames, so it
+  calms down and stops instead of twitching; the graph no longer rescales to the stage on every
+  change, so nothing jumps when nodes arrive. New nodes start beside the nodes (or the person)
+  they are linked to and nudge the layout softly. "Fit to screen" and selecting a node move the
+  camera smoothly; after a change the graph is framed again only when nodes left the stage and
+  you have not moved the view yourself.
+
+### Added
+
+- **Mind graph, dragging**: drag a node to move it; it stays where you drop it, and its
+  neighbours follow. Double-click a dropped node to let the layout take it back.
+
 ## [0.7.2] - 2026-12-20
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the Mind page needs yuki-core 0.10.0.

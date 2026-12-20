@@ -4,7 +4,6 @@ import Sigma, { DEFAULT_STYLES } from 'sigma';
 import {
   extremityArrow,
   layerPlain,
-  pathCurved,
   pathLine,
   pathLoop,
   sdfCircle,
@@ -26,7 +25,6 @@ import {
   MIND_BACKGROUND,
   MIND_LABELS,
   mixColor,
-  needsRefit,
   nodeDecor,
   nodeVisual,
   PERSON_STYLE,
@@ -35,7 +33,27 @@ import {
   typeStyle,
   type MindView,
 } from '../lib/mind';
-import type { LayoutEdge, LayoutNode, LayoutRequest, LayoutResponse } from '../lib/mind-layout';
+import {
+  createLayoutState,
+  handleLayoutMessage,
+  type LayoutEdge,
+  type LayoutNode,
+  type LayoutRequest,
+  type LayoutResponse,
+} from '../lib/mind-layout';
+import {
+  atLeast,
+  boundingBox,
+  entryPositions,
+  fitCamera,
+  initialPositions,
+  isFinitePoint,
+  settleIterations,
+  shouldRefit,
+  type CameraTarget,
+  type Point,
+  type SeedNode,
+} from '../lib/mind-placement';
 import { TypeDot, typeTextClass } from './mind-view';
 
 /*
@@ -45,6 +63,12 @@ import { TypeDot, typeTextClass } from './mind-view';
  * animated. Labels are drawn by sigma (light text on a dark plate, see MIND_LABELS); the
  * decorations (private rings, person initials, check marks, stars, glows), the floating thoughts
  * and the hover card are React elements over the canvas. Nothing here builds HTML from model text.
+ *
+ * Fluid by construction: a new graph is laid out out of sight and appears already at rest, with
+ * the camera easing in; after that, changes settle a few iterations per frame and stop once
+ * nothing moves. Sigma keeps one fixed frame (the camera does the framing), so nodes never jump
+ * when the graph grows. The overlays are placed from sigma's own render event, in the same frame
+ * as the canvas.
  */
 
 /** A thought floating near its node for a few seconds. */
@@ -87,6 +111,8 @@ interface NodeAttrs {
   type: string;
   /** 0–1 while glowing. */
   pulse: number;
+  /** Pinned where the person dropped it; the layout leaves it there. */
+  fixed: boolean;
 }
 interface EdgeAttrs {
   size: number;
@@ -132,6 +158,33 @@ const reducedMotion = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Overlay pixels kept clear around the graph when the camera frames it. */
+const FIT_PADDING = 64;
+/** The smallest box the camera frames, in graph units (a lone node is not blown up). */
+const MIN_FIT_SIDE = 160;
+/** How long a new graph may take to settle before it is shown anyway. */
+const SETTLE_BUDGET_MS = 1200;
+/** Iterations per frame while the layout settles a change on screen. */
+const STEP_ITERATIONS = 2;
+/** Frames of gentle settling at most after a change (about two seconds). */
+const CHANGE_ROUNDS = 120;
+/** Frames of settling kept going while a node is dragged, so its neighbours follow. */
+const DRAG_ROUNDS = 30;
+/** How far out the camera starts before it eases in on a new graph. */
+const ENTRY_ZOOM = 1.12;
+
+/** The things the component's effects ask of sigma and the layout, set up once with sigma. */
+interface Stage {
+  /** The nodes or links changed: lay the graph out again (from nothing when `fresh`). */
+  relayout(fresh: boolean): void;
+  /** Frame every node, animated. */
+  fit(): void;
+  /** Move the camera so the node sits in the middle, animated. */
+  centreOn(id: string): void;
+  /** Place an overlay element on its node now (it is placed on every frame afterwards). */
+  place(nodeId: string, div: HTMLDivElement): void;
+}
+
 /** The force-directed graph. */
 export function MindGraph(props: MindGraphProps) {
   const {
@@ -150,15 +203,14 @@ export function MindGraph(props: MindGraphProps) {
   const card = useRef<HTMLDivElement>(null);
   const sigmaRef = useRef<Sigma | null>(null);
   const graphRef = useRef<Graph | null>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const layoutRounds = useRef(0);
-  const layoutBusy = useRef(false);
+  const stageRef = useRef<Stage | null>(null);
   const selectedRef = useRef<string | null>(selectedId);
   const hoveredRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
+  const clockRef = useRef(clock);
   /** Overlay elements (decorations, glows, floating thoughts) by key, with the node they sit on. */
   const anchors = useRef(new Map<string, { nodeId: string; div: HTMLDivElement }>());
-  const laidOut = useRef(false);
+  const [ready, setReady] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [cardSize, setCardSize] = useState({ width: 280, height: 90 });
@@ -168,6 +220,9 @@ export function MindGraph(props: MindGraphProps) {
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+  useEffect(() => {
+    clockRef.current = clock;
+  }, [clock]);
 
   // Sigma, the graph and the layout worker live as long as the component.
   useEffect(() => {
@@ -183,7 +238,7 @@ export function MindGraph(props: MindGraphProps) {
             shapes: [sdfCircle(), sdfSquare({ cornerRadius: 0.25 }), sdfTriangle(), sdfDiamond()],
           },
           edges: {
-            paths: [pathLine(), pathCurved({ curvature: 0.18 }), pathLoop()],
+            paths: [pathLine(), pathLoop()],
             extremities: [extremityArrow()],
             layers: [layerPlain()],
           },
@@ -208,20 +263,23 @@ export function MindGraph(props: MindGraphProps) {
               backdropShadowBlur: MIND_LABELS.focus.shadowBlur,
             },
           ],
+          // Straight links: a curved link meets its node at an angle and looks as if it ended
+          // beside it. Sigma clamps each end to the node's outline, so links meet the shapes.
           edges: [
             DEFAULT_STYLES.edges,
-            { path: 'curved', head: { attribute: 'head', defaultValue: 'none' } },
+            { path: 'line', head: { attribute: 'head', defaultValue: 'none' } },
           ],
         },
         settings: {
           ...GRAPH_SIZING,
           renderEdgeLabels: false,
           enableEdgeEvents: false,
+          enableNodeDrag: true,
           // Labels keep sigma's defaults: only nodes large enough on screen (or zoomed in), thinned
           // by its label grid, plus the hovered, selected and glowing ones.
           hideEdgesOnMove: false,
           minCameraRatio: 0.05,
-          maxCameraRatio: 8,
+          maxCameraRatio: 20,
         },
         nodeReducer: (key, data, attrs): Partial<NodeDisplayData> => {
           const a = attrs as Partial<NodeAttrs>;
@@ -278,6 +336,308 @@ export function MindGraph(props: MindGraphProps) {
       return;
     }
     sigmaRef.current = sigma;
+    const camera = sigma.getCamera();
+    let killed = false;
+
+    /** A node's position in graph units, or undefined when it has none (yet). */
+    const positionOf = (id: string): Point | undefined => {
+      if (!graph.hasNode(id)) return undefined;
+      const a = graph.getNodeAttributes(id) as Partial<NodeAttrs>;
+      const p = { x: a.x, y: a.y };
+      return isFinitePoint(p) ? p : undefined;
+    };
+    const allPositions = (): Point[] => {
+      const out: Point[] = [];
+      graph.forEachNode((id) => {
+        const p = positionOf(id);
+        if (p !== undefined) out.push(p);
+      });
+      return out;
+    };
+
+    // ---- Overlays: placed from sigma's own render, so they are always in the frame on screen.
+
+    const place = (nodeId: string, div: HTMLDivElement): void => {
+      const p = positionOf(nodeId);
+      const v = p === undefined ? undefined : sigma.graphToViewport(p);
+      if (v === undefined || !isFinitePoint(v)) {
+        div.style.visibility = 'hidden';
+        return;
+      }
+      // The size sigma draws (after the glow grew it), in the same screen pixels it uses.
+      const drawn = sigma.getNodeDisplayData(nodeId)?.size;
+      const size = typeof drawn === 'number' ? drawn : 0;
+      div.style.transform = `translate3d(${v.x.toFixed(1)}px, ${v.y.toFixed(1)}px, 0)`;
+      div.style.setProperty('--r', `${sigma.scaleSize(size).toFixed(2)}px`);
+      div.style.visibility = 'visible';
+    };
+    sigma.on('afterRender', () => {
+      for (const { nodeId, div } of anchors.current.values()) place(nodeId, div);
+    });
+
+    // ---- The camera: framing, centring, and noticing when the person moves it themselves.
+
+    /** Camera moves of ours still running (theirs, a pan or a zoom, are the person looking). */
+    let ourMoves = 0;
+    let userMoved = false;
+    const motion = (ms: number): number => (reducedMotion() ? 0 : ms);
+    const moveCamera = (target: Partial<CameraTarget>, ms: number): void => {
+      ourMoves++;
+      void camera
+        .animate({ ...target, angle: 0 }, { duration: motion(ms), easing: 'cubicInOut' })
+        .then(() => {
+          ourMoves--;
+        });
+    };
+    camera.on('updated', () => {
+      if (ourMoves === 0) userMoved = true;
+    });
+
+    /** How much of sigma's framed space the stage shows, inside the padding, at ratio 1. */
+    const visibleAtOne = (): { width: number; height: number } => {
+      const { width, height } = sigma.getDimensions();
+      const pad = Math.min(FIT_PADDING, width / 4, height / 4);
+      const one = { x: 0.5, y: 0.5, ratio: 1, angle: 0 };
+      const a = sigma.viewportToFramedGraph({ x: pad, y: pad }, { cameraState: one });
+      const b = sigma.viewportToFramedGraph(
+        { x: width - pad, y: height - pad },
+        { cameraState: one },
+      );
+      return { width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+    };
+    /** The camera state that frames these graph points. */
+    const framing = (points: readonly Point[]): CameraTarget | null => {
+      const box = boundingBox(points);
+      if (box === null) return null;
+      const grown = atLeast(box, MIN_FIT_SIDE);
+      const framed = boundingBox([
+        sigma.graphToFramedGraph({ x: grown.minX, y: grown.minY }),
+        sigma.graphToFramedGraph({ x: grown.maxX, y: grown.maxY }),
+      ]);
+      if (framed === null) return null;
+      return fitCamera(framed, visibleAtOne(), { minRatio: 0.05, maxRatio: 20 });
+    };
+    const fit = (ms: number): void => {
+      const target = framing(allPositions());
+      if (target === null) return;
+      userMoved = false;
+      moveCamera(target, ms);
+    };
+    const centreOn = (id: string): void => {
+      if (phase !== 'ready') return;
+      const p = positionOf(id);
+      if (p === undefined) return;
+      const f = sigma.graphToFramedGraph(p);
+      moveCamera({ x: f.x, y: f.y }, 450);
+    };
+    /** After a change has settled: frame again if nodes left the stage or it got small. */
+    const refitIfNeeded = (): void => {
+      const { width, height } = sigma.getDimensions();
+      const onScreen = boundingBox(allPositions().map((p) => sigma.graphToViewport(p)));
+      const pad = Math.min(FIT_PADDING / 2, width / 4, height / 4);
+      const visible = { minX: pad, minY: pad, maxX: width - pad, maxY: height - pad };
+      if (shouldRefit(onScreen, visible, userMoved)) fit(600);
+    };
+    /** A new graph has its settled positions: fix sigma's frame on it, then ease the camera in. */
+    const frameNewGraph = (): void => {
+      const box = boundingBox(allPositions());
+      if (box === null) return;
+      // A fixed frame (instead of sigma rescaling the graph to the stage on every change) keeps
+      // nodes still while the layout settles and while new nodes arrive; the camera does the
+      // framing from here on.
+      const grown = atLeast(box, MIN_FIT_SIDE);
+      sigma.setCustomBBox({ x: [grown.minX, grown.maxX], y: [grown.minY, grown.maxY] });
+      sigma.refresh();
+      const target = framing(allPositions());
+      if (target === null) return;
+      const selected = selectedRef.current === null ? undefined : positionOf(selectedRef.current);
+      const focus =
+        selected === undefined ? target : { ...target, ...sigma.graphToFramedGraph(selected) };
+      ourMoves++;
+      camera.setState({
+        ...focus,
+        ratio: focus.ratio * (reducedMotion() ? 1 : ENTRY_ZOOM),
+        angle: 0,
+      });
+      ourMoves--;
+      userMoved = false;
+      moveCamera(focus, 650);
+    };
+
+    // ---- The layout: a worker when the browser allows one, the same code here otherwise.
+
+    const local = createLayoutState(() => clockRef.current.now());
+    let worker: Worker | null = null;
+    if (typeof Worker !== 'undefined') {
+      try {
+        worker = new Worker(new URL('../lib/mind-layout.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+      } catch {
+        worker = null;
+      }
+    }
+    /**
+     * Requests that will answer with positions, oldest first (the worker answers in order), with
+     * the graph they were asked for: an answer about a graph that has changed since is dropped.
+     */
+    const pending: { kind: 'step' | 'settle'; graph: number }[] = [];
+    let generation = 0;
+    let phase: 'empty' | 'settling' | 'ready' = 'empty';
+    let roundsLeft = 0;
+    let stepFrame = 0;
+    let dragging: string | null = null;
+    let refitAfterSettle = false;
+    let cancelWatchdog = (): void => undefined;
+
+    const layoutGraph = (): LayoutRequest => {
+      const nodes: LayoutNode[] = [];
+      graph.forEachNode((id, a) => {
+        const attrs = a as Partial<NodeAttrs>;
+        const p = positionOf(id) ?? { x: 0, y: 0 };
+        nodes.push({ id, ...p, size: attrs.size ?? 5, fixed: attrs.fixed === true });
+      });
+      const edges: LayoutEdge[] = [];
+      graph.forEachEdge((key, a, s, t) => {
+        const attrs = a as Partial<EdgeAttrs>;
+        edges.push({ s, t, w: key.startsWith('about|') ? 0.5 : (attrs.size ?? 1) });
+      });
+      return { type: 'set', nodes, edges };
+    };
+    const settleRequest = (): LayoutRequest => ({
+      type: 'settle',
+      maxIterations: settleIterations(graph.order),
+      budgetMs: SETTLE_BUDGET_MS,
+    });
+    const post = (msg: LayoutRequest): void => {
+      if (msg.type === 'set') generation++;
+      if (msg.type === 'step' || msg.type === 'settle')
+        pending.push({ kind: msg.type, graph: generation });
+      if (worker !== null) {
+        worker.postMessage(msg);
+        return;
+      }
+      const out = handleLayoutMessage(local, msg);
+      if (out !== null)
+        void Promise.resolve().then(() => {
+          receive(out);
+        });
+    };
+    /** The worker failed or went quiet: carry on with the same code on this thread. */
+    const withoutWorker = (): void => {
+      if (worker === null) return;
+      worker.terminate();
+      worker = null;
+      const waiting = pending.splice(0).filter((p) => p.graph === generation);
+      post(layoutGraph());
+      for (const p of waiting)
+        post(p.kind === 'settle' ? settleRequest() : { type: 'step', iterations: STEP_ITERATIONS });
+    };
+    const scheduleStep = (): void => {
+      if (stepFrame !== 0 || killed) return;
+      stepFrame = requestAnimationFrame(() => {
+        stepFrame = 0;
+        if (pending.length > 0 || roundsLeft <= 0) return;
+        roundsLeft--;
+        post({ type: 'step', iterations: STEP_ITERATIONS });
+      });
+    };
+    const keepSettling = (rounds: number): void => {
+      roundsLeft = Math.max(roundsLeft, rounds);
+      if (pending.length === 0) scheduleStep();
+    };
+    function receive(res: LayoutResponse): void {
+      if (killed) return;
+      const asked = pending.shift();
+      if (asked?.graph !== generation) {
+        // About a graph that has changed since: the newer request answers next.
+        if (roundsLeft > 0 && pending.length === 0) scheduleStep();
+        return;
+      }
+      const pos = new Map<string, Point>();
+      res.ids.forEach((id, i) => {
+        const p = { x: res.xy[i * 2], y: res.xy[i * 2 + 1] };
+        if (isFinitePoint(p)) pos.set(id, p);
+      });
+      // One graph update for the whole step, which sigma turns into one render on the next frame.
+      graph.updateEachNodeAttributes(
+        (id, attrs) => {
+          const a = attrs as Partial<NodeAttrs>;
+          const p = pos.get(id);
+          if (p === undefined || a.fixed === true || id === dragging) return attrs;
+          return { ...attrs, x: p.x, y: p.y };
+        },
+        { attributes: ['x', 'y'] },
+      );
+      if (asked.kind === 'settle') {
+        cancelWatchdog();
+        if (phase === 'settling') {
+          phase = 'ready';
+          frameNewGraph();
+          setReady(true);
+        }
+        // Out of time before it came to rest: the last bit settles on screen, gently.
+        if (!res.settled) keepSettling(CHANGE_ROUNDS / 2);
+        return;
+      }
+      if (res.settled && dragging === null) roundsLeft = 0;
+      if (roundsLeft > 0) {
+        if (pending.length === 0) scheduleStep();
+        return;
+      }
+      if (refitAfterSettle && pending.length === 0) {
+        refitAfterSettle = false;
+        refitIfNeeded();
+      }
+    }
+    if (worker !== null) {
+      worker.onmessage = (ev: MessageEvent<LayoutResponse>) => {
+        receive(ev.data);
+      };
+      worker.onerror = withoutWorker;
+    }
+
+    const relayout = (fresh: boolean): void => {
+      if (graph.order === 0) {
+        phase = 'empty';
+        roundsLeft = 0;
+        refitAfterSettle = false;
+        cancelWatchdog();
+        sigma.setCustomBBox(null);
+        setReady(false);
+        post({ type: 'set', nodes: [], edges: [] });
+        return;
+      }
+      post(layoutGraph());
+      if (phase === 'ready' && !fresh) {
+        // Small changes settle gently on screen, a few iterations per frame.
+        refitAfterSettle = true;
+        keepSettling(CHANGE_ROUNDS);
+        return;
+      }
+      // A graph laid out from nothing settles out of sight and appears already at rest.
+      phase = 'settling';
+      roundsLeft = 0;
+      refitAfterSettle = false;
+      setReady(false);
+      post(settleRequest());
+      // A worker that never answers must not keep the graph hidden.
+      cancelWatchdog();
+      cancelWatchdog = clockRef.current.setTimer(withoutWorker, SETTLE_BUDGET_MS + 2000);
+    };
+
+    stageRef.current = {
+      relayout,
+      fit: () => {
+        fit(500);
+      },
+      centreOn,
+      place: (nodeId, div) => {
+        if (phase === 'ready') place(nodeId, div);
+      },
+    };
+
+    // ---- Pointer: select, hover, drag (a dropped node stays put; a double click lets it go).
 
     sigma.on('clickNode', ({ node }) => {
       const kind: unknown = graph.getNodeAttribute(node, 'kind');
@@ -296,58 +656,35 @@ export function MindGraph(props: MindGraphProps) {
       setHovered(null);
       sigma.refresh({ skipIndexation: true });
     });
-    // Keep the decorations, glows and floating thoughts on their nodes while things move.
-    sigma.on('afterRender', () => {
-      for (const { nodeId: id, div } of anchors.current.values()) {
-        if (!graph.hasNode(id)) continue;
-        const x: unknown = graph.getNodeAttribute(id, 'x');
-        const y: unknown = graph.getNodeAttribute(id, 'y');
-        const size: unknown = graph.getNodeAttribute(id, 'size');
-        if (typeof x !== 'number' || typeof y !== 'number') continue;
-        const p = sigma.graphToViewport({ x, y });
-        div.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-        if (typeof size === 'number')
-          div.style.setProperty('--r', `${sigma.scaleSize(size).toFixed(1)}px`);
-      }
+    const pin = (node: string, fixed: boolean): void => {
+      const p = positionOf(node);
+      if (p !== undefined) post({ type: 'pin', id: node, ...p, fixed });
+    };
+    sigma.on('nodeDragStart', ({ node }) => {
+      dragging = node;
+      graph.setNodeAttribute(node, 'fixed', true);
+    });
+    sigma.on('nodeDrag', ({ node }) => {
+      pin(node, true);
+      keepSettling(DRAG_ROUNDS);
+    });
+    sigma.on('nodeDragEnd', ({ node }) => {
+      pin(node, true);
+      dragging = null;
+      keepSettling(DRAG_ROUNDS);
+    });
+    sigma.on('doubleClickNode', (e) => {
+      const node = e.node;
+      if (graph.getNodeAttribute(node, 'fixed') !== true) return;
+      e.preventSigmaDefault();
+      graph.setNodeAttribute(node, 'fixed', false);
+      pin(node, false);
+      keepSettling(CHANGE_ROUNDS);
     });
 
-    let worker: Worker | null = null;
-    if (typeof Worker !== 'undefined') {
-      try {
-        worker = new Worker(new URL('../lib/mind-layout.worker.ts', import.meta.url), {
-          type: 'module',
-        });
-      } catch {
-        worker = null;
-      }
-    }
-    workerRef.current = worker;
-    // A new worker starts idle (a previous one may have been stopped in the middle of a step).
-    layoutBusy.current = false;
-    layoutRounds.current = 0;
-    laidOut.current = false;
-    if (worker !== null) {
-      worker.onmessage = (ev: MessageEvent<LayoutResponse>) => {
-        layoutBusy.current = false;
-        const { ids, xy } = ev.data;
-        const pos = new Map<string, [number, number]>();
-        ids.forEach((id, i) => {
-          pos.set(id, [xy[i * 2] ?? 0, xy[i * 2 + 1] ?? 0]);
-        });
-        graph.updateEachNodeAttributes(
-          (id, attrs) => {
-            const p = pos.get(id);
-            return p === undefined ? attrs : { ...attrs, x: p[0], y: p[1] };
-          },
-          { attributes: ['x', 'y'] },
-        );
-        if (layoutRounds.current > 0) {
-          layoutRounds.current--;
-          layoutBusy.current = true;
-          worker.postMessage({ type: 'step', iterations: 4 } satisfies LayoutRequest);
-        }
-      };
-    }
+    // ---- Size: render right away on a resize (sigma's render resizes first). sigma.resize()
+    // alone resizes the canvas, which clears it, and nothing drew it again until the next
+    // interaction: the nodes vanished while their overlay rings stayed.
 
     const measure = (): void => {
       setStageSize({ width: el.clientWidth, height: el.clientHeight });
@@ -356,51 +693,96 @@ export function MindGraph(props: MindGraphProps) {
     const resize =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            sigma.resize();
+            // A refresh of nothing is a plain render, now (render() itself is private).
+            sigma.refresh({ partialGraph: { nodes: [], edges: [] }, skipIndexation: true });
             measure();
           })
         : null;
     resize?.observe(el);
 
     return () => {
+      killed = true;
+      cancelWatchdog();
+      if (stepFrame !== 0) cancelAnimationFrame(stepFrame);
       resize?.disconnect();
       worker?.terminate();
-      workerRef.current = null;
+      stageRef.current = null;
       sigma.kill();
       sigmaRef.current = null;
       graphRef.current = null;
     };
   }, []);
 
-  // Sync the view into the graph; restart the layout when nodes or links come or go.
+  // Sync the view into the graph; lay it out again when nodes or links come or go.
   useEffect(() => {
     const graph = graphRef.current;
     if (graph === null) return;
-    const orderBefore = graph.order;
     // An object, not a let: the closures below set it (and TypeScript would narrow a let to false).
     const changed = { topology: false };
-    const wanted = new Set<string>();
 
-    const place = (id: string, near: string[]): { x: number; y: number } => {
-      for (const other of near) {
-        if (!graph.hasNode(other)) continue;
-        const a = graph.getNodeAttributes(other) as Partial<NodeAttrs>;
-        const j = seedPosition(id);
-        if (typeof a.x === 'number' && typeof a.y === 'number')
-          return { x: a.x + j.x / 25, y: a.y + j.y / 25 };
+    // What should be on the stage, and where the newcomers start.
+    const wantedNodes = new Map<string, Omit<NodeAttrs, 'x' | 'y' | 'pulse' | 'fixed'>>();
+    const seeds: SeedNode[] = [];
+    for (const p of view.people) {
+      const key = personNodeKey(p.id);
+      wantedNodes.set(key, {
+        size: PERSON_STYLE.size,
+        color: PERSON_STYLE.color,
+        label: labelText(p.name, 24),
+        shape: PERSON_STYLE.shape,
+        kind: 'person',
+        type: 'person',
+      });
+    }
+    for (const n of view.nodes) {
+      const v = nodeVisual(n, now);
+      const d = nodeDecor(n, now);
+      wantedNodes.set(n.id, {
+        size: n.type === 'spark' ? v.size * SPARK_SHAPE_SCALE : v.size,
+        color: d.hollow ? mixColor(typeStyle(n.type).color, MIND_BACKGROUND, 0.15) : v.color,
+        label: labelText(n.title),
+        shape: v.shape,
+        kind: 'node',
+        type: n.type,
+      });
+      if (!graph.hasNode(n.id))
+        seeds.push({
+          id: n.id,
+          type: n.type,
+          anchor: n.personId === null ? null : personNodeKey(n.personId),
+        });
+    }
+    const links = view.edges.map((e) => ({ from: e.from, to: e.to }));
+    const newPeople = view.people.map((p) => personNodeKey(p.id)).filter((k) => !graph.hasNode(k));
+    // The nodes that stay, where they are now. With none (a first load, or a filter that swapped
+    // every node), the graph is new and is laid out from nothing.
+    const placed = new Map<string, Point>();
+    graph.forEachNode((id, a) => {
+      const p = { x: (a as Partial<NodeAttrs>).x, y: (a as Partial<NodeAttrs>).y };
+      if (wantedNodes.has(id) && isFinitePoint(p)) placed.set(id, p);
+    });
+    const fresh = placed.size === 0;
+    let start: Map<string, Point>;
+    if (fresh) start = initialPositions(newPeople, seeds, links);
+    else {
+      // People come first (their nodes start beside them), then the nodes.
+      const arrivals: SeedNode[] = [
+        ...newPeople.map((id) => ({ id, type: 'person', anchor: null })),
+        ...seeds,
+      ];
+      const personLinks = view.nodes
+        .filter((n) => n.personId !== null)
+        .map((n) => ({ from: n.id, to: personNodeKey(n.personId ?? '') }));
+      start = entryPositions(arrivals, [...links, ...personLinks], placed);
+    }
+
+    graph.forEachNode((id) => {
+      if (!wantedNodes.has(id)) {
+        graph.dropNode(id);
+        changed.topology = true;
       }
-      return seedPosition(id);
-    };
-    const neighbours = new Map<string, string[]>();
-    const link = (a: string, b: string): void => {
-      neighbours.set(a, [...(neighbours.get(a) ?? []), b]);
-      neighbours.set(b, [...(neighbours.get(b) ?? []), a]);
-    };
-    for (const e of view.edges) link(e.from, e.to);
-    for (const n of view.nodes) if (n.personId !== null) link(n.id, personNodeKey(n.personId));
-
-    const upsertNode = (id: string, attrs: Omit<NodeAttrs, 'x' | 'y' | 'pulse'>): void => {
-      wanted.add(id);
+    });
+    for (const [id, attrs] of wantedNodes) {
       if (graph.hasNode(id)) {
         const cur = graph.getNodeAttributes(id) as Partial<NodeAttrs>;
         if (
@@ -410,40 +792,12 @@ export function MindGraph(props: MindGraphProps) {
           cur.shape !== attrs.shape
         )
           graph.mergeNodeAttributes(id, attrs);
-        return;
+        continue;
       }
-      const p = place(id, neighbours.get(id) ?? []);
-      graph.addNode(id, { ...attrs, ...p, pulse: 0 });
+      const p = start.get(id) ?? seedPosition(id);
+      graph.addNode(id, { ...attrs, x: p.x, y: p.y, pulse: 0, fixed: false });
       changed.topology = true;
-    };
-
-    for (const p of view.people)
-      upsertNode(personNodeKey(p.id), {
-        size: PERSON_STYLE.size,
-        color: PERSON_STYLE.color,
-        label: labelText(p.name, 24),
-        shape: PERSON_STYLE.shape,
-        kind: 'person',
-        type: 'person',
-      });
-    for (const n of view.nodes) {
-      const v = nodeVisual(n, now);
-      const d = nodeDecor(n, now);
-      upsertNode(n.id, {
-        size: n.type === 'spark' ? v.size * SPARK_SHAPE_SCALE : v.size,
-        color: d.hollow ? mixColor(typeStyle(n.type).color, MIND_BACKGROUND, 0.15) : v.color,
-        label: labelText(n.title),
-        shape: v.shape,
-        kind: 'node',
-        type: n.type,
-      });
     }
-    graph.forEachNode((id) => {
-      if (!wanted.has(id)) {
-        graph.dropNode(id);
-        changed.topology = true;
-      }
-    });
 
     const wantedEdges = new Set<string>();
     const upsertEdge = (
@@ -485,44 +839,21 @@ export function MindGraph(props: MindGraphProps) {
       }
     });
 
-    // A graph that just got its first nodes is framed from the default view.
-    if (needsRefit(orderBefore, graph.order))
-      sigmaRef.current?.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
-
-    const worker = workerRef.current;
-    if (changed.topology && worker !== null) {
-      const nodes: LayoutNode[] = [];
-      graph.forEachNode((id, a) => {
-        const attrs = a as Partial<NodeAttrs>;
-        nodes.push({ id, x: attrs.x ?? 0, y: attrs.y ?? 0, size: attrs.size ?? 5 });
-      });
-      const edges: LayoutEdge[] = [];
-      graph.forEachEdge((key, a, s, t) => {
-        const attrs = a as Partial<EdgeAttrs>;
-        edges.push({ s, t, w: key.startsWith('about|') ? 0.5 : (attrs.size ?? 1) });
-      });
-      worker.postMessage({ type: 'set', nodes, edges } satisfies LayoutRequest);
-      // A first layout settles over more rounds than a small change.
-      layoutRounds.current = Math.max(layoutRounds.current, laidOut.current ? 50 : 150);
-      if (nodes.length > 0) laidOut.current = true;
-      if (!layoutBusy.current) {
-        layoutBusy.current = true;
-        worker.postMessage({ type: 'step', iterations: 4 } satisfies LayoutRequest);
-      }
-    }
+    if (changed.topology) stageRef.current?.relayout(fresh);
     sigmaRef.current?.scheduleRender();
   }, [view, now]);
 
-  // The fit-to-screen button: back to the default framing, which shows every node.
+  // The fit-to-screen button: frame every node, animated.
   useEffect(() => {
     if (fitSignal === 0) return;
-    void sigmaRef.current?.getCamera().reset({ duration: reducedMotion() ? 0 : 500 });
+    stageRef.current?.fit();
   }, [fitSignal]);
 
-  // Selection changes only the reducers' output.
+  // Selection changes the reducers' output, and brings the selected node to the middle.
   useEffect(() => {
     selectedRef.current = selectedId;
     sigmaRef.current?.refresh({ skipIndexation: true });
+    if (selectedId !== null) stageRef.current?.centreOn(selectedId);
   }, [selectedId]);
 
   // Glows: animate the `pulse` and `glow` attributes while any highlight is young.
@@ -555,11 +886,6 @@ export function MindGraph(props: MindGraphProps) {
       cancelAnimationFrame(frame);
     };
   }, [highlights, clock]);
-
-  // Re-place the overlays after they mount (afterRender keeps them in place afterwards).
-  useEffect(() => {
-    sigmaRef.current?.scheduleRender();
-  }, [floating, highlights, view, hovered, selectedId]);
 
   // The hover card's real size, for placing it clear of the edges.
   useLayoutEffect(() => {
@@ -600,7 +926,11 @@ export function MindGraph(props: MindGraphProps) {
     (key: string, nodeId: string) =>
     (div: HTMLDivElement | null): void => {
       if (div === null) anchors.current.delete(key);
-      else anchors.current.set(key, { nodeId, div });
+      else {
+        anchors.current.set(key, { nodeId, div });
+        // Placed before the first paint; sigma's next render keeps it on its node.
+        stageRef.current?.place(nodeId, div);
+      }
     };
   const cardAt = hoverCardPosition(cursor, cardSize, { ...stageSize, bottomReserve });
   // Placed through the element's style object, not a style attribute (kept out of the markup).
@@ -622,16 +952,16 @@ export function MindGraph(props: MindGraphProps) {
         setCursor({ x: e.clientX - r.left, y: e.clientY - r.top });
       }}
     >
-      <div ref={container} className="absolute inset-0" />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div ref={container} className="mind-layer absolute inset-0" data-ready={ready} />
+      <div
+        className="mind-layer pointer-events-none absolute inset-0 overflow-hidden"
+        data-ready={ready}
+        aria-hidden="true"
+      >
         {view.people.map((p) => {
           const key = personNodeKey(p.id);
           return (
-            <div
-              key={`decor-${key}`}
-              ref={bind(`decor-${key}`, key)}
-              className="absolute top-0 left-0"
-            >
+            <div key={`decor-${key}`} ref={bind(`decor-${key}`, key)} className="mind-anchor">
               <div className="mind-decor" data-dim={near !== null && !near.has(key)}>
                 <div className="mind-ring-person">{initialOf(p.name)}</div>
               </div>
@@ -646,11 +976,7 @@ export function MindGraph(props: MindGraphProps) {
             return null;
           const color = typeStyle(n.type).color;
           return (
-            <div
-              key={`decor-${n.id}`}
-              ref={bind(`decor-${n.id}`, n.id)}
-              className="absolute top-0 left-0"
-            >
+            <div key={`decor-${n.id}`} ref={bind(`decor-${n.id}`, n.id)} className="mind-anchor">
               <div
                 className={`mind-decor ${DECOR_COLOR[n.type] ?? DECOR_COLOR.note ?? ''}`}
                 data-dim={near !== null && !near.has(n.id)}
@@ -686,18 +1012,22 @@ export function MindGraph(props: MindGraphProps) {
           );
         })}
       </div>
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">
+      <div
+        className="mind-layer pointer-events-none absolute inset-0 overflow-hidden"
+        data-ready={ready}
+        aria-live="polite"
+      >
         {glowing.map(([id, start]) => (
           <div
             key={`glow-${id}-${start}`}
             ref={bind(`glow-${id}-${start}`, id)}
-            className="absolute top-0 left-0"
+            className="mind-anchor"
           >
             <div className="mind-glow" />
           </div>
         ))}
         {floating.map((f) => (
-          <div key={f.key} ref={bind(f.key, f.nodeId)} className="absolute top-0 left-0">
+          <div key={f.key} ref={bind(f.key, f.nodeId)} className="mind-anchor">
             <div className="mind-thought">
               <div className="mb-0.5 flex items-center gap-1.5 text-[11px] text-[#8a90a6] not-italic">
                 <span className="size-1.5 rounded-full bg-amber-400" aria-hidden="true" />

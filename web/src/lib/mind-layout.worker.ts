@@ -4,6 +4,7 @@ import {
   type LayoutRequest,
   type LayoutResponse,
 } from './mind-layout';
+import { browserClock } from './clock';
 
 /** The worker global, typed by what this file uses (the page's lib is DOM, not WebWorker). */
 interface WorkerScope {
@@ -12,7 +13,7 @@ interface WorkerScope {
 }
 
 const scope = self as unknown as WorkerScope;
-const state = createLayoutState();
+const state = createLayoutState(() => browserClock.now());
 
 scope.onmessage = (ev) => {
   const out = handleLayoutMessage(state, ev.data);

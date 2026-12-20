@@ -837,7 +837,9 @@ export function nodeSize(score: number | null): number {
  * How sigma sizes and frames the graph. Node sizes are screen pixels and the default view frames
  * the nodes themselves (not only their centres). Sigma's own default measures sizes in graph
  * units: with a single node the graph is one unit wide, so a node of size 12 was twelve times the
- * stage and painted the whole stage in its colour, which also hid it.
+ * stage and painted the whole stage in its colour, which also hid it. Once a graph has settled,
+ * the graph component fixes sigma's frame on it and frames with the camera instead, so sigma's
+ * rescaling only matters before that.
  */
 export const GRAPH_SIZING = {
   itemSizesReference: 'screen',
@@ -845,43 +847,6 @@ export const GRAPH_SIZING = {
   autoRescaleContent: 'nodes',
   stagePadding: 56,
 } as const;
-
-/** Whether the camera should go back to the default framing: a graph that just got its nodes. */
-export function needsRefit(previousOrder: number, nextOrder: number): boolean {
-  return previousOrder === 0 && nextOrder > 0;
-}
-
-/**
- * Where a lone node or the middle of a graph lands in sigma's normalized space (0–1 on both
- * axes, the stage's centre at 0.5): the centre of the nodes' extent, with a zero extent (one
- * node) mapped to the middle instead of dividing by zero. This mirrors sigma's normalization so
- * the framing can be checked without WebGL.
- */
-export function framedCenter(points: readonly { x: number; y: number }[]): {
-  x: number;
-  y: number;
-} {
-  if (points.length === 0) return { x: 0.5, y: 0.5 };
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const p of points) {
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x);
-    minY = Math.min(minY, p.y);
-    maxY = Math.max(maxY, p.y);
-  }
-  let ratio = Math.max(maxX - minX, maxY - minY);
-  if (ratio === 0 || !Number.isFinite(ratio)) ratio = 1;
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const mean = points.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y }), { x: 0, y: 0 });
-  return {
-    x: 0.5 + (mean.x / points.length - cx) / ratio,
-    y: 0.5 + (mean.y / points.length - cy) / ratio,
-  };
-}
 
 /** A link's thickness: thicker the more it was used. */
 export function edgeSize(uses: number): number {

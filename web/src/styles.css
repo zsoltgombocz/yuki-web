@@ -187,6 +187,25 @@
     background: rgb(20 22 32 / 0.9);
     color: var(--mind-text);
   }
+  /*
+   * The graph's canvas and overlays fade in together once the first layout has settled, so the
+   * graph appears at rest instead of unfolding.
+   */
+  .mind-layer {
+    opacity: 0;
+    transition: opacity 360ms ease-out;
+  }
+  .mind-layer[data-ready='true'] {
+    opacity: 1;
+  }
+  /* An overlay element on a node: moved onto it from sigma's render, hidden until placed. */
+  .mind-anchor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    will-change: transform;
+  }
   /* A node's decorations, centred on the node; --r is its radius on screen in pixels. */
   .mind-decor {
     position: absolute;
@@ -391,6 +410,7 @@
     opacity: 0;
   }
   .mind-decor,
+  .mind-layer,
   .mind-icon-btn {
     transition: none;
   }

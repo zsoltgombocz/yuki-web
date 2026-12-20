@@ -12,7 +12,6 @@ import {
   drawerText,
   edgeKey,
   edgeSize,
-  framedCenter,
   graphAt,
   GRAPH_SIZING,
   hoverCardPosition,
@@ -32,7 +31,6 @@ import {
   mindNodeDetailSchema,
   mixColor,
   modelFromGraph,
-  needsRefit,
   NO_FILTERS,
   parseColor,
   nodeDecor,
@@ -59,7 +57,12 @@ import {
   type MindNode,
   type Thought,
 } from '../src/lib/mind';
-import { createLayoutState, handleLayoutMessage } from '../src/lib/mind-layout';
+import {
+  createLayoutState,
+  handleLayoutMessage,
+  layoutLinkCount,
+  layoutLinkWeight,
+} from '../src/lib/mind-layout';
 import { parseMindSse } from '../src/lib/mind-stream';
 
 const MORGAN = 'discord:100';
@@ -579,7 +582,7 @@ describe('node detail', () => {
 
 describe('layout worker', () => {
   it('lays out the graph with ForceAtlas2 and returns finite positions in order', () => {
-    const state = createLayoutState();
+    const state = createLayoutState(() => 0);
     expect(
       handleLayoutMessage(state, {
         type: 'set',
@@ -596,16 +599,19 @@ describe('layout worker', () => {
         ],
       }),
     ).toBeNull();
-    expect(state.graph.size).toBe(1);
-    expect(state.graph.getEdgeAttribute('a', 'b', 'weight')).toBe(3);
+    expect(layoutLinkCount(state)).toBe(1);
+    expect(layoutLinkWeight(state, 'a', 'b')).toBe(3);
     const out = handleLayoutMessage(state, { type: 'step', iterations: 20 });
     expect(out?.ids).toEqual(['a', 'b', 'c']);
     expect(out?.xy).toHaveLength(6);
     expect([...(out?.xy ?? [])].every(Number.isFinite)).toBe(true);
     expect([...(out?.xy ?? [])]).not.toEqual([0, 0, 1, 0, 0, 1]);
-    expect(handleLayoutMessage(createLayoutState(), { type: 'step', iterations: 5 })?.ids).toEqual(
-      [],
-    );
+    expect(
+      handleLayoutMessage(
+        createLayoutState(() => 0),
+        { type: 'step', iterations: 5 },
+      )?.ids,
+    ).toEqual([]);
   });
 });
 
@@ -620,24 +626,6 @@ describe('the stage and the camera', () => {
       expect(nodeSize(s)).toBeGreaterThan(3);
       expect(nodeSize(s)).toBeLessThanOrEqual(16);
     }
-  });
-
-  it('centres a single node, and a graph around its middle', () => {
-    expect(framedCenter([{ x: 42, y: -17 }])).toEqual({ x: 0.5, y: 0.5 });
-    expect(framedCenter([])).toEqual({ x: 0.5, y: 0.5 });
-    const two = framedCenter([
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-    ]);
-    expect(two.x).toBeCloseTo(0.5);
-    expect(two.y).toBeCloseTo(0.5);
-  });
-
-  it('frames a graph again when it gets its first nodes, not on every change', () => {
-    expect(needsRefit(0, 1)).toBe(true);
-    expect(needsRefit(0, 0)).toBe(false);
-    expect(needsRefit(3, 4)).toBe(false);
-    expect(needsRefit(4, 0)).toBe(false);
   });
 
   it('keeps the stage colour fixed, apart from any theme', () => {

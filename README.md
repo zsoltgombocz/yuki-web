@@ -275,7 +275,11 @@ labelled public or private to the people it belongs to.
   link thickness how often the link was used; private nodes have a dashed ring, archived and
   dropped ones are hollow and faint, answered curiosities carry a check mark, and the people nodes
   are about are white rings with their initial. Labels show on hover and when zoomed in (cut
-  short with "…"); hovering a node shows a card beside the cursor. The buttons at the top right
+  short with "…"); hovering a node shows a card beside the cursor. The graph is laid out before
+  it is shown and appears at rest, framed to fit the stage; new nodes grow out of the nodes they
+  are linked to and the layout settles gently, then stops. Drag a node to move it (it stays where
+  you drop it; double-click it to let it go again); selecting a node brings it to the middle.
+  The buttons at the top right
   start the replay, show the thoughts, fit the graph to the screen, and pause or resume live
   updates. Click a node for its details panel (beside the graph on wide screens, over it below
   1280 px): the full text, type, status and compartment, score now, created, last touched,
