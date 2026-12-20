@@ -7,8 +7,9 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
-Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, the global search and the
-counts need yuki-core 0.11.0 (contract 2.13.0).
+Works with yuki-core 0.8.0 or later (contract `^2.10.0`); People, Memory, the global search, the
+counts, the promises' runs and recently done list, and the spend by origin and inner-life cap need
+yuki-core 0.11.0 (contract 2.13.0).
 
 ### Added
 
@@ -28,9 +29,31 @@ counts need yuki-core 0.11.0 (contract 2.13.0).
 - **Counts**: the Runs header shows the total and cost of the active filters ("412 runs ·
   $3.10"); the Activity category chips show their counts; Activity filters by person.
 - `/mind?node=<id>` selects that node on the Mind page.
+- **Promises** with yuki-core 0.11.0: each card says "made in run" with a chip that opens the run
+  in the drawer (also on a person's page), and **Recently done** lists the promises kept or
+  dropped in the last 7 days as the core reports them, with the person, the result, when and the
+  run; the header counts the ones kept this week. On an older core it shows the closes and drops
+  filed from the page, as before.
+- **Costs** with yuki-core 0.11.0: a "By role / By origin" switch stacks the daily spend by where
+  it came from (chat, inner life, upkeep), and a tile shows today's inner life against its cap with
+  a meter (amber over 80 %, red at the cap). Both stay hidden on an older core.
 
 ### Changed
 
+- **Promises**: "Last progress" reads "last moved 2 d ago".
+- **Export** in the new look: Today, Yesterday, Last 7 days, Last 31 days or a custom range with the
+  problem said next to the fields; "Include run traces" is a switch with a privacy note; Download
+  shows its progress (bytes, and the share when the size is known), can be cancelled, saves
+  `yuki-export-<days>.json.gz` and shows the server's message when it fails.
+- **Account** in the new look: cards for the password (changed only with the reset command on the
+  server), the authenticator and the recovery codes; changing the authenticator starts in the
+  shared step-up dialog (the flow and its checks are unchanged); sessions as a list with this
+  browser first; the login audit with coloured events and relative times.
+- **Memory** with the drawer open uses a compact set of columns (kind and status in the memory's
+  cell), so nothing needs a sideways scroll.
+- Contracts 2.13.0 copied again from yuki-core (additive): `closed-promise.schema.json`, `runId`
+  on promises, `recentlyClosed` on the promise list, `byOrigin` on the costs and `innerLife` on the
+  budget. The supported range stays `^2.10.0`.
 - **Names on runs** come from the core when it sends them, everywhere a person chip is shown;
   the old guesses (known names, the DM lane, the bare id) remain the fallback.
 - **Overview, right now**: the runs in flight, the background job running and the curiosity being
@@ -79,6 +102,11 @@ counts need yuki-core 0.11.0 (contract 2.13.0).
 - **Mind**: the toolbar uses the shared controls; the graph is unchanged.
 - **On a phone**: a bottom tab bar (Overview, Activity, Runs, Mind, More) and a search button for
   the command palette.
+
+### Fixed
+
+- The ⌘K palette keeps its highlight on the same row when a search answer changes the list
+  between two key presses, so Enter no longer opens a row that slid in under it.
 
 ## [0.8.0] - 2026-12-20
 

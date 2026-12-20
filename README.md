@@ -157,18 +157,18 @@ requests, which need no code, show the same status line.
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
 | Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list                     |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
-| Costs            | Today vs budget, this week, the daily spend stacked by role with the budget line, top runs, cost per model       |
+| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
-| Promises         | Open promises grouped (stale, can act now, waiting on someone) as cards; close or drop; recently done            |
+| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped              |
 | People           | Everyone she knows, grouped; a person's threads, promises, curiosities, facts, mind nodes and runs               |
 | Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
 | Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
-| Export           | A day or up to 31 days as one gzip JSON download, traces optional                                                |
+| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional                              |
 | Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
 | Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
 | Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
 | Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
-| Account          | Login audit, sessions (end one or all), log out, change the authenticator                                        |
+| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                      |
 
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
 applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
@@ -185,7 +185,16 @@ entry and anything unreadable is skipped; a core that keeps no such log shows ho
 heartbeat run as "other" and the decisions from the activity log. The week view marks a day when
 one kind took more than half of at least six heartbeats. **Costs** finds the most expensive runs
 and the runs that switched model among the latest 1 000 runs of each kind (chat and proactive,
-heartbeat, nightly, weekly, research, mind) in the range.
+heartbeat, nightly, weekly, research, mind) in the range. With yuki-core 0.11.0 (contract 2.13.0)
+the daily chart can also stack the spend **by origin** (chat, inner life, upkeep; every role and
+model, `?by=origin`), and a tile shows **today's inner life against its cap** with a meter (amber
+over 80 %, red at the cap). An older core sends neither, and both stay hidden.
+
+**Export** downloads a day or up to 31 local days (`GET /api/v1/export`) through the proxy into
+the browser and saves it as `yuki-export-<days>.json.gz`: it shows "Preparing…", the bytes received
+(and the share when the size is known), can be cancelled, and shows the server's message when it
+fails. "Include run traces" adds the full prompts and replies, private DMs included; the page says
+so. Earlier downloads are not listed: the browser's download list is the history.
 
 ## Persona
 
@@ -280,15 +289,20 @@ The Promises page lists the persona's open promises (`GET /api/v1/promises`) in 
 **stale** (no progress for days: keep, close or drop), **can act now** and **waiting on someone**
 (it waits on someone else, or is not due yet, so no heartbeat works on it), each oldest first. A
 card shows who it was made to (or "nobody in particular"), one badge, what it is, when it was
-made, when it is due (or how late) and when it last moved; a search box filters the cards.
+made (and, with contract 2.13.0, "made in run" with a chip that opens the run in the drawer),
+when it is due (or how late) and when it last moved ("last moved 2 d ago"); a search box filters
+the cards. A person's page shows the same run chip on their promises.
 **Close · done** files a
 `promise_close` request and **Drop** a `promise_drop` request (params `{ id }`) for root; Drop
 asks to confirm on the page first. A dropped promise is archived, not deleted. Neither needs an
 authenticator code nor restarts the daemon, but both need the session, the CSRF token and a
 same-origin request, and are audited; while a request for a promise waits for root, a second one
 for the same promise is refused as busy. Once root answered (closed, dropped, or
-`unknown_promise` when it was no longer open), the page re-reads the list; **Recently done** lists
-the promises closed or dropped from the page with the server's answer.
+`unknown_promise` when it was no longer open), the page re-reads the list. **Recently done** lists
+the promises kept or dropped in the last 7 days as the core reports them (`recentlyClosed`, contract
+2.13.0), with the person, kept or dropped, when, and the run that made them; the header counts the
+ones kept this week. On an older core it lists the closes and drops filed from this page with the
+server's answer.
 
 When the core's status reports that one kind of heartbeat (promise work, roaming, inner life or
 rest) took more than its configured share of the last 24 hours, the Overview and Heartbeats pages
@@ -451,12 +465,15 @@ Without `YUKI_ADMIN_DIR` the voicelab endpoints answer 503 `admin_not_configured
 
 ## Account
 
-The Account page lists the login audit and the sessions (end one, or log out everywhere).
+The Account page has a card each for the password, the authenticator and the recovery codes (what
+each is for and how it changes), the sessions (this browser first; end any other one, or log out
+everywhere) and the login audit. The web page cannot change the password: use the reset command
+below.
 
 **Change authenticator** moves the authenticator to a new device without the server:
 
 1. Confirm with your password and a code from the current authenticator (or a recovery code if
-   the old device is gone). The code is used up like a step-up; 5 attempts per minute.
+   the old device is gone), in the same step-up dialog as every other action that needs a code. The code is used up like a step-up; 5 attempts per minute.
 2. Scan the new QR code (or copy the secret) and enter a code from the new device. The new secret
    is valid for 10 minutes and only in this browser session; until it is confirmed the old
    authenticator keeps working.
