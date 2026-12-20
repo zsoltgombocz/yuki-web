@@ -76,7 +76,7 @@ export function FilterBar({
     <div className="flex flex-wrap items-center gap-2">
       {active.map(({ field, value }) => (
         <span key={field.key} className="y-filter-chip">
-          <b>{field.label}:</b>
+          <strong>{field.label}:</strong>
           <span className="max-w-48 truncate">{filterValueLabel(field, value)}</span>
           <button
             type="button"

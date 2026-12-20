@@ -276,6 +276,15 @@ describe('run steps and checks', () => {
     expect(last?.tone).toBe('bad');
   });
 
+  it('says a held message was not delivered', () => {
+    const steps = runSteps(
+      detail({ run: turn({ reply: null }) }),
+      trace({ delivery: { status: 'held', reason: 'quiet hours', at: '2026-12-20T21:39:03Z' } }),
+    );
+    expect(steps.at(-1)?.title).toBe('Not delivered');
+    expect(steps.at(-1)?.tone).toBe('warn');
+  });
+
   it('has no delivery step for a run that delivered nothing', () => {
     const steps = runSteps(detail({ run: turn({ reply: null }) }), undefined);
     expect(steps.some((s) => s.type === 'delivery')).toBe(false);

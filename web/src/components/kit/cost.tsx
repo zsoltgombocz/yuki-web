@@ -1,4 +1,12 @@
-import { formatInt, formatUsd } from '../../lib/format';
+import { formatInt } from '../../lib/format';
+
+/** A model cost with three decimals (four below a tenth of a cent): `$0.004`, `$0.032`, `$1.20`. */
+export function costText(usd: number): string {
+  if (usd === 0) return '$0.000';
+  const a = Math.abs(usd);
+  const digits = a >= 1 ? 2 : a >= 0.001 ? 3 : 4;
+  return '$' + usd.toFixed(digits);
+}
 
 /**
  * A model cost (`$0.0042`), tabular, with a tooltip of the model and tokens when known. Zero reads
@@ -27,7 +35,7 @@ export function Cost({
       className={`tabular-nums ${parts.length > 0 ? 'cursor-help underline decoration-line-strong decoration-dotted underline-offset-4' : ''} ${className ?? ''}`}
       title={parts.length > 0 ? parts.join(' · ') : undefined}
     >
-      {usd === 0 ? '$0.000' : formatUsd(usd)}
+      {costText(usd)}
     </span>
   );
 }

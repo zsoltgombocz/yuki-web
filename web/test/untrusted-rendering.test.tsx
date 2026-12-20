@@ -11,6 +11,21 @@ vi.mock('sigma/rendering', () => ({
   sdfTriangle: () => ({}),
   sdfDiamond: () => ({}),
 }));
+import { ActivityFeed } from '../src/components/activity-feed';
+import { AlertStrip } from '../src/components/alert-strip';
+import {
+  LaneChip,
+  NodeChip,
+  PersonChip,
+  PromiseChip,
+  JobChip,
+  RunChip,
+} from '../src/components/kit/chips';
+import { DataTable } from '../src/components/kit/data-table';
+import { FilterBar } from '../src/components/kit/filter-bar';
+import { StatusBadge } from '../src/components/kit/status-badge';
+import { StatTile } from '../src/components/kit/stat-tile';
+import { RunSide, RunStory } from '../src/components/run-story';
 import { AuditTable, SessionsTable } from '../src/components/account-view';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
@@ -96,6 +111,9 @@ function render(el: ReactElement): string {
 /** Elements the data components may emit. Anything else came from the data. */
 const ALLOWED_ELEMENTS = new Set([
   'a',
+  'article',
+  'caption',
+  'title',
   'button',
   'circle',
   'code',
@@ -103,6 +121,7 @@ const ALLOWED_ELEMENTS = new Set([
   'details',
   'div',
   'dl',
+  'ellipse',
   'dt',
   'h2',
   'h3',
@@ -762,6 +781,159 @@ const mindPeople = (): Map<string, string> => new Map([['discord:100', evil()]])
 const mindTitles = (): Map<string, string> => new Map([['01JNODE1', evil()]]);
 
 const RENDERERS: [string, () => ReactElement][] = [
+  [
+    'RunStory (drawer and page, with trace)',
+    () => {
+      const d = detail();
+      const t = trace();
+      const people = new Map([[evil(), evil()]]);
+      const data = {
+        detail: d,
+        trace: {
+          ...t,
+          guard: { decision: evil(), reason: evil() },
+          closing: { status: evil(), leaving: true, activity: evil(), error: evil() },
+          repetition: { similarity: 0.95, threshold: 0.9, regenerated: true },
+          promiseWithoutAction: [
+            { model: evil(), phrase: evil(), expected: [evil()], action: evil() },
+          ],
+          delivery: {
+            status: 'failed',
+            text: evil(),
+            reason: evil(),
+            platformMessageIds: [evil()],
+            at: '2026-12-15T10:00:02.000Z',
+          },
+          mood: { source: evil(), value: evil() },
+          expression: {
+            mood: evil(),
+            value: evil(),
+            position: evil(),
+            skippedRecent: 0,
+            stripped: false,
+          },
+          rationale: { label: evil(), text: evil() },
+        },
+        traceState: 'ready' as const,
+        logs: [log()],
+        activity: [activity()],
+      };
+      return (
+        <>
+          <RunStory
+            data={data}
+            people={people}
+            now={Date.parse('2026-12-15T12:00:00.000Z')}
+            variant="drawer"
+          />
+          <RunStory
+            data={{ ...data, detail: { ...d, messages: [] } }}
+            people={people}
+            now={0}
+            variant="page"
+          />
+          <RunSide data={data} people={people} />
+        </>
+      );
+    },
+  ],
+  [
+    'RunStory (no trace)',
+    () => (
+      <RunStory
+        data={{ detail: detail(), trace: undefined, traceState: 'none' }}
+        people={new Map()}
+        now={0}
+        variant="page"
+      />
+    ),
+  ],
+  [
+    'ActivityFeed',
+    () => (
+      <ActivityFeed
+        items={[activity(), activity(), { ...activity(), runId: null, lane: null }]}
+        now={Date.parse('2026-12-15T12:00:00.000Z')}
+        laneNames={new Map([[evil(), evil()]])}
+        runHref={(id) => `/activity?run=${encodeURIComponent(id)}`}
+        onOpen={() => undefined}
+      />
+    ),
+  ],
+  [
+    'Entity chips, badges and tiles',
+    () => (
+      <>
+        <PersonChip id={evil()} name={evil()} preview={<span>{evil()}</span>} />
+        <PersonChip id={null} name={evil()} />
+        <RunChip runId={evil()} kind={evil()} to={`/runs?run=${encodeURIComponent(evil())}`} />
+        <LaneChip lane={evil()} laneName={evil()} />
+        <NodeChip title={evil()} type={evil()} />
+        <PromiseChip text={evil()} />
+        <JobChip name={evil()} />
+        <StatusBadge word={evil()} />
+        <StatTile label={evil()} value={evil()} sub={evil()} to="/runs" />
+      </>
+    ),
+  ],
+  [
+    'DataTable and FilterBar',
+    () => (
+      <>
+        <DataTable
+          rows={[turn(), turn()]}
+          columns={[
+            { key: 'a', header: evil(), cell: (t) => t.question, sortValue: (t) => t.startedAt },
+            { key: 'b', header: 'Reply', cell: (t) => t.reply },
+          ]}
+          rowKey={(t) => t.runId}
+          rowLabel={(t) => t.laneName}
+          onOpen={() => undefined}
+          sort={{ key: 'a', dir: 'desc' }}
+          onSort={() => undefined}
+          timeOf={(t) => t.startedAt}
+          timeSortKey="a"
+          now={0}
+          state={{ loading: false, error: null }}
+          empty={evil()}
+          caption={evil()}
+        />
+        <FilterBar
+          fields={[
+            { key: 'x', label: evil(), options: [{ value: 'v', label: evil() }] },
+            { key: 'y', label: evil() },
+          ]}
+          values={{ x: 'v', y: evil() }}
+          onChange={() => undefined}
+        />
+      </>
+    ),
+  ],
+  [
+    'AlertStrip',
+    () => (
+      <AlertStrip
+        items={[
+          {
+            key: 'backup',
+            tone: 'bad',
+            title: evil(),
+            detail: evil(),
+            to: '/backup',
+            action: 'Open',
+          },
+          {
+            key: 'heartbeat',
+            tone: 'warn',
+            title: evil(),
+            detail: evil(),
+            to: '/heartbeats',
+            action: 'Open',
+          },
+        ]}
+      />
+    ),
+  ],
   ['TextBlock', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={100_000} />],
   ['TextBlock (collapsed)', () => <TextBlock text={PAYLOADS.join('\n')} maxChars={20} />],
   ['JsonBlock', () => <JsonBlock value={{ a: PAYLOADS, [evil()]: evil() }} />],
@@ -1053,6 +1225,52 @@ describe('untrusted content is rendered inert', () => {
     for (const _payload of PAYLOADS) {
       expectInert(render(make()));
     }
+  });
+
+  it('builds run and person links in the new feed and chips from encoded ids only', () => {
+    const html = render(
+      <>
+        <ActivityFeed
+          items={[{ ...activity(), runId: 'javascript:alert(1)', link: 'javascript:alert(1)' }]}
+          now={0}
+          laneNames={new Map()}
+          runHref={(id) => `/activity?run=${encodeURIComponent(id)}`}
+        />
+        <PersonChip id="javascript:alert(1)" name="x" />
+      </>,
+    );
+    expect(html).toContain('href="/activity?run=javascript%3Aalert(1)"');
+    expect(html).toContain('href="/runs?person=javascript%3Aalert(1)"');
+    expect(html).not.toContain('href="javascript:');
+  });
+
+  it('labels the rationale in the run details as unverified', () => {
+    const html = render(
+      <RunStory
+        data={{
+          detail: detail(),
+          trace: { ...trace(), rationale: { label: 'reply', text: 'because' } },
+          traceState: 'ready',
+        }}
+        people={new Map()}
+        now={0}
+        variant="page"
+      />,
+    );
+    expect(html).toContain('not verified');
+  });
+
+  it('tells a run in the designed order', () => {
+    const html = render(
+      <RunStory
+        data={{ detail: detail(), trace: trace(), traceState: 'ready' }}
+        people={new Map()}
+        now={0}
+        variant="drawer"
+      />,
+    );
+    const order = [...html.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
+    expect(order).toEqual(['summary', 'moment', 'why', 'steps', 'checks', 'details']);
   });
 
   it('shows the payload text escaped, not as markup', () => {

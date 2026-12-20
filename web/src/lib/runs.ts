@@ -344,7 +344,12 @@ export function runSteps(
       key: 'delivery',
       type: 'delivery',
       time: d.at,
-      title: statusTone(d.status) === 'bad' ? 'Not delivered' : 'Delivered',
+      title:
+        statusTone(d.status) === 'ok'
+          ? 'Delivered'
+          : statusTone(d.status) === 'run'
+            ? 'Delivering'
+            : 'Not delivered',
       subtitle: [
         laneLabel(detail.run.laneName),
         d.platformMessageIds !== undefined && d.platformMessageIds.length > 0
