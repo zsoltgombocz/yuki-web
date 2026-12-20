@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.10.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.11.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
  * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`, and the
- * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them). A test
+ * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them), and
+ * `promise-action-params.schema.json` (`promise_close` / `promise_drop`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -26,6 +27,8 @@ export const PERSONA_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 export const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 /** A local time of a voicelab span, `YYYY-MM-DD HH:MM`. */
 export const VOICELAB_LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+/** A promise id as `promise_close` / `promise_drop` take it. */
+export const PROMISE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A voicelab variant id. */
 export const VOICELAB_VARIANT_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 /** Most variants in one voicelab run. */
@@ -86,6 +89,8 @@ export const adminActionSchema = z.enum([
   'persona_epoch_new',
   'persona_epoch_revert',
   'backup_run',
+  'promise_close',
+  'promise_drop',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -121,6 +126,8 @@ export const adminResultCodeSchema = z.enum([
   'no_epoch',
   'epoch_failed',
   'backup_failed',
+  'unknown_promise',
+  'promise_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -264,3 +271,13 @@ export type PersonaEpochRevertParams = z.infer<typeof personaEpochRevertParamsSc
  */
 export const backupRunParamsSchema = z.strictObject({});
 export type BackupRunParams = z.infer<typeof backupRunParamsSchema>;
+
+/**
+ * `promise_close` / `promise_drop` params: the promise's id. Closing marks it kept; dropping
+ * archives it (kept in the database, no longer open). Root answers `unknown_promise` when no open
+ * promise has that id. Neither restarts the daemon.
+ */
+export const promiseActionParamsSchema = z.strictObject({
+  id: z.string().regex(PROMISE_ID),
+});
+export type PromiseActionParams = z.infer<typeof promiseActionParamsSchema>;

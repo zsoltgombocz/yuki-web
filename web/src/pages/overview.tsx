@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ActivityList } from '../components/activity';
+import { HeartbeatBalanceNotice } from '../components/heartbeat-balance';
 import { StatusView } from '../components/status-view';
 import { Card, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { getJson } from '../lib/api';
@@ -25,7 +26,10 @@ export function OverviewPage() {
         ) : status.isError ? (
           <ErrorState error={status.error} onRetry={() => void status.refetch()} />
         ) : (
-          <StatusView status={status.data} />
+          <>
+            <HeartbeatBalanceNotice status={status.data} />
+            <StatusView status={status.data} />
+          </>
         )}
         <Card
           title="Latest activity"

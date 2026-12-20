@@ -6,6 +6,8 @@ import { AuditTable, SessionsTable } from '../src/components/account-view';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';
+import { HeartbeatBalanceNotice } from '../src/components/heartbeat-balance';
+import { PromiseRow } from '../src/components/promises-view';
 import { ChangeSummary } from '../src/components/persona-editor';
 import { ActivityList } from '../src/components/activity';
 import { BudgetView, CostsByDay } from '../src/components/costs-view';
@@ -30,6 +32,7 @@ import { ResultsView, VoicelabRunsTable } from '../src/components/voicelab-resul
 import type { ReportSituation, VoicelabResults, VoicelabRun } from '../src/lib/voicelab';
 import type { AdminRequest } from '../src/lib/persona';
 import type { BackupStatus, BackupTarget } from '../src/lib/backup';
+import type { OpenPromise } from '../src/lib/promises';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import { CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
@@ -492,6 +495,51 @@ const backupRequest = (status: 'applied' | 'refused' | 'failed'): AdminRequest =
   hint: null,
 });
 
+const openPromise = (over: Partial<OpenPromise> = {}): OpenPromise => ({
+  id: evil(),
+  content: evil(),
+  person: { id: evil(), name: evil() },
+  createdAt: '2026-12-01T10:00:00.000Z',
+  status: 'waiting_on_other',
+  dueAt: '2026-12-16T10:00:00.000Z',
+  progressAt: '2026-12-05T10:00:00.000Z',
+  heartbeatAt: null,
+  stale: true,
+  ...over,
+});
+
+const noop = (): void => undefined;
+
+const promiseRow = (promise: OpenPromise, state: 'idle' | 'confirm_drop' | 'busy') => (
+  <PromiseRow
+    promise={promise}
+    now={BACKUP_NOW}
+    state={state}
+    onClose={noop}
+    onDrop={noop}
+    onConfirmDrop={noop}
+    onCancelDrop={noop}
+  />
+);
+
+const promiseRequest = (): AdminRequest => ({
+  id: evil(),
+  action: 'promise_drop',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  status: 'refused',
+  summary: {},
+  result: {
+    id: evil(),
+    action: 'promise_drop',
+    status: 'refused',
+    code: 'unknown_promise',
+    message: evil(),
+    processedAt: '2026-12-15T10:00:30.000Z',
+  },
+  resultError: null,
+  hint: null,
+});
+
 /** Renders with an untrusted persona name (the core reads it from character.md). */
 const named = (el: ReactElement): ReactElement => (
   <PersonaNameContext.Provider value={evil()}>{el}</PersonaNameContext.Provider>
@@ -788,6 +836,30 @@ const RENDERERS: [string, () => ReactElement][] = [
   ['BackupStatusView', () => <BackupStatusView status={backupStatus()} now={BACKUP_NOW} />],
   ['TargetCard', () => <TargetCard target={backupTarget()} now={BACKUP_NOW} />],
   [
+    'PromiseRow',
+    () => (
+      <ul>
+        {promiseRow(openPromise(), 'idle')}
+        {promiseRow(openPromise({ person: null, dueAt: null, stale: false }), 'confirm_drop')}
+      </ul>
+    ),
+  ],
+  ['RequestOutcome (promise)', () => <RequestOutcome request={promiseRequest()} />],
+  [
+    'HeartbeatBalanceNotice',
+    () => (
+      <HeartbeatBalanceNotice
+        status={{
+          heartbeat: {
+            total: 14,
+            counts: { promise: 12, roam: 1, inner: 1, rest: 0 },
+            dominant: { kind: evil(), percent: 86 },
+          },
+        }}
+      />
+    ),
+  ],
+  [
     'RequestOutcome (backup)',
     () => (
       <>
@@ -971,6 +1043,54 @@ describe('untrusted content is rendered inert', () => {
     expect(html).toContain('No restic targets are configured');
     expect(html).toContain('never');
     expect(html).toContain('none yet');
+  });
+
+  it('shows a promise with its person, badges and buttons, and drop asks inline', () => {
+    const p = openPromise({
+      content: 'send Morgan the recipe',
+      person: { id: 'p1', name: 'Morgan' },
+    });
+    const idle = render(<ul>{promiseRow(p, 'idle')}</ul>);
+    expect(idle).toContain('Morgan');
+    expect(idle).toContain('send Morgan the recipe');
+    expect(idle).toContain('waiting on someone');
+    expect(idle).toContain('due in 22 h');
+    expect(idle).toContain('stale (no progress for 10 d)');
+    expect(idle).toContain('Close (done)');
+    expect(idle).toContain('>Drop<');
+    expect(idle).not.toContain('Drop it');
+
+    const confirm = render(<ul>{promiseRow({ ...p, person: null }, 'confirm_drop')}</ul>);
+    expect(confirm).toContain('nobody in particular');
+    expect(confirm).toContain('archived (kept, not deleted)');
+    expect(confirm).toContain('Drop it');
+    expect(confirm).toContain('Keep it');
+    expect(confirm).not.toContain('Close (done)');
+
+    const busy = render(<ul>{promiseRow(p, 'busy')}</ul>);
+    expect(busy.match(/disabled=""/g)).toHaveLength(2);
+  });
+
+  it('warns about unbalanced heartbeats and links promises only when they are the cause', () => {
+    const status = (kind: string) => ({
+      heartbeat: {
+        total: 14,
+        counts: { promise: 12, roam: 1, inner: 1, rest: 0 },
+        dominant: { kind, percent: 86 },
+      },
+    });
+    const promise = render(<HeartbeatBalanceNotice status={status('promise')} />);
+    expect(promise).toContain('Working on promises took 86% of the last 14 heartbeats in 24 h.');
+    expect(promise).toContain('href="/promises"');
+    const roam = render(<HeartbeatBalanceNotice status={status('roam')} />);
+    expect(roam).toContain('Roaming the web took 86%');
+    expect(roam).not.toContain('href="/promises"');
+    expect(
+      render(
+        <HeartbeatBalanceNotice status={{ heartbeat: { total: 3, counts: {}, dominant: null } }} />,
+      ),
+    ).toBe('');
+    expect(render(<HeartbeatBalanceNotice status={{}} />)).toBe('');
   });
 
   it('shows a started backup without persona restart texts', () => {

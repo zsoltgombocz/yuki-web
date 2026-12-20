@@ -7,6 +7,29 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Works with yuki-core contract `^2.10.0`; the promise list, closing and dropping promises and the
+heartbeat balance warning need contract 2.11.0 and are hidden or explained on an older core.
+
+### Added
+
+- **Promises page** (sidebar: Promises): the open promises, oldest first, with who each was made
+  to (or "nobody in particular"), what it is, when it was made, and badges for "waiting on
+  someone", "due …" and "stale" (no progress for days). **Close (done)** and **Drop** ask root to
+  close or archive a promise (no authenticator code: nothing is deleted and nothing restarts; the
+  session, CSRF token and same-origin checks still apply; audited; one request per promise at a
+  time). Drop asks to confirm on the page first. After root answered, the list is re-read and the
+  outcome stays visible. With a core that does not list promises, the page says so.
+- **Heartbeat balance warning**: when one kind of heartbeat (promise work, roaming, inner life or
+  rest) took most of the last 24 hours, the Overview and Heartbeats pages say so (for example
+  "Working on promises took 86% of the last 14 heartbeats in 24 h"), with a link to the Promises
+  page when promises are the cause, and the top bar shows a small "heartbeats unbalanced" link.
+
+### Changed
+
+- The copied contracts are now 2.11.0 (open promises route, `promise_close` and `promise_drop`
+  requests with their `unknown_promise` and `promise_failed` result codes, the heartbeat balance in
+  the status). The supported range stays `^2.10.0`.
+
 ## [0.5.0] - 2026-12-19
 
 Requires yuki-core 0.8.0 or later (contract `^2.10.0`: backups from the web).

@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.10.0');
+    expect(openapi.info.version).toBe('2.11.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -148,6 +148,39 @@ describe('proxy forwarding', () => {
     expect(old.json().error.code).toBe('unavailable');
     expect((await req(h.port, 'POST', '/api/v1/backup', { headers: { cookie } })).status).toBe(405);
     expect((await req(h.port, 'GET', '/api/v1/backup')).status).toBe(401);
+  });
+
+  it('proxies the open promises and passes the 404 of an older core through', async () => {
+    const list = {
+      items: [
+        {
+          id: '01JPROMISE0000000000000001',
+          content: 'send Morgan the recipe',
+          person: { id: 'p1', name: 'Morgan' },
+          createdAt: '2026-12-10T10:00:00.000Z',
+          status: 'open',
+          dueAt: null,
+          progressAt: '2026-12-10T10:00:00.000Z',
+          heartbeatAt: null,
+          stale: true,
+        },
+      ],
+    };
+    h.setUpstream(() => Response.json(list));
+    const r = await req(h.port, 'GET', '/api/v1/promises', { headers: { cookie } });
+    expect(r.status).toBe(200);
+    expect(r.json()).toEqual(list);
+    expect(h.fetchCalls[0]?.url).toBe('http://core.test:8787/api/v1/promises');
+
+    h.setUpstream(() =>
+      Response.json({ error: { code: 'not_found', message: 'not found' } }, { status: 404 }),
+    );
+    const old = await req(h.port, 'GET', '/api/v1/promises', { headers: { cookie } });
+    expect(old.status).toBe(404);
+    expect((await req(h.port, 'POST', '/api/v1/promises', { headers: { cookie } })).status).toBe(
+      405,
+    );
+    expect((await req(h.port, 'GET', '/api/v1/promises')).status).toBe(401);
   });
 
   it('gives 502 when the API is down', async () => {

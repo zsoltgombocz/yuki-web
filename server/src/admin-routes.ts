@@ -9,6 +9,7 @@ import {
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
   personaRollbackParamsSchema,
+  promiseActionParamsSchema,
   RELEASE_TAG,
   updateParamsSchema,
   type AdminAction,
@@ -45,6 +46,13 @@ const BACKUP_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 /** The backup endpoint's answer when the admin directory is not configured. */
 export const BACKUP_NOT_CONFIGURED_MESSAGE =
   'Backups from the web are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
+/** A promise request without a result older than this no longer blocks another for the same promise. */
+const PROMISE_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The promise endpoints' answer when the admin directory is not configured. */
+export const PROMISES_NOT_CONFIGURED_MESSAGE =
+  'Closing and dropping promises from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 /** The release endpoints' answer when the admin directory is not configured. */
 export const ADMIN_NOT_CONFIGURED_MESSAGE =
@@ -84,7 +92,8 @@ export interface AdminRoutesDeps {
  * (TOTP step-up, written to `requests.db` for root), the persona's clean start and its revert
  * (TOTP step-up), the history, root's release list, the
  * refresh and update requests, the voicelab runs and their ratings, the backup request (no
- * step-up: a backup changes nothing that is live), and the request status. The
+ * step-up: a backup changes nothing that is live), closing and dropping a promise (no step-up:
+ * a dropped promise is archived, not deleted), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -511,6 +520,78 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The promise id of a stored close or drop request (its params are JSON text). */
+  const promiseIdOf = (params: string): string | null => {
+    try {
+      const parsed = promiseActionParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name a promise.
+      return null;
+    }
+  };
+
+  /** Whether a close or drop request for this promise is still waiting for root. */
+  const promiseWaiting = async (id: string): Promise<boolean> => {
+    for (const action of ['promise_close', 'promise_drop'] as const) {
+      for (const r of requests.listByAction(action, 20)) {
+        const created = Date.parse(r.createdAt);
+        if (!Number.isFinite(created) || clock.now() - created > PROMISE_BUSY_MAX_AGE_MS) continue;
+        if (promiseIdOf(r.params) !== id) continue;
+        if (files === null) return true;
+        const result = await files.readResult(r.id);
+        if (result.ok && result.value === null) return true;
+      }
+    }
+    return false;
+  };
+
+  const promises = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    const action =
+      route === 'POST /admin/promises/close'
+        ? 'promise_close'
+        : route === 'POST /admin/promises/drop'
+          ? 'promise_drop'
+          : null;
+    if (action === null) return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', PROMISES_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = promiseActionParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, action, '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A promise request takes exactly { id }.');
+      return true;
+    }
+    if (await promiseWaiting(parsed.data.id)) {
+      auditRefused(meta, action, `(busy) ${parsed.data.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A request for this promise is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // Closing or dropping a promise only changes what Yuki works on next; a dropped promise is
+    // archived, not deleted. So no step-up (like a backup); the session, CSRF token and
+    // same-origin checks still apply.
+    insertRequest(res, meta, action, parsed.data, parsed.data.id);
+    return true;
+  };
+
   const persona = async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -728,6 +809,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await releases(req, res, route, meta)) return;
       if (await voicelab(req, res, route, meta)) return;
       if (await backup(req, res, route, meta)) return;
+      if (await promises(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -765,6 +847,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/releases/refresh' ||
         p === '/admin/update' ||
         p === '/admin/backup/run' ||
+        p === '/admin/promises/close' ||
+        p === '/admin/promises/drop' ||
         p === '/admin/requests' ||
         p.startsWith('/admin/requests/');
       if (known) sendError(res, 405, 'method_not_allowed', 'method not allowed');

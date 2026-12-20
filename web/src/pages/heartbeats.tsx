@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { ActivityList } from '../components/activity';
 import { LoadMore } from '../components/infinite';
+import { HeartbeatBalanceNotice } from '../components/heartbeat-balance';
 import { TurnsTable } from '../components/turns';
 import { Card, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { usePagedList } from '../lib/paged';
+import { useStatus } from '../lib/persona-name';
 import { activityEntrySchema, turnSummarySchema } from '../lib/schemas';
 
 const KEYS = ['q', 'from', 'to'] as const;
@@ -12,6 +14,7 @@ const KEYS = ['q', 'from', 'to'] as const;
 /** Heartbeat runs and the heartbeat's outreach decisions (activity type `outreach_decision`). */
 export function HeartbeatsPage() {
   const { filters } = useUrlFilters(KEYS);
+  const status = useStatus();
   const base = toApiParams(filters, KEYS);
   const runs = usePagedList('/api/v1/turns', turnSummarySchema, { ...base, kind: 'heartbeat' });
   const decisions = usePagedList('/api/v1/activity-log', activityEntrySchema, {
@@ -29,6 +32,9 @@ export function HeartbeatsPage() {
         title="Heartbeats and outreach"
         description="Every heartbeat decides whether to reach out to someone; the decisions and their reasons are below."
       />
+      <div className="mb-4 empty:hidden">
+        <HeartbeatBalanceNotice status={status.data} />
+      </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <Card
           title="Outreach decisions"

@@ -36,6 +36,8 @@ const ACTION_LABEL: Record<string, string> = {
   persona_epoch_new: 'Clean start',
   persona_epoch_revert: 'Clean start revert',
   backup_run: 'Backup',
+  promise_close: 'Promise closed',
+  promise_drop: 'Promise dropped',
 };
 
 /** A readable name for an admin action. */
@@ -88,7 +90,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                   ? 'Waiting for the server to run it (root checks it again, usually within seconds).'
                   : request.action === 'backup_run'
                     ? 'Waiting for the server to start the backup (usually within seconds).'
-                    : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                    : request.action === 'promise_close' || request.action === 'promise_drop'
+                      ? 'Waiting for the server to update the promise (usually within seconds).'
+                      : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && (
@@ -107,7 +111,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'refresh_releases' &&
             !r.action.startsWith('voicelab_') &&
             !r.action.startsWith('persona_epoch_') &&
-            r.action !== 'backup_run' && (
+            r.action !== 'backup_run' &&
+            !r.action.startsWith('promise_') && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
                   <p>

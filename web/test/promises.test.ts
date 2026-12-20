@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../src/lib/api';
+import {
+  heartbeatKindLabel,
+  heartbeatWarningOf,
+  isPromisesUnsupported,
+  oldestFirst,
+  openPromiseListSchema,
+  promiseActionPath,
+  promiseBadges,
+  promisePersonLabel,
+  type OpenPromise,
+} from '../src/lib/promises';
+import { statusSchema } from '../src/lib/schemas';
+
+const NOW = Date.parse('2026-12-15T12:00:00.000Z');
+
+const promise = (over: Partial<OpenPromise> = {}): OpenPromise => ({
+  id: 'p1',
+  content: 'send Morgan the recipe',
+  person: { id: 'person-1', name: 'Morgan' },
+  createdAt: '2026-12-10T10:00:00.000Z',
+  status: 'open',
+  dueAt: null,
+  progressAt: '2026-12-10T10:00:00.000Z',
+  heartbeatAt: null,
+  stale: false,
+  ...over,
+});
+
+describe('openPromiseListSchema', () => {
+  it('reads the contract shape and ignores unknown fields', () => {
+    expect(
+      openPromiseListSchema.safeParse({ items: [{ ...promise(), extra: 1 }], future: true })
+        .success,
+    ).toBe(true);
+    expect(openPromiseListSchema.safeParse({ items: [{ id: 'p1' }] }).success).toBe(false);
+  });
+});
+
+describe('oldestFirst', () => {
+  it('sorts by creation time, then id', () => {
+    const items = [
+      promise({ id: 'c', createdAt: '2026-12-12T00:00:00.000Z' }),
+      promise({ id: 'b', createdAt: '2026-12-01T00:00:00.000Z' }),
+      promise({ id: 'a', createdAt: '2026-12-12T00:00:00.000Z' }),
+    ];
+    expect(oldestFirst(items).map((p) => p.id)).toEqual(['b', 'a', 'c']);
+    expect(items.map((p) => p.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('promisePersonLabel', () => {
+  it('names the person, or nobody in particular', () => {
+    expect(promisePersonLabel(promise())).toBe('Morgan');
+    expect(promisePersonLabel(promise({ person: null }))).toBe('nobody in particular');
+    expect(promisePersonLabel(promise({ person: { id: 'x', name: '  ' } }))).toBe(
+      'nobody in particular',
+    );
+  });
+});
+
+describe('promiseBadges', () => {
+  it('has none for a plain open promise', () => {
+    expect(promiseBadges(promise(), NOW)).toEqual([]);
+  });
+  it('marks waiting, due and stale promises', () => {
+    const labels = promiseBadges(
+      promise({
+        status: 'waiting_on_other',
+        dueAt: '2026-12-17T12:00:00.000Z',
+        stale: true,
+        progressAt: '2026-12-05T12:00:00.000Z',
+      }),
+      NOW,
+    ).map((b) => [b.label, b.tone]);
+    expect(labels).toEqual([
+      ['waiting on someone', 'info'],
+      ['due in 2 d', 'neutral'],
+      ['stale (no progress for 10 d)', 'warn'],
+    ]);
+  });
+  it('warns when the due time has passed', () => {
+    const [due] = promiseBadges(promise({ dueAt: '2026-12-15T09:00:00.000Z' }), NOW);
+    expect(due).toMatchObject({ label: 'due 3 h ago', tone: 'warn' });
+  });
+});
+
+describe('promise requests and older cores', () => {
+  it('posts to the close and drop endpoints', () => {
+    expect(promiseActionPath('close')).toBe('/admin/promises/close');
+    expect(promiseActionPath('drop')).toBe('/admin/promises/drop');
+  });
+  it('treats 404 and 503 from the core as not supported', () => {
+    expect(isPromisesUnsupported(new ApiError(404, 'not_found', 'x'))).toBe(true);
+    expect(isPromisesUnsupported(new ApiError(503, 'unavailable', 'x'))).toBe(true);
+    expect(isPromisesUnsupported(new ApiError(502, 'upstream_down', 'x'))).toBe(false);
+    expect(isPromisesUnsupported(new Error('x'))).toBe(false);
+  });
+});
+
+describe('heartbeatWarningOf', () => {
+  const heartbeat = {
+    total: 14,
+    counts: { promise: 12, roam: 1, inner: 1, rest: 0 },
+    dominant: { kind: 'promise', percent: 86 },
+  };
+  it('describes a dominant kind', () => {
+    expect(heartbeatWarningOf({ heartbeat })).toEqual({
+      kind: 'promise',
+      percent: 86,
+      total: 14,
+      text: 'Working on promises took 86% of the last 14 heartbeats in 24 h.',
+    });
+  });
+  it('is null when balanced, without a status, and on an older core', () => {
+    expect(heartbeatWarningOf({ heartbeat: { ...heartbeat, dominant: null } })).toBeNull();
+    expect(heartbeatWarningOf(undefined)).toBeNull();
+    expect(heartbeatWarningOf({})).toBeNull();
+  });
+  it('names the kinds, and passes an unknown one through', () => {
+    expect(heartbeatKindLabel('rest')).toBe('Resting');
+    expect(heartbeatKindLabel('dream')).toBe('dream');
+  });
+  it('reads a status with and without the heartbeat balance', () => {
+    const base = {
+      contractVersion: '2.10.0',
+      startedAt: '2026-12-15T10:00:00.000Z',
+      uptimeSeconds: 10,
+      mode: 'normal',
+      lanes: [],
+      queued: 0,
+      running: 0,
+      pendingProactive: 0,
+      outboxPending: 0,
+      budget: { day: '2026-12-15', spentUsd: 0, dailyUsd: 1, level: 'ok' },
+      logStore: true,
+      traces: true,
+    };
+    const old = statusSchema.safeParse(base);
+    const current = statusSchema.safeParse({ ...base, contractVersion: '2.11.0', heartbeat });
+    expect(old.success && old.data.heartbeat).toBe(undefined);
+    expect(current.success && heartbeatWarningOf(current.data)?.percent).toBe(86);
+  });
+});

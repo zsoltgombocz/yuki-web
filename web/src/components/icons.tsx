@@ -130,6 +130,12 @@ export const IconPersona = (p: IconProps) => (
     <path d="M14 3v6h6M8 13h8M8 17h5" />
   </Svg>
 );
+export const IconPromise = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="4" width="14" height="17" rx="2" />
+    <path d="M9 4V3h6v1M9 12l2 2 4-4" />
+  </Svg>
+);
 export const IconBackup = (p: IconProps) => (
   <Svg {...p}>
     <ellipse cx="12" cy="6" rx="7" ry="3" />

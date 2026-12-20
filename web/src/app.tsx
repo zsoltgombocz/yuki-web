@@ -13,6 +13,7 @@ import { LoginPage, NoAccountPage } from './pages/login';
 import { LogsPage } from './pages/logs';
 import { MessageRedirectPage } from './pages/message-redirect';
 import { OverviewPage } from './pages/overview';
+import { PromisesPage } from './pages/promises';
 import { PersonaPage } from './pages/persona';
 import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
@@ -66,6 +67,7 @@ export function App() {
         <Route path="jobs" element={<JobsPage />} />
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
+        <Route path="promises" element={<PromisesPage />} />
         <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
         <Route path="voicelab" element={<VoicelabPage />} />

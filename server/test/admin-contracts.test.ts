@@ -11,6 +11,8 @@ import {
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
   PERSONA_NAME_MAX,
+  PROMISE_ID,
+  promiseActionParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
@@ -79,7 +81,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.10.0', () => {
+  it('copies contract 2.11.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -93,8 +95,24 @@ describe('admin contract mirror', () => {
       'persona-epoch-new-params.schema.json',
       'persona-epoch-revert-params.schema.json',
       'backup-status.schema.json',
+      'open-promises.schema.json',
+      'promise-action-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.10.0');
+      expect(load(f)['x-contract-version']).toBe('2.11.0');
+  });
+
+  it('mirrors the promise actions, their params and result codes', () => {
+    for (const a of ['promise_close', 'promise_drop']) {
+      expect(prop(load('admin-request.schema.json'), 'action').enum).toContain(a);
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    }
+    for (const c of ['unknown_promise', 'promise_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('promise-action-params.schema.json');
+    expectSameShape(params, promiseActionParamsSchema);
+    expect(prop(params, 'id').pattern).toBe(PROMISE_ID.source);
   });
 
   it('knows the backup_run action and the backup_failed code', () => {
@@ -451,6 +469,24 @@ describe('backup_run params', () => {
         message: 'the backup could not be started',
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('promise action params', () => {
+  it.each(['01JABCDEF0123456789', 'p_1-a', 'a'.repeat(64)])('accepts %s', (id) => {
+    expect(promiseActionParamsSchema.safeParse({ id }).success).toBe(true);
+  });
+  it.each([
+    ['an empty id', { id: '' }],
+    ['a too long id', { id: 'a'.repeat(65) }],
+    ['a path', { id: '../x' }],
+    ['a space', { id: 'a b' }],
+    ['a number', { id: 42 }],
+    ['an extra key', { id: 'abc', reason: 'done' }],
+    ['no id', {}],
+    ['null', null],
+  ])('refuses %s', (_label, params) => {
+    expect(promiseActionParamsSchema.safeParse(params).success).toBe(false);
   });
 });
 

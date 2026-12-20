@@ -347,6 +347,17 @@ export const statusSchema = z.object({
       epoch: z.object({ id: z.string(), startedAt: z.string() }).nullable(),
     })
     .optional(),
+  /**
+   * The balance of the last 24 hours of heartbeats (contract 2.11.0; absent on an older core).
+   * `dominant` names a kind that took more than the configured share; null when balanced.
+   */
+  heartbeat: z
+    .object({
+      total: z.number(),
+      counts: z.record(z.string(), z.number()),
+      dominant: z.object({ kind: z.string(), percent: z.number() }).nullable(),
+    })
+    .optional(),
 });
 export type Status = z.infer<typeof statusSchema>;
 

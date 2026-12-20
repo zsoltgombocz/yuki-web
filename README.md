@@ -138,10 +138,11 @@ address without a TLS proxy in front.
 | Activity         | The activity log: category, lane and text filters, date range, infinite scroll                 |
 | Runs             | Turns (chat and proactive) or any kind (heartbeat, nightly, …); outcome, lane, person          |
 | Run detail       | Summary, messages, the trace layer by layer, model and tool calls, log and activity lines      |
-| Heartbeats       | Heartbeat runs and the outreach decisions with their reasons                                   |
+| Heartbeats       | Heartbeat runs, the outreach decisions with their reasons, a warning when one kind dominates   |
 | Logs             | Log store history with level, module, lane, run filters; live tail with pause/resume           |
 | Costs            | Spend per day and role against the daily budget                                                |
 | Jobs & reminders | Background jobs with their state; reminders by status                                          |
+| Promises         | Open promises oldest first (person, due, waiting, stale); close (done) or drop (archive)       |
 | Export           | A day or up to 31 days as one gzip JSON download, traces optional                              |
 | Persona          | Edit the persona files, review the diff, apply; history with rollback; clean start; requests   |
 | Backup           | Last run, local copy, scheduled jobs, per-target snapshot, check and restore test; back up now |
@@ -237,6 +238,27 @@ every 10 seconds, for up to 15 minutes, until the last run changes; the backup's
 appear in the activity log. Restoring is done on the server on purpose (`sudo yukictl backup
 status` shows the details there). A core older than contract 2.10.0 answers 503 and the page says
 so.
+
+## Promises
+
+The Promises page lists the persona's open promises (`GET /api/v1/promises`), oldest first: who
+it was made to (or "nobody in particular"), what it is, when it was made, and badges for
+"waiting on someone" (it waits on someone else, so no heartbeat works on it), "due …" (not before
+that time) and "stale" (no progress for days, worth closing or dropping). **Close (done)** files a
+`promise_close` request and **Drop** a `promise_drop` request (params `{ id }`) for root; Drop
+asks to confirm on the page first. A dropped promise is archived, not deleted. Neither needs an
+authenticator code nor restarts the daemon, but both need the session, the CSRF token and a
+same-origin request, and are audited; while a request for a promise waits for root, a second one
+for the same promise is refused as busy. Once root answered (closed, dropped, or
+`unknown_promise` when it was no longer open), the page re-reads the list and keeps the outcome
+visible.
+
+When the core's status reports that one kind of heartbeat (promise work, roaming, inner life or
+rest) took more than its configured share of the last 24 hours, the Overview and Heartbeats pages
+show a warning (for example "Working on promises took 86% of the last 14 heartbeats in 24 h"),
+with a link to the Promises page when promises are the cause, and the top bar shows a small
+"heartbeats unbalanced" link. A core older than contract 2.11.0 reports neither: the Promises
+page says so and the warning stays hidden; everything else keeps working.
 
 ## Update
 
@@ -350,7 +372,8 @@ password still needs `sudo yukictl web reset-password` on the server.
   time; each time step is accepted once, 5 attempts per minute. The request goes to `requests.db`
   (0600, `journal_mode=DELETE`, exactly the table of yuki-core's admin contract); root validates
   it again before anything changes. Asking root to fetch the release list again, to estimate a
-  voicelab run or to start a backup needs no code (none changes anything live or spends anything)
+  voicelab run, to start a backup or to close or drop a promise needs no code (none changes
+  anything live, spends anything or deletes anything)
   but still the session, the CSRF token and a same-origin request.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);

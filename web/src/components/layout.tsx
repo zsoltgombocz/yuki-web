@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { usePersonaDirty } from '../lib/persona-draft';
 import { PersonaNameProvider, useStatus } from '../lib/persona-name';
 import { useTheme, type ThemePref } from '../lib/theme';
+import { HeartbeatBalanceDot } from './heartbeat-balance';
 import {
   IconAccount,
   IconActivity,
@@ -19,6 +20,7 @@ import {
   IconMoon,
   IconOverview,
   IconPersona,
+  IconPromise,
   IconRuns,
   IconSearch,
   IconSun,
@@ -41,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/logs', label: 'Logs', icon: IconLogs },
   { to: '/costs', label: 'Costs', icon: IconCosts },
   { to: '/jobs', label: 'Jobs & reminders', icon: IconJobs },
+  { to: '/promises', label: 'Promises', icon: IconPromise },
   { to: '/export', label: 'Export', icon: IconExport },
   { to: '/persona', label: 'Persona', icon: IconPersona },
   { to: '/backup', label: 'Backup', icon: IconBackup },
@@ -159,13 +162,16 @@ function CoreStatus() {
     );
   if (q.data === undefined) return null;
   return (
-    <span
-      className="hidden items-center gap-1.5 text-xs text-zinc-500 md:flex"
-      title={`contract ${q.data.contractVersion}`}
-    >
-      <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-      {q.data.mode}
-    </span>
+    <>
+      <HeartbeatBalanceDot status={q.data} />
+      <span
+        className="hidden items-center gap-1.5 text-xs text-zinc-500 md:flex"
+        title={`contract ${q.data.contractVersion}`}
+      >
+        <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
+        {q.data.mode}
+      </span>
+    </>
   );
 }
 
