@@ -47,19 +47,17 @@ export function SituationView({
   const when = [situation.date, situation.time].filter((x) => x !== null).join(' ');
   return (
     <section className="flex flex-col gap-3" aria-label="Situation">
-      {when !== '' && <p className="text-xs text-zinc-500">{when}</p>}
+      {when !== '' && <p className="text-xs text-muted">{when}</p>}
       {situation.history.length > 0 && (
         <ol className="flex flex-col gap-1.5" aria-label="Earlier messages">
           {situation.history.map((line, i) => (
             <li
               key={i}
               className={`max-w-[85%] rounded-lg px-3 py-1.5 ${
-                line.from === 'yuki'
-                  ? 'self-start bg-accent-50 dark:bg-accent-900/30'
-                  : 'self-end bg-zinc-100 dark:bg-zinc-800'
+                line.from === 'yuki' ? 'self-start bg-brand-soft' : 'self-end bg-control-hover'
               }`}
             >
-              <span className="block text-xs text-zinc-500">
+              <span className="block text-xs text-muted">
                 {line.from === 'yuki' ? name : 'You'}
                 {line.at !== null ? ` · ${line.at}` : ''}
               </span>
@@ -68,12 +66,12 @@ export function SituationView({
           ))}
         </ol>
       )}
-      <div className="rounded-lg border border-accent-200 bg-white px-3 py-2 dark:border-accent-900 dark:bg-zinc-900">
+      <div className="rounded-lg border border-brand/30 bg-raised px-3 py-2">
         <span className="label block">Your turn</span>
         <span className="pre font-sans text-sm">{situation.turn}</span>
       </div>
       {situation.lookFor.trim() !== '' && (
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted">
           <span className="font-medium">Look for: </span>
           {situation.lookFor}
         </p>
@@ -82,7 +80,7 @@ export function SituationView({
         <div>
           <button
             type="button"
-            className="text-xs font-medium text-accent-700 underline dark:text-accent-300"
+            className="text-xs font-medium text-brand-fg underline"
             aria-expanded={showReference}
             aria-controls={referenceId}
             onClick={onToggleReference}
@@ -92,7 +90,7 @@ export function SituationView({
           {showReference && (
             <p
               id={referenceId}
-              className="pre mt-1 rounded-md bg-zinc-100 px-3 py-2 font-sans text-sm dark:bg-zinc-800"
+              className="pre mt-1 rounded-md bg-control-hover px-3 py-2 font-sans text-sm"
             >
               {situation.reference}
             </p>
@@ -162,7 +160,7 @@ export function RankingList({
 
   return (
     <div>
-      <p className="mb-2 text-xs text-zinc-500">
+      <p className="mb-2 text-xs text-muted">
         Best first. Drag a reply, use the arrows, or focus a reply and press Alt+↑ / Alt+↓.
       </p>
       <ol className="flex flex-col gap-2" aria-label="Replies, best first">
@@ -192,24 +190,22 @@ export function RankingList({
                 e.preventDefault();
               }}
               onDrop={onDrop(i)}
-              className={`flex gap-3 rounded-lg border bg-white p-3 dark:bg-zinc-900 ${
-                dragging === label
-                  ? 'border-accent-500 opacity-60'
-                  : 'border-zinc-200 dark:border-zinc-800'
+              className={`flex gap-3 rounded-lg border bg-raised p-3 ${
+                dragging === label ? 'border-brand opacity-60' : 'border-line'
               } cursor-grab`}
             >
               <div className="flex shrink-0 flex-col items-center gap-1">
-                <span className="text-lg font-semibold tabular-nums text-zinc-400">{i + 1}</span>
+                <span className="text-lg font-semibold tabular-nums text-muted">{i + 1}</span>
                 <Badge tone="accent">{label}</Badge>
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 {c.failed ? (
-                  <p className="text-red-700 dark:text-red-300">This reply failed.</p>
+                  <p className="text-bad-fg">This reply failed.</p>
                 ) : (
                   <p className="pre font-sans text-sm">{c.reply}</p>
                 )}
                 {(c.mood !== null || c.expression !== null) && (
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted">
                     {[c.mood, c.expression].filter((x) => x !== null).join(' · ')}
                   </p>
                 )}
@@ -345,7 +341,7 @@ function SituationRater({
             />
           </div>
           {save.isError && (
-            <p role="alert" className="text-red-700 dark:text-red-300">
+            <p role="alert" className="text-bad-fg">
               {errorMessage(save.error)}
             </p>
           )}
@@ -455,7 +451,7 @@ export function RatePanel({ runId }: { runId: string }) {
             label={`${String(progress.rated)} of ${String(progress.total)} situations rated`}
           />
         </div>
-        <span className="text-zinc-600 dark:text-zinc-400">
+        <span className="text-muted">
           {progress.rated} of {progress.total} rated
         </span>
         {progress.rated === progress.total && (

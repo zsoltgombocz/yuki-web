@@ -46,7 +46,7 @@ function LiveTail({
       title={
         <span className="flex items-center gap-2">
           Live tail <Badge tone={STATUS_TONE[tail.status]}>{tail.status}</Badge>
-          <span className="text-xs font-normal text-zinc-500">{tail.events.length} lines</span>
+          <span className="text-xs font-normal text-muted">{tail.events.length} lines</span>
         </span>
       }
       actions={
@@ -67,9 +67,7 @@ function LiveTail({
         </div>
       }
     >
-      {tail.error !== null && (
-        <p className="mb-2 text-xs text-amber-700 dark:text-amber-400">{tail.error}</p>
-      )}
+      {tail.error !== null && <p className="mb-2 text-xs text-warn-fg">{tail.error}</p>}
       {tail.events.length === 0 ? (
         <EmptyState>{paused ? 'Paused.' : 'Waiting for log lines…'}</EmptyState>
       ) : (
@@ -116,7 +114,7 @@ export function LogsPage() {
           <div
             role="tablist"
             aria-label="Mode"
-            className="flex rounded-md border border-zinc-200 p-0.5 dark:border-zinc-700"
+            className="flex rounded-md border border-line p-0.5"
           >
             {(
               [
@@ -129,7 +127,7 @@ export function LogsPage() {
                 type="button"
                 role="tab"
                 aria-selected={filters.live === v}
-                className={`rounded px-3 py-1 text-sm font-medium ${filters.live === v ? 'bg-accent-600 text-white' : 'text-zinc-600 dark:text-zinc-300'}`}
+                className={`rounded px-3 py-1 text-sm font-medium ${filters.live === v ? 'bg-brand text-white' : 'text-muted '}`}
                 onClick={() => {
                   setFilters({ live: v, paused: '' });
                 }}

@@ -109,7 +109,7 @@ export function ChangeAuthenticatorDialog({
 
   const errorLine =
     error !== null ? (
-      <p id={errorId} role="alert" className="text-red-600 dark:text-red-400">
+      <p id={errorId} role="alert" className="text-bad-fg">
         {error}
       </p>
     ) : null;
@@ -122,7 +122,7 @@ export function ChangeAuthenticatorDialog({
         e.preventDefault();
         if (canClose) onClose();
       }}
-      className="m-auto w-full max-w-xl rounded-xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+      className="m-auto w-full max-w-xl rounded-xl border border-line bg-raised p-0 text-fg shadow-2xl backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-4 p-5">
         <h2 id={titleId} className="text-base font-semibold">
@@ -131,7 +131,7 @@ export function ChangeAuthenticatorDialog({
 
         {step.name === 'confirm' && (
           <form onSubmit={begin} className="flex flex-col gap-3">
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               Confirm it is you with your password and a code from your current authenticator (or a
               recovery code if the old device is gone).
             </p>
@@ -170,7 +170,7 @@ export function ChangeAuthenticatorDialog({
                 }}
                 className="font-mono tracking-widest"
               />
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-muted">
                 The 6-digit code from the current app, or a recovery code.
               </span>
             </div>
@@ -192,7 +192,7 @@ export function ChangeAuthenticatorDialog({
 
         {step.name === 'scan' && (
           <form onSubmit={complete} className="flex flex-col gap-3">
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               Scan the code with the new authenticator app (TOTP, 6 digits, 30 seconds), or type the
               secret. Then enter a code from the new app. Until then the old authenticator keeps
               working. This step expires at {formatTime(step.start.expiresAt)}.
@@ -207,12 +207,12 @@ export function ChangeAuthenticatorDialog({
                   className="rounded-md bg-white p-1"
                 />
               ) : (
-                <div className="size-[200px] animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800" />
+                <div className="size-[200px] animate-pulse rounded-md bg-control-hover" />
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <div>
                   <div className="label mb-1">Secret</div>
-                  <code className="block rounded-md bg-zinc-100 px-2 py-1.5 font-mono text-sm break-all select-all dark:bg-zinc-800">
+                  <code className="block rounded-md bg-control-hover px-2 py-1.5 font-mono text-sm break-all select-all">
                     {groupSecret(step.start.secret)}
                   </code>
                   <button
@@ -266,7 +266,7 @@ export function ChangeAuthenticatorDialog({
           <div className="flex flex-col gap-3">
             <div
               role="alert"
-              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+              className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg"
             >
               The new authenticator is in place. The old device and the old recovery codes no longer
               work.

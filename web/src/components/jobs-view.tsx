@@ -34,13 +34,13 @@ export function JobsTable({ items }: { items: Job[] }) {
             <td className="w-1/2">
               {Object.keys(j.state).length > 0 ? (
                 <details>
-                  <summary className="cursor-pointer text-xs text-zinc-500">
+                  <summary className="cursor-pointer text-xs text-muted">
                     {Object.keys(j.state).length} keys
                   </summary>
                   <JsonBlock value={j.state} maxChars={3000} />
                 </details>
               ) : (
-                <span className="text-zinc-400">–</span>
+                <span className="text-muted">–</span>
               )}
             </td>
           </tr>
@@ -71,7 +71,7 @@ export function RemindersTable({ items }: { items: Reminder[] }) {
               {r.createdRunId !== null && (
                 <Link
                   to={runPath(r.createdRunId)}
-                  className="text-xs text-accent-700 hover:underline dark:text-accent-300"
+                  className="text-xs text-brand-fg hover:underline"
                 >
                   created by run
                 </Link>
@@ -79,13 +79,13 @@ export function RemindersTable({ items }: { items: Reminder[] }) {
             </td>
             <td className="text-xs">
               <div>{r.personId ?? '–'}</div>
-              <div className="text-zinc-500">{r.channel ?? ''}</div>
-              <div className="text-zinc-500">{r.origin}</div>
+              <div className="text-muted">{r.channel ?? ''}</div>
+              <div className="text-muted">{r.origin}</div>
             </td>
             <td>
               <Badge tone={outcomeTone(r.status)}>{r.status}</Badge>
               {r.error !== undefined && r.error !== null && (
-                <div className="mt-1 text-xs text-red-600">{r.error}</div>
+                <div className="mt-1 text-xs text-bad-fg">{r.error}</div>
               )}
             </td>
           </tr>

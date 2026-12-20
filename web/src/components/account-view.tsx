@@ -37,11 +37,11 @@ export function AuditTable({ items }: { items: AuditEntry[] }) {
             </td>
             <td className="max-w-xs">
               <div>{e.client}</div>
-              <div className="truncate text-xs text-zinc-500" title={e.userAgent}>
+              <div className="truncate text-xs text-muted" title={e.userAgent}>
                 {e.userAgent}
               </div>
             </td>
-            <td className="text-zinc-600 dark:text-zinc-400">{e.detail ?? ''}</td>
+            <td className="text-muted">{e.detail ?? ''}</td>
           </tr>
         ))}
       </tbody>
@@ -82,7 +82,7 @@ export function SessionsTable({
                 {s.client}
                 {s.id === currentId && <Badge tone="accent">this browser</Badge>}
               </div>
-              <div className="truncate text-xs text-zinc-500" title={s.userAgent}>
+              <div className="truncate text-xs text-muted" title={s.userAgent}>
                 {s.userAgent}
               </div>
             </td>

@@ -11,11 +11,11 @@ import { Badge, Card, KeyValues, outcomeTone } from './ui';
 
 /** A time as `5 min ago` with the full local time next to it, or `never`. */
 export function When({ iso, now }: { iso: string | null; now: number }) {
-  if (iso === null) return <span className="text-zinc-500">never</span>;
+  if (iso === null) return <span className="text-muted">never</span>;
   return (
     <span>
       {formatRelative(iso, now)}{' '}
-      <time dateTime={iso} className="text-xs text-zinc-500">
+      <time dateTime={iso} className="text-xs text-muted">
         ({formatDateTime(iso)})
       </time>
     </span>
@@ -40,7 +40,7 @@ function Step({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-zinc-100 py-2 first:pt-0 last:border-0 last:pb-0 dark:border-zinc-800/60">
+    <div className="flex flex-col gap-1 border-b border-line py-2 first:pt-0 last:border-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium">{label}</h3>
         {step === null ? (
@@ -53,9 +53,7 @@ function Step({
         )}
       </div>
       {step !== null && children}
-      {step?.error !== undefined && (
-        <p className="break-words text-red-700 dark:text-red-300">{step.error}</p>
-      )}
+      {step?.error !== undefined && <p className="break-words text-bad-fg">{step.error}</p>}
     </div>
   );
 }
@@ -80,7 +78,7 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
     >
       <Step label="Last snapshot" step={b} now={now}>
         {b !== null && (b.snapshot !== undefined || b.files !== undefined) && (
-          <p className="text-zinc-700 dark:text-zinc-300">
+          <p className="text-fg">
             {b.snapshot !== undefined && (
               <>
                 snapshot <span className="font-mono text-xs">{b.snapshot}</span>
@@ -94,7 +92,7 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
       <Step label="Repository check" step={target.check} now={now} />
       <Step label="Restore test" step={r} now={now}>
         {r?.snapshot !== undefined && (
-          <p className="text-zinc-700 dark:text-zinc-300">
+          <p className="text-fg">
             from snapshot <span className="font-mono text-xs">{r.snapshot}</span>
           </p>
         )}
@@ -117,7 +115,7 @@ export function BackupStatusView({ status, now }: { status: BackupStatus; now: n
             [
               'Local copy',
               status.local === null ? (
-                <span key="local" className="text-zinc-500">
+                <span key="local" className="text-muted">
                   none yet
                 </span>
               ) : (
@@ -132,7 +130,7 @@ export function BackupStatusView({ status, now }: { status: BackupStatus; now: n
 
       <Card title="Scheduled jobs">
         {status.jobs.length === 0 ? (
-          <p className="text-zinc-500">The core reports no backup jobs.</p>
+          <p className="text-muted">The core reports no backup jobs.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="table">
@@ -152,7 +150,7 @@ export function BackupStatusView({ status, now }: { status: BackupStatus; now: n
                     </td>
                     <td>
                       {j.outcome === null ? (
-                        <span className="text-zinc-500">–</span>
+                        <span className="text-muted">–</span>
                       ) : (
                         <Badge tone={outcomeTone(j.outcome)}>{j.outcome}</Badge>
                       )}
@@ -167,7 +165,7 @@ export function BackupStatusView({ status, now }: { status: BackupStatus; now: n
 
       {status.targets.length === 0 ? (
         <Card title="Off-site targets">
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className="text-muted">
             No restic targets are configured: backups are kept on this server only (the local
             database copy and export). Add a target in the core&apos;s configuration to keep copies
             elsewhere.

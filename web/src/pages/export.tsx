@@ -114,17 +114,17 @@ export function ExportPage() {
             />
             <span>
               Include run traces
-              <span className="block text-xs text-zinc-500">
+              <span className="block text-xs text-muted">
                 Private content (full prompts, DMs) and much larger files.
               </span>
             </span>
           </label>
           {problem !== null ? (
-            <p role="alert" className="text-red-600 dark:text-red-400">
+            <p role="alert" className="text-bad-fg">
               {problem}
             </p>
           ) : (
-            <p className="text-zinc-500">
+            <p className="text-muted">
               {days === 1 ? '1 day' : `${days} days`}
               {traces ? ', with traces' : ''}.
             </p>

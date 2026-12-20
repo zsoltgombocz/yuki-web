@@ -85,7 +85,7 @@ export function VoicelabPage() {
         role="tablist"
         aria-label="Voicelab"
         onKeyDown={onKey}
-        className="mb-4 flex gap-1 border-b border-zinc-200 dark:border-zinc-800"
+        className="mb-4 flex gap-1 border-b border-line"
       >
         {TABS.map((t, i) => (
           <button
@@ -103,9 +103,7 @@ export function VoicelabPage() {
               select(t.id);
             }}
             className={`-mb-px border-b-2 px-3 py-2 font-medium ${
-              tab === t.id
-                ? 'border-accent-600 text-accent-700 dark:border-accent-400 dark:text-accent-200'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+              tab === t.id ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
             }`}
           >
             {t.label}

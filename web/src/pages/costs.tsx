@@ -66,7 +66,7 @@ export function CostsPage() {
                   <div className="text-2xl font-semibold tabular-nums">
                     {formatUsd(first.totals.costUsd)}
                   </div>
-                  <div className="text-zinc-500">{formatInt(first.totals.calls)} model calls</div>
+                  <div className="text-muted">{formatInt(first.totals.calls)} model calls</div>
                 </Card>
               </>
             )}

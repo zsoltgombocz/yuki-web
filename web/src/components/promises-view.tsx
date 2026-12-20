@@ -34,10 +34,10 @@ export function PromiseRow({
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={promise.person === null ? 'italic text-zinc-500' : 'font-medium'}>
+        <span className={promise.person === null ? 'italic text-muted' : 'font-medium'}>
           {promisePersonLabel(promise)}
         </span>
-        <time dateTime={promise.createdAt} className="text-xs text-zinc-500">
+        <time dateTime={promise.createdAt} className="text-xs text-muted">
           made {formatDateTime(promise.createdAt)}
         </time>
         {badges.map((b) => (
@@ -51,7 +51,7 @@ export function PromiseRow({
         <div
           role="group"
           aria-label="Confirm drop"
-          className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-fg"
         >
           <span>
             Drop this promise? It is archived (kept, not deleted) and no longer worked on.

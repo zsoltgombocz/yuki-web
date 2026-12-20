@@ -32,7 +32,7 @@ function NotFound() {
       <PageHeader title="Not found" />
       <EmptyState>
         Nothing here.{' '}
-        <Link to="/" className="text-accent-700 underline dark:text-accent-300">
+        <Link to="/" className="text-brand-fg underline">
           Go to the overview
         </Link>
         .

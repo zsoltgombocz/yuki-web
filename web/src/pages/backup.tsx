@@ -29,9 +29,9 @@ function isUnsupported(e: unknown): boolean {
 function WatchLine({ phase }: { phase: BackupWatchPhase }) {
   if (phase === 'running')
     return (
-      <p role="status" className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
+      <p role="status" className="flex items-center gap-2 text-fg">
         <span
-          className="size-4 animate-spin rounded-full border-2 border-zinc-300 border-t-accent-500"
+          className="size-4 animate-spin rounded-full border-2 border-line-strong border-t-brand"
           aria-hidden="true"
         />
         Running… The page re-reads the backup state every {BACKUP_POLL_MS / 1000} seconds until the
@@ -40,12 +40,12 @@ function WatchLine({ phase }: { phase: BackupWatchPhase }) {
     );
   if (phase === 'finished')
     return (
-      <p className="text-emerald-700 dark:text-emerald-300">
+      <p className="text-ok-fg">
         The backup finished. Its result is shown below and in the activity log.
       </p>
     );
   return (
-    <p className="text-amber-700 dark:text-amber-300">
+    <p className="text-warn-fg">
       No new run showed up within 15 minutes. A large backup may still be running: reload this page
       later, and check the activity log for its result.
     </p>
@@ -150,7 +150,7 @@ export function BackupPage() {
               {request.isError ? (
                 <ErrorState error={request.error} onRetry={() => void request.refetch()} />
               ) : request.data === undefined ? (
-                <p className="text-zinc-500">Sending…</p>
+                <p className="text-muted">Sending…</p>
               ) : (
                 <RequestOutcome request={request.data} />
               )}
@@ -163,7 +163,7 @@ export function BackupPage() {
           <Spinner />
         ) : unsupported ? (
           <Card title="Not available">
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               This core does not report its backups. Update yuki-core to a release with contract
               2.10.0 or later to see and start backups here; until then use{' '}
               <code className="font-mono text-xs">sudo yukictl backup status</code> on the server.
@@ -175,7 +175,7 @@ export function BackupPage() {
           <BackupStatusView status={status.data} now={now} />
         )}
 
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           Restoring is done on the server on purpose, never from the web: it replaces the live data.
           For the details on the server, see{' '}
           <code className="font-mono">sudo yukictl backup status</code>.

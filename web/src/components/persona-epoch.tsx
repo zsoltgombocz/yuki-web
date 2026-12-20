@@ -106,7 +106,7 @@ export function PersonaEpochPanel() {
   const a = epochAvailability(status.data);
   if (a.kind === 'unsupported')
     return (
-      <p className="max-w-3xl text-zinc-600 dark:text-zinc-400">
+      <p className="max-w-3xl text-muted">
         This core does not report the persona&apos;s name or clean starts. Update yuki-core to a
         release with contract 2.9.0 or later to use them.
       </p>
@@ -123,25 +123,25 @@ export function PersonaEpochPanel() {
       <Card title="Clean start">
         <div className="flex flex-col gap-3">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-zinc-500">Persona</dt>
+            <dt className="text-muted">Persona</dt>
             <dd className="font-medium">{a.name}</dd>
-            <dt className="text-zinc-500">Clean start</dt>
+            <dt className="text-muted">Clean start</dt>
             <dd>
               {a.epoch === null ? (
                 'None'
               ) : (
                 <>
                   Active since {formatDateTime(a.epoch.startedAt)}{' '}
-                  <span className="font-mono text-xs text-zinc-500">{a.epoch.id}</span>
+                  <span className="font-mono text-xs text-muted">{a.epoch.id}</span>
                 </>
               )}
             </dd>
           </dl>
-          <div className="text-zinc-700 dark:text-zinc-300">
+          <div className="text-fg">
             <CleanStartExplanation name={a.name} />
           </div>
           {a.kind === 'bad_name' && (
-            <p className="text-amber-700 dark:text-amber-300">
+            <p className="text-warn-fg">
               The persona&apos;s name must be 1 to {PERSONA_NAME_MAX} characters to confirm a clean
               start. Change the title of character.md first.
             </p>
@@ -164,7 +164,7 @@ export function PersonaEpochPanel() {
       {a.epoch !== null && (
         <Card title="Revert the clean start">
           <div className="flex flex-col gap-3">
-            <div className="text-zinc-700 dark:text-zinc-300">
+            <div className="text-fg">
               <RevertExplanation />
             </div>
             <div>
@@ -203,7 +203,7 @@ export function PersonaEpochPanel() {
           {request.isError ? (
             <ErrorState error={request.error} onRetry={() => void request.refetch()} />
           ) : outcome === undefined ? (
-            <p className="text-zinc-500">Sending…</p>
+            <p className="text-muted">Sending…</p>
           ) : (
             <RequestOutcome request={outcome} />
           )}
@@ -243,7 +243,7 @@ export function PersonaEpochPanel() {
                   setTyped(e.target.value);
                 }}
               />
-              <span id={nameHelpId} className="text-xs text-zinc-500">
+              <span id={nameHelpId} className="text-xs text-muted">
                 Exactly <span className="font-medium">{dialog.name}</span>, as shown above.
               </span>
             </div>

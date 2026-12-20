@@ -19,12 +19,12 @@ const CATEGORY_TONE: Record<string, Tone> = {
  */
 export function ActivityList({ items }: { items: ActivityEntry[] }) {
   return (
-    <ol className="divide-y divide-zinc-100 dark:divide-zinc-800">
+    <ol className="divide-y divide-line">
       {items.map((e) => (
         <li key={e.id} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-start sm:gap-4">
           <time
             dateTime={e.time}
-            className="w-32 shrink-0 text-xs whitespace-nowrap text-zinc-500 tabular-nums sm:pt-0.5"
+            className="w-32 shrink-0 text-xs whitespace-nowrap text-muted tabular-nums sm:pt-0.5"
           >
             {formatTime(e.time)}
           </time>
@@ -34,13 +34,10 @@ export function ActivityList({ items }: { items: ActivityEntry[] }) {
           </div>
           <div className="min-w-0 flex-1">
             <p className="break-words whitespace-pre-wrap">{e.text}</p>
-            <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-zinc-500">
+            <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-muted">
               {e.lane !== null && <span>{e.lane}</span>}
               {e.runId !== null && (
-                <Link
-                  to={runPath(e.runId)}
-                  className="text-accent-700 hover:underline dark:text-accent-300"
-                >
+                <Link to={runPath(e.runId)} className="text-brand-fg hover:underline">
                   run {e.runId}
                 </Link>
               )}

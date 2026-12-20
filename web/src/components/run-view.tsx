@@ -51,7 +51,7 @@ export function RunSummaryView({ detail }: { detail: RunDetail }) {
           ? ([
               [
                 'Error',
-                <span key="e" className="text-red-600 dark:text-red-400">
+                <span key="e" className="text-bad-fg">
                   {r.error}
                 </span>,
               ],
@@ -65,17 +65,15 @@ export function RunSummaryView({ detail }: { detail: RunDetail }) {
 /** The messages of a run, as a conversation. */
 export function MessagesList({ messages }: { messages: RunMessage[] }) {
   const name = usePersonaName();
-  if (messages.length === 0) return <p className="text-zinc-500">No messages.</p>;
+  if (messages.length === 0) return <p className="text-muted">No messages.</p>;
   return (
     <ol className="flex flex-col gap-3">
       {messages.map((m) => (
         <li key={m.id} className={`flex ${m.role === 'yuki' ? 'justify-end' : 'justify-start'}`}>
           <div
-            className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${m.role === 'yuki' ? 'bg-accent-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'}`}
+            className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${m.role === 'yuki' ? 'bg-brand text-white' : 'bg-control-hover'}`}
           >
-            <div
-              className={`mb-1 text-xs ${m.role === 'yuki' ? 'text-accent-100' : 'text-zinc-500'}`}
-            >
+            <div className={`mb-1 text-xs ${m.role === 'yuki' ? 'text-white/80' : 'text-muted'}`}>
               {m.role === 'yuki' ? name : (m.personId ?? 'user')} · {formatTime(m.time)}
               {m.platformMessageId !== null ? ` · ${m.platformMessageId}` : ''}
             </div>
@@ -89,7 +87,7 @@ export function MessagesList({ messages }: { messages: RunMessage[] }) {
 
 /** The model calls recorded for a run (cost and latency). */
 export function LlmCallsTable({ calls }: { calls: LlmCall[] }) {
-  if (calls.length === 0) return <p className="text-zinc-500">No model calls.</p>;
+  if (calls.length === 0) return <p className="text-muted">No model calls.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="table">
@@ -120,13 +118,11 @@ export function LlmCallsTable({ calls }: { calls: LlmCall[] }) {
               </td>
               <td>
                 <div>{c.role}</div>
-                <div className="text-xs text-zinc-500">{c.model}</div>
+                <div className="text-xs text-muted">{c.model}</div>
               </td>
               <td>
                 <Badge tone={outcomeTone(c.outcome)}>{c.outcome}</Badge>
-                {c.error !== null && (
-                  <div className="mt-1 text-xs text-red-600 dark:text-red-400">{c.error}</div>
-                )}
+                {c.error !== null && <div className="mt-1 text-xs text-bad-fg">{c.error}</div>}
               </td>
               <td className="text-right whitespace-nowrap tabular-nums">
                 {formatInt(c.inputTokens)} / {formatInt(c.outputTokens)}
@@ -145,21 +141,21 @@ export function LlmCallsTable({ calls }: { calls: LlmCall[] }) {
 
 /** The tool calls recorded for a run. */
 export function ToolCallsList({ calls }: { calls: ToolCall[] }) {
-  if (calls.length === 0) return <p className="text-zinc-500">No tool calls.</p>;
+  if (calls.length === 0) return <p className="text-muted">No tool calls.</p>;
   return (
     <ul className="flex flex-col gap-3">
       {calls.map((c) => (
-        <li key={c.id} className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+        <li key={c.id} className="rounded-md border border-line p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span className="font-medium">{c.tool}</span>
             <Badge tone={c.ok ? 'good' : 'bad'}>{c.ok ? 'ok' : 'failed'}</Badge>
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-muted">
               {formatTime(c.time)} · {formatDuration(c.durationMs)}
             </span>
           </div>
           <ArgsBlock text={c.arguments} />
           {c.resultSummary !== null && (
-            <TextBlock text={c.resultSummary} className="mt-2 text-zinc-600 dark:text-zinc-400" />
+            <TextBlock text={c.resultSummary} className="mt-2 text-muted" />
           )}
         </li>
       ))}

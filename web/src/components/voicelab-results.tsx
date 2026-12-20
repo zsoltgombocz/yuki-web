@@ -13,7 +13,7 @@ export function ResultsView({ results }: { results: VoicelabResults }) {
     <div className="flex flex-col gap-4">
       <div
         role="note"
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg"
       >
         <Badge tone="warn">unblinded</Badge>
         <span>
@@ -39,7 +39,7 @@ export function ResultsView({ results }: { results: VoicelabResults }) {
               <tr key={v.variant}>
                 <td>
                   <div className="font-mono text-xs font-semibold">{v.variant}</div>
-                  {v.model !== null && <div className="text-xs text-zinc-500">{v.model}</div>}
+                  {v.model !== null && <div className="text-xs text-muted">{v.model}</div>}
                 </td>
                 <td className="tabular-nums">{v.avgRank.toFixed(2)}</td>
                 <td className="tabular-nums">{v.wins}</td>
@@ -54,7 +54,7 @@ export function ResultsView({ results }: { results: VoicelabResults }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         Avg rank: 1 is best. Wins: situations where one of its replies was ranked first. “Asks about
         you” and “new topic” are the share of its replies a classifier judged so.
       </p>
@@ -62,8 +62,8 @@ export function ResultsView({ results }: { results: VoicelabResults }) {
         <h3 className="text-sm font-semibold">Per situation</h3>
         <ol className="flex flex-col gap-2">
           {results.situations.map((s, i) => (
-            <li key={s.id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-              <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+            <li key={s.id} className="rounded-lg border border-line p-3">
+              <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>Situation {i + 1}</span>
                 {(s.date !== null || s.time !== null) && (
                   <span>{[s.date, s.time].filter((x) => x !== null).join(' ')}</span>
@@ -76,13 +76,11 @@ export function ResultsView({ results }: { results: VoicelabResults }) {
                     <span className="font-semibold tabular-nums">{o.rank}.</span>
                     <Badge tone={o.rank === 1 ? 'good' : 'neutral'}>{o.label}</Badge>
                     <span className="font-mono">{o.variant}</span>
-                    {o.sample > 0 && <span className="text-zinc-500">#{o.sample + 1}</span>}
+                    {o.sample > 0 && <span className="text-muted">#{o.sample + 1}</span>}
                   </li>
                 ))}
               </ol>
-              {s.note !== null && (
-                <p className="mt-2 text-zinc-600 dark:text-zinc-400">Note: {s.note}</p>
-              )}
+              {s.note !== null && <p className="mt-2 text-muted">Note: {s.note}</p>}
             </li>
           ))}
         </ol>
@@ -131,24 +129,20 @@ export function VoicelabRunsTable({ items }: { items: VoicelabRun[] }) {
               <td>
                 <RequestStatusBadge status={r.status} />
                 {r.result !== null && r.status !== 'applied' && r.status !== 'running' && (
-                  <div className="text-xs text-zinc-500">{r.result.message}</div>
+                  <div className="text-xs text-muted">{r.result.message}</div>
                 )}
-                {r.hint !== null && (
-                  <div className="text-xs text-amber-700 dark:text-amber-300">{r.hint}</div>
-                )}
+                {r.hint !== null && <div className="text-xs text-warn-fg">{r.hint}</div>}
               </td>
               <td className="tabular-nums">
                 {cost !== undefined ? formatUsd(cost) : '–'}
                 {r.params !== null && (
-                  <div className="text-xs text-zinc-500">cap {formatUsd(r.params.maxUsd)}</div>
+                  <div className="text-xs text-muted">cap {formatUsd(r.params.maxUsd)}</div>
                 )}
               </td>
               <td className="tabular-nums">
                 {r.report === null ? (
                   r.reportError !== null ? (
-                    <span className="text-xs text-red-700 dark:text-red-300">
-                      {r.reportError.message}
-                    </span>
+                    <span className="text-xs text-bad-fg">{r.reportError.message}</span>
                   ) : (
                     '–'
                   )

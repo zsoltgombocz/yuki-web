@@ -36,7 +36,11 @@
   input,
   select,
   textarea {
-    @apply rounded-lg border border-line bg-control px-2.5 py-1.5 text-sm text-fg shadow-none placeholder:text-subtle;
+    @apply rounded-lg border border-line bg-control px-2.5 py-1.5 text-[13px] text-fg shadow-none placeholder:text-subtle;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select {
+    @apply min-h-9;
   }
   input[type='checkbox'] {
     @apply size-4 rounded border-line-strong p-0 accent-[#8b7cf6] shadow-none;
@@ -49,32 +53,36 @@
 }
 
 @layer components {
+  /* Older class names, kept so every page shares the kit's look (see theme.css). */
   .card {
     @apply rounded-xl border border-line bg-surface;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 py-1.5 text-sm font-medium text-fg transition hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
     @apply border-brand bg-brand text-white hover:bg-[#7a6af0];
   }
   .btn-danger {
-    @apply border-red-600 bg-red-600 text-white hover:bg-red-700 dark:border-red-500 dark:bg-red-600 dark:hover:bg-red-500;
+    @apply border-bad/40 bg-bad/10 text-bad-fg hover:bg-bad/20;
   }
   .label {
-    @apply text-xs font-medium tracking-wide text-muted uppercase;
+    @apply text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
   }
   .pre {
     @apply font-mono text-xs leading-relaxed break-words whitespace-pre-wrap;
   }
   .table {
-    @apply w-full border-collapse text-left text-sm;
+    @apply w-full border-separate border-spacing-0 text-left text-[13px];
   }
   .table th {
-    @apply border-b border-line px-3 py-2 text-xs font-medium text-muted;
+    @apply border-b border-line bg-raised px-3 py-2.5 text-[12px] font-medium whitespace-nowrap text-muted;
   }
   .table td {
-    @apply border-b border-line px-3 py-2 align-top;
+    @apply border-b border-line px-3 py-2.5 align-top;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
   }
 }
 

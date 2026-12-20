@@ -10,7 +10,7 @@ export function BudgetView({ budget }: { budget: Budget }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-2xl font-semibold tabular-nums">{formatUsd(budget.spentUsd)}</span>
-        <span className="text-zinc-500">
+        <span className="text-muted">
           of {formatUsd(budget.dailyUsd)} today ({budget.day})
         </span>
       </div>
@@ -76,12 +76,11 @@ export function CostsByDay({ items, dailyUsd }: { items: CostItem[]; dailyUsd: n
   return (
     <ol className="flex flex-col gap-4">
       {groups.map((g) => (
-        <li key={g.day} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+        <li key={g.day} className="rounded-lg border border-line p-3">
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <span className="font-medium">{g.day}</span>
             <span className="tabular-nums">
-              {formatUsd(g.total)}{' '}
-              <span className="text-zinc-500">· {formatInt(g.calls)} calls</span>
+              {formatUsd(g.total)} <span className="text-muted">· {formatInt(g.calls)} calls</span>
             </span>
           </div>
           <Meter
@@ -110,10 +109,10 @@ export function CostsByDay({ items, dailyUsd }: { items: CostItem[]; dailyUsd: n
               {g.roles.map((r) => (
                 <tr key={r.role}>
                   <td>{r.role}</td>
-                  <td className="text-xs text-zinc-500">{r.models.join(', ')}</td>
+                  <td className="text-xs text-muted">{r.models.join(', ')}</td>
                   <td className="text-right tabular-nums">
                     {formatInt(r.calls)}
-                    {r.failed > 0 && <span className="text-red-600"> ({r.failed} failed)</span>}
+                    {r.failed > 0 && <span className="text-bad-fg"> ({r.failed} failed)</span>}
                   </td>
                   <td className="text-right tabular-nums">{formatInt(r.tokens)}</td>
                   <td className="text-right tabular-nums">{formatUsd(r.costUsd)}</td>

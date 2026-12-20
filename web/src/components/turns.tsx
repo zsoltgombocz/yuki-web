@@ -31,12 +31,9 @@ export function TurnsTable({ items }: { items: TurnSummary[] }) {
         </thead>
         <tbody>
           {items.map((t) => (
-            <tr key={t.runId} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
+            <tr key={t.runId} className="hover:bg-hover">
               <td className="whitespace-nowrap">
-                <Link
-                  to={runPath(t.runId)}
-                  className="font-medium text-accent-700 hover:underline dark:text-accent-300"
-                >
+                <Link to={runPath(t.runId)} className="font-medium text-brand-fg hover:underline">
                   {formatTime(t.startedAt)}
                 </Link>
               </td>
@@ -47,16 +44,12 @@ export function TurnsTable({ items }: { items: TurnSummary[] }) {
                 <div className="truncate" title={t.lane ?? ''}>
                   {t.laneName}
                 </div>
-                {t.person !== null && (
-                  <div className="truncate text-xs text-zinc-500">{t.person}</div>
-                )}
+                {t.person !== null && <div className="truncate text-xs text-muted">{t.person}</div>}
               </td>
               <td className="max-w-md min-w-64">
-                <Preview text={t.question} className="text-zinc-600 dark:text-zinc-400" />
+                <Preview text={t.question} className="text-muted" />
                 {t.reply !== null && <Preview text={t.reply} />}
-                {t.error !== null && (
-                  <Preview text={t.error} className="text-red-600 dark:text-red-400" />
-                )}
+                {t.error !== null && <Preview text={t.error} className="text-bad-fg" />}
               </td>
               <td>
                 <div className="flex flex-wrap gap-1">

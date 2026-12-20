@@ -26,7 +26,7 @@ function ResultsPanel({ runId }: { runId: string }) {
       return (
         <div className="flex flex-col items-start gap-3">
           <p>{results.error.message}</p>
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className="text-muted">
             The variants stay hidden until every situation is ranked, so knowing them cannot steer
             the ranking.
           </p>
@@ -51,9 +51,7 @@ export function VoicelabRunPage() {
       to={to}
       aria-current={active ? 'page' : undefined}
       className={`-mb-px border-b-2 px-3 py-2 font-medium ${
-        active
-          ? 'border-accent-600 text-accent-700 dark:border-accent-400 dark:text-accent-200'
-          : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+        active ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
       }`}
     >
       {label}
@@ -70,10 +68,7 @@ export function VoicelabRunPage() {
           </Link>
         }
       />
-      <nav
-        aria-label="Run"
-        className="mb-4 flex gap-1 border-b border-zinc-200 dark:border-zinc-800"
-      >
+      <nav aria-label="Run" className="mb-4 flex gap-1 border-b border-line">
         {tab(base, 'Rate', view === 'rate')}
         {tab(`${base}?view=results`, 'Results', view === 'results')}
       </nav>

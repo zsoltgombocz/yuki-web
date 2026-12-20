@@ -145,10 +145,10 @@ export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; n
       {s.phase === 'restarting' && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sky-900 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200"
+          className="flex items-start gap-2 rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-fg"
         >
           <span
-            className="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-sky-300 border-t-sky-600"
+            className="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-brand"
             aria-hidden="true"
           />
           <div>
@@ -174,13 +174,13 @@ export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; n
       )}
       {s.phase === 'error' && <ErrorState error={new Error(s.error ?? 'Unknown error')} />}
       {s.request === null && s.phase === 'tracking' && (
-        <p className="text-zinc-500" role="status">
+        <p className="text-muted" role="status">
           Reading the request…
         </p>
       )}
       {s.request !== null && <RequestOutcome request={s.request} />}
       {s.phase === 'done' && webWasUpdated(s) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 dark:border-accent-900 dark:bg-accent-900/30">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-3 py-2">
           <span>
             The web console was updated to {s.webNow}. Reload the page to use the new version.
           </span>

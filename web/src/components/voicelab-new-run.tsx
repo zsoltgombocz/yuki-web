@@ -44,9 +44,7 @@ export function RunProgressBody({ request }: { request: AdminRequest }) {
     return (
       <div className="flex flex-col gap-1" aria-live="polite">
         <p>Waiting for the server to start the run…</p>
-        {request.hint !== null && (
-          <p className="text-amber-700 dark:text-amber-300">{request.hint}</p>
-        )}
+        {request.hint !== null && <p className="text-warn-fg">{request.hint}</p>}
       </div>
     );
   if (request.status === 'running' && r !== null)
@@ -54,24 +52,22 @@ export function RunProgressBody({ request }: { request: AdminRequest }) {
       <div className="flex flex-col gap-1" aria-live="polite">
         <p className="flex items-center gap-2">
           <span
-            className="size-4 animate-spin rounded-full border-2 border-zinc-300 border-t-accent-500"
+            className="size-4 animate-spin rounded-full border-2 border-line-strong border-t-brand"
             aria-hidden="true"
           />
           Running since <time dateTime={r.processedAt}>{formatDateTime(r.processedAt)}</time>.
         </p>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted">
           A run takes minutes, longer for a long span or many variants. You can leave this page: the
           run goes on, and this page picks it up again when you come back.
         </p>
-        {request.hint !== null && (
-          <p className="text-amber-700 dark:text-amber-300">{request.hint}</p>
-        )}
+        {request.hint !== null && <p className="text-warn-fg">{request.hint}</p>}
       </div>
     );
   if (request.status === 'applied')
     return (
       <div className="flex flex-col gap-2" aria-live="polite">
-        <p className="text-emerald-700 dark:text-emerald-300">
+        <p className="text-ok-fg">
           The run finished
           {r?.voicelab?.costUsd !== undefined ? ` and spent ${formatUsd(r.voicelab.costUsd)}` : ''}.
         </p>
@@ -143,24 +139,24 @@ function EstimateView({
         <strong>{est.calls}</strong> model calls, about <strong>{formatUsd(est.usd)}</strong>.
       </p>
       {turns === 0 && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-warn-fg">
           You wrote nothing in this span, so there is nothing to replay.
         </p>
       )}
       {est.unpriced.length > 0 && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-warn-fg">
           No price is known for {est.unpriced.join(', ')}, so the real cost can be higher. The spend
           cap still stops the run.
         </p>
       )}
       {est.usd > maxUsd && (
-        <p role="alert" className="text-red-700 dark:text-red-300">
+        <p role="alert" className="text-bad-fg">
           The estimate is above the spend cap ({formatUsd(maxUsd)}); the server would refuse the
           run. Raise the cap or choose a shorter span or fewer variants.
         </p>
       )}
       {stale && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-warn-fg">
           The form changed since this estimate. Estimate again before starting.
         </p>
       )}
@@ -186,7 +182,7 @@ function PersonaOverride({
   const current = selected !== null && names.includes(selected) ? selected : (names[0] ?? null);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         {changes.length === 0
           ? 'No file changed yet: the run would use the live persona.'
           : `${String(changes.length)} ${changes.length === 1 ? 'file' : 'files'} changed for this run: ${changes.map((c) => c.name).join(', ')}.`}{' '}
@@ -390,7 +386,7 @@ export function NewRunPanel() {
             />
           </div>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-muted">
           Server-local time. Every message you wrote to {name} in this span becomes a turn; each
           variant answers it with the real history and only the memories from before it.
         </p>
@@ -424,13 +420,13 @@ export function NewRunPanel() {
                         }}
                       />
                       <span className="font-mono text-xs">{v.id}</span>
-                      <span className="truncate text-xs text-zinc-500">{v.model}</span>
+                      <span className="truncate text-xs text-muted">{v.model}</span>
                     </label>
                   </li>
                 );
               })}
             </ul>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Up to {VOICELAB_MAX_VARIANTS}. {selected.length} chosen.
             </p>
           </fieldset>
@@ -472,7 +468,7 @@ export function NewRunPanel() {
             />
           </div>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-muted">
           The cap is the run&apos;s own budget: the run stops when it is reached, and the server
           refuses a run whose estimate is above it.
         </p>
@@ -520,7 +516,7 @@ export function NewRunPanel() {
       <Card title="Estimate and start">
         <div className="flex flex-col gap-3">
           {problems.length > 0 && (
-            <ul className="list-disc pl-5 text-red-700 dark:text-red-300">
+            <ul className="list-disc pl-5 text-bad-fg">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -561,11 +557,11 @@ export function NewRunPanel() {
               <EstimateView request={est} maxUsd={maxUsd} stale={stale} />
             ))}
           {runOpen && (
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               A run is in progress; start the next one when it has finished.
             </p>
           )}
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted">
             The estimate counts the calls and spends nothing. The report of a run holds your private
             messages; it stays on this server and is shown only here.
           </p>
@@ -600,7 +596,7 @@ export function NewRunPanel() {
               Persona: {changes.length === 0 ? 'live' : `${String(changes.length)} edited files`}
             </li>
           </ul>
-          <p className="mt-3 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 text-muted">
             The run calls the models for real and stops at the cap. It takes minutes; you can follow
             it here.
           </p>

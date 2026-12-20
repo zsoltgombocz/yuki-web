@@ -134,20 +134,17 @@ export function SetupPage() {
       wide
     >
       {error !== null && (
-        <p
-          role="alert"
-          className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
-        >
+        <p role="alert" className="mb-4 rounded-md border border-bad/30 bg-bad/10 p-3 text-fg">
           {error}
         </p>
       )}
       {enrolment === null ? (
-        token !== '' && error === null && <p className="text-zinc-500">Checking the setup link…</p>
+        token !== '' && error === null && <p className="text-muted">Checking the setup link…</p>
       ) : (
         <form onSubmit={submit} className="grid gap-6 sm:grid-cols-2">
           <div className="flex flex-col gap-3">
             <h2 className="font-semibold">1. Authenticator</h2>
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               Scan the code with an authenticator app (TOTP, 6 digits, 30 seconds), or type the
               secret.
             </p>
@@ -160,11 +157,11 @@ export function SetupPage() {
                 className="rounded-md bg-white p-1"
               />
             ) : (
-              <div className="size-[220px] animate-pulse rounded-md bg-zinc-100 dark:bg-zinc-800" />
+              <div className="size-[220px] animate-pulse rounded-md bg-control-hover" />
             )}
             <div>
               <div className="label mb-1">Secret</div>
-              <code className="block rounded-md bg-zinc-100 px-2 py-1.5 font-mono text-sm break-all select-all dark:bg-zinc-800">
+              <code className="block rounded-md bg-control-hover px-2 py-1.5 font-mono text-sm break-all select-all">
                 {groupSecret(enrolment.secret)}
               </code>
             </div>
@@ -196,9 +193,7 @@ export function SetupPage() {
                 }}
               />
             </label>
-            {passwordProblem !== null && (
-              <p className="text-sm text-red-600 dark:text-red-400">{passwordProblem}</p>
-            )}
+            {passwordProblem !== null && <p className="text-sm text-bad-fg">{passwordProblem}</p>}
             <h2 className="mt-2 font-semibold">3. Confirm</h2>
             <label className="flex flex-col gap-1">
               <span className="label">Code from the app</span>
@@ -227,7 +222,7 @@ export function SetupPage() {
               {busy ? 'Saving…' : 'Create account'}
             </button>
             {enrolment.purpose === 'reset' && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-muted">
                 This replaces the password and the authenticator and ends every session.
               </p>
             )}

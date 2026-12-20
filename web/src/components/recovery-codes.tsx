@@ -29,10 +29,7 @@ export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
     <div className="flex flex-col gap-3">
       <ol className="grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-5">
         {codes.map((c) => (
-          <li
-            key={c}
-            className="rounded-md bg-zinc-100 px-2 py-1.5 text-center select-all dark:bg-zinc-800"
-          >
+          <li key={c} className="rounded-md bg-control-hover px-2 py-1.5 text-center select-all">
             {c}
           </li>
         ))}

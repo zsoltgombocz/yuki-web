@@ -76,7 +76,7 @@ export function AccountPage() {
             </button>
           }
         >
-          <p className="text-zinc-600 dark:text-zinc-400">
+          <p className="text-muted">
             The authenticator app confirms admin actions. Moving to a new phone? Change it here with
             your password and a current code (or a recovery code): you get new recovery codes, and
             every other session is signed out.

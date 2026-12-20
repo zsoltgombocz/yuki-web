@@ -19,7 +19,7 @@ export function AuthFrame({
           <img src="/favicon.svg" alt="" className="size-9" />
           <div>
             <h1 className="text-lg font-semibold">{title}</h1>
-            <p className="text-xs text-zinc-500">Yuki web console</p>
+            <p className="text-xs text-muted">Yuki web console</p>
           </div>
         </div>
         {children}
@@ -67,7 +67,7 @@ export function LoginPage() {
           />
         </label>
         {error !== null && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="text-sm text-bad-fg">
             {error}
           </p>
         )}
@@ -84,10 +84,8 @@ export function NoAccountPage() {
   return (
     <AuthFrame title="Not set up yet">
       <p className="mb-3">There is no owner account yet. On the server, run:</p>
-      <pre className="pre mb-3 rounded-md bg-zinc-100 p-3 dark:bg-zinc-800">
-        sudo yukictl web setup
-      </pre>
-      <p className="text-zinc-500">
+      <pre className="pre mb-3 rounded-md bg-control-hover p-3">sudo yukictl web setup</pre>
+      <p className="text-muted">
         It prints a one-time link (valid for 30 minutes) that opens the setup page.
       </p>
     </AuthFrame>

@@ -19,7 +19,7 @@ function Section({
     <section
       id={id}
       aria-labelledby={`${id}-h`}
-      className="scroll-mt-20 border-t border-zinc-200 pt-4 first:border-t-0 first:pt-0 dark:border-zinc-800"
+      className="scroll-mt-20 border-t border-line pt-4 first:border-t-0 first:pt-0"
     >
       <h3 id={`${id}-h`} className="mb-3 flex items-center gap-2 text-sm font-semibold">
         {title}
@@ -35,8 +35,8 @@ function RequestMessage({ m }: { m: unknown }) {
   if (m !== null && typeof m === 'object' && 'role' in m) {
     const { role, content, ...rest } = m as { role: unknown; content?: unknown };
     return (
-      <div className="rounded-md border border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-center gap-2 border-b border-zinc-200 px-2 py-1 dark:border-zinc-800">
+      <div className="rounded-md border border-line">
+        <div className="flex items-center gap-2 border-b border-line px-2 py-1">
           <Badge tone={role === 'system' ? 'info' : role === 'assistant' ? 'accent' : 'neutral'}>
             {String(role)}
           </Badge>
@@ -87,7 +87,7 @@ export function TraceView({ trace }: { trace: Trace }) {
             ? ([
                 [
                   'Error',
-                  <span key="e" className="text-red-600 dark:text-red-400">
+                  <span key="e" className="text-bad-fg">
                     {trace.error}
                   </span>,
                 ],
@@ -127,7 +127,7 @@ export function TraceView({ trace }: { trace: Trace }) {
           id="trace-context"
           title="Context layers"
           badge={
-            <span className="text-xs font-normal text-zinc-500">
+            <span className="text-xs font-normal text-muted">
               {formatInt(ctx.totalTokens)}
               {ctx.limitTokens !== undefined ? ` / ${formatInt(ctx.limitTokens)}` : ''} tokens
               {ctx.overBudget ? ' · over budget' : ''}
@@ -139,7 +139,7 @@ export function TraceView({ trace }: { trace: Trace }) {
               <li key={l.layer}>
                 <div className="mb-1 flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium">{l.layer}</span>
-                  <span className="text-zinc-500 tabular-nums">
+                  <span className="text-muted tabular-nums">
                     {formatInt(l.tokens)} tokens · {l.items.length} items
                     {l.dropped !== undefined && l.dropped > 0
                       ? ` · ${l.dropped} trimmed by the budget`
@@ -149,7 +149,7 @@ export function TraceView({ trace }: { trace: Trace }) {
                 <Meter value={l.tokens} max={maxLayer} label={`${l.layer}: ${l.tokens} tokens`} />
                 {l.items.length > 0 && (
                   <details className="mt-1 text-xs">
-                    <summary className="cursor-pointer text-zinc-500">Items</summary>
+                    <summary className="cursor-pointer text-muted">Items</summary>
                     <ul className="mt-1 flex flex-wrap gap-1">
                       {l.items.map((it, i) => (
                         <li key={`${it.id}-${i}`}>
@@ -176,12 +176,10 @@ export function TraceView({ trace }: { trace: Trace }) {
         >
           <div className="flex flex-col gap-3">
             {call.toolNames.length > 0 && (
-              <div className="text-xs text-zinc-500">
-                Tools offered: {call.toolNames.join(', ')}
-              </div>
+              <div className="text-xs text-muted">Tools offered: {call.toolNames.join(', ')}</div>
             )}
             {call.adjustments !== undefined && call.adjustments.length > 0 && (
-              <div className="text-xs text-amber-700 dark:text-amber-400">
+              <div className="text-xs text-warn-fg">
                 {call.adjustments.map((a, j) => (
                   <div key={j}>
                     {a.model}: {a.reason} (limit {formatInt(a.limitTokens)})
@@ -190,7 +188,7 @@ export function TraceView({ trace }: { trace: Trace }) {
               </div>
             )}
             <details>
-              <summary className="cursor-pointer text-xs font-medium text-zinc-600 dark:text-zinc-300">
+              <summary className="cursor-pointer text-xs font-medium text-muted">
                 Request as sent ({call.request.length} messages)
               </summary>
               <div className="mt-2 flex flex-col gap-2">
@@ -200,9 +198,9 @@ export function TraceView({ trace }: { trace: Trace }) {
               </div>
             </details>
             {call.response !== undefined && (
-              <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
-                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                  <span className="font-medium text-zinc-700 dark:text-zinc-300">Raw response</span>
+              <div className="rounded-md border border-line p-3">
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span className="font-medium text-fg">Raw response</span>
                   <span>{call.response.model}</span>
                   {call.response.provider !== undefined && (
                     <span>via {call.response.provider}</span>
@@ -231,7 +229,7 @@ export function TraceView({ trace }: { trace: Trace }) {
                 )}
                 {call.response.reasoning !== undefined && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-xs text-zinc-500">
+                    <summary className="cursor-pointer text-xs text-muted">
                       Reasoning
                       {call.response.reasoningEffort !== undefined
                         ? ` (${call.response.reasoningEffort})`
@@ -242,9 +240,7 @@ export function TraceView({ trace }: { trace: Trace }) {
                 )}
               </div>
             )}
-            {call.error !== undefined && (
-              <div className="text-red-600 dark:text-red-400">{call.error}</div>
-            )}
+            {call.error !== undefined && <div className="text-bad-fg">{call.error}</div>}
           </div>
         </Section>
       ))}
@@ -253,7 +249,7 @@ export function TraceView({ trace }: { trace: Trace }) {
         <Section id="trace-tools" title="Tool calls and results">
           <ul className="flex flex-col gap-3">
             {trace.tools.map((t, i) => (
-              <li key={i} className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <li key={i} className="rounded-md border border-line p-3">
                 <div className="mb-2 flex items-center gap-2">
                   <span className="font-medium">{t.name}</span>
                   <Badge tone={t.ok ? 'good' : 'bad'}>{t.ok ? 'ok' : 'failed'}</Badge>
@@ -262,7 +258,7 @@ export function TraceView({ trace }: { trace: Trace }) {
                 <div className="label mb-1">Arguments</div>
                 <ArgsBlock text={t.arguments} />
                 <div className="label mt-2 mb-1">Result</div>
-                <TextBlock text={t.result} className="rounded-md bg-zinc-50 p-2 dark:bg-zinc-950" />
+                <TextBlock text={t.result} className="rounded-md bg-sunken p-2" />
               </li>
             ))}
           </ul>
@@ -382,17 +378,14 @@ export function TraceView({ trace }: { trace: Trace }) {
         >
           <div className="flex flex-col gap-2">
             {trace.delivery.reason !== undefined && (
-              <div className="text-zinc-500">{trace.delivery.reason}</div>
+              <div className="text-muted">{trace.delivery.reason}</div>
             )}
             {trace.delivery.text !== undefined && (
-              <TextBlock
-                text={trace.delivery.text}
-                className="rounded-md bg-zinc-50 p-2 dark:bg-zinc-950"
-              />
+              <TextBlock text={trace.delivery.text} className="rounded-md bg-sunken p-2" />
             )}
             {trace.delivery.platformMessageIds !== undefined &&
               trace.delivery.platformMessageIds.length > 0 && (
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-muted">
                   Message ids: {trace.delivery.platformMessageIds.join(', ')}
                 </div>
               )}
@@ -408,8 +401,8 @@ export function TraceView({ trace }: { trace: Trace }) {
 
       {trace.rationale !== undefined && (
         <Section id="trace-rationale" title="Rationale">
-          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
-            <p className="mb-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          <div className="rounded-md border border-warn/30 bg-warn/10 p-3">
+            <p className="mb-2 text-xs font-semibold text-warn-fg">
               The model’s own explanation, not verified. Label: {trace.rationale.label}
             </p>
             <TextBlock text={trace.rationale.text} />

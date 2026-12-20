@@ -48,7 +48,7 @@ function FiledOutcome({ requestId }: { requestId: string }) {
   }, [done, qc]);
   if (request.isError)
     return <ErrorState error={request.error} onRetry={() => void request.refetch()} />;
-  if (request.data === undefined) return <p className="text-zinc-500">Sending…</p>;
+  if (request.data === undefined) return <p className="text-muted">Sending…</p>;
   return <RequestOutcome request={request.data} />;
 }
 
@@ -142,7 +142,7 @@ export function PromisesPage() {
         description={`What ${name} said she would do and has not done yet, oldest first.`}
       />
       <div className="flex max-w-5xl flex-col gap-4">
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted">
           Close marks a promise as kept; Drop archives it (kept in the database, not deleted).
           Promises waiting on someone else do not take {name}’s heartbeats.
         </p>
@@ -163,12 +163,10 @@ export function PromisesPage() {
               </button>
             }
           >
-            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+            <ul className="flex flex-col divide-y divide-line">
               {handled.map((f) => (
                 <li key={f.requestId} className="flex flex-col gap-1.5 py-2">
-                  <p className="whitespace-pre-wrap break-words text-zinc-600 dark:text-zinc-400">
-                    {f.content}
-                  </p>
+                  <p className="whitespace-pre-wrap break-words text-muted">{f.content}</p>
                   <FiledOutcome requestId={f.requestId} />
                 </li>
               ))}
@@ -180,7 +178,7 @@ export function PromisesPage() {
           {list.isPending ? (
             <Spinner />
           ) : unsupported ? (
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               This core does not list its promises. Update yuki-core to a release with contract
               2.11.0 or later to see, close and drop promises here.
             </p>
@@ -189,7 +187,7 @@ export function PromisesPage() {
           ) : items.length === 0 ? (
             <EmptyState>No open promises.</EmptyState>
           ) : (
-            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+            <ul className="flex flex-col divide-y divide-line">
               {items.map((p) => (
                 <PromiseItem
                   key={p.id}

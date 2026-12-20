@@ -41,7 +41,7 @@ function VersionDiff({ id, live }: { id: string; live: LivePersona }) {
     return <EmptyState>This version is identical to the live files.</EmptyState>;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-zinc-600 dark:text-zinc-400">
+      <p className="text-muted">
         What a rollback to this version would change (red: live now, green: the version).
       </p>
       {changes.map((c) => (
@@ -102,7 +102,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-3xl text-zinc-600 dark:text-zinc-400">
+      <p className="max-w-3xl text-muted">
         Every change saves the persona as it was before, so it can be restored. A rollback restores
         a version <strong>exactly</strong>: files that are not in it are removed. The set before the
         rollback is saved as a version too, so a rollback can be undone.
@@ -125,7 +125,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
           }
         >
           {outcome === undefined ? (
-            <p className="text-zinc-500">Sending…</p>
+            <p className="text-muted">Sending…</p>
           ) : (
             <RequestOutcome request={outcome} />
           )}
@@ -155,7 +155,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
               <tr key={v.id}>
                 <td className="whitespace-nowrap">
                   <div>{formatDateTime(v.createdAt)}</div>
-                  <div className="font-mono text-xs text-zinc-500">{v.id}</div>
+                  <div className="font-mono text-xs text-muted">{v.id}</div>
                 </td>
                 <td>{actionLabel(v.action)}</td>
                 <td className="font-mono text-xs" title={v.requestId}>
@@ -166,7 +166,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
                     {v.files.length} {v.files.length === 1 ? 'file' : 'files'}
                   </div>
                   <div
-                    className="truncate font-mono text-xs text-zinc-500"
+                    className="truncate font-mono text-xs text-muted"
                     title={v.files.map((f) => f.name).join(', ')}
                   >
                     {v.files.map((f) => f.name).join(', ')}
@@ -232,7 +232,7 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
           ) : (
             <ChangeSummary changes={rollbackChanges(live.files, targetFiles.data.files)} />
           )}
-          <p className="mt-3 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 text-muted">
             The current persona is saved as a version first, so this can be undone. {name} restarts
             afterwards.
           </p>

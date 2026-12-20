@@ -74,19 +74,17 @@ export function PersonaFilesEditor({
                       onSelect(name);
                     }}
                     className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left ${
-                      name === current
-                        ? 'bg-accent-50 text-accent-700 dark:bg-accent-900/40 dark:text-accent-200'
-                        : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      name === current ? 'bg-brand-soft text-fg' : 'hover:bg-control-hover'
                     }`}
                   >
                     <span className="truncate font-mono text-xs">{name}</span>
                     {isNew && <Badge tone="good">new</Badge>}
                     {changed && !isNew && (
-                      <span className="size-2 shrink-0 rounded-full bg-amber-500" title="Changed">
+                      <span className="size-2 shrink-0 rounded-full bg-warn" title="Changed">
                         <span className="sr-only">(changed)</span>
                       </span>
                     )}
-                    <span className="ml-auto shrink-0 text-xs text-zinc-500">
+                    <span className="ml-auto shrink-0 text-xs text-muted">
                       {formatBytes(utf8Bytes(contentOf(name)))}
                     </span>
                   </button>
@@ -118,7 +116,7 @@ export function PersonaFilesEditor({
             </button>
           </div>
           {newNameError !== null && (
-            <p id={`${newNameId}-error`} className="text-xs text-red-600 dark:text-red-400">
+            <p id={`${newNameId}-error`} className="text-xs text-bad-fg">
               {newNameError}
             </p>
           )}
@@ -133,7 +131,7 @@ export function PersonaFilesEditor({
               {current}
             </label>
             <span
-              className={`text-xs ${utf8Bytes(contentOf(current)) > PERSONA_MAX_FILE_BYTES ? 'text-red-600' : 'text-zinc-500'}`}
+              className={`text-xs ${utf8Bytes(contentOf(current)) > PERSONA_MAX_FILE_BYTES ? 'text-bad-fg' : 'text-muted'}`}
             >
               {formatBytes(utf8Bytes(contentOf(current)))} of {formatBytes(PERSONA_MAX_FILE_BYTES)}
             </span>

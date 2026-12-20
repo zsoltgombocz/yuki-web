@@ -156,6 +156,10 @@ html.dark {
     --c: var(--y-run);
     --c-fg: var(--y-run-fg);
   }
+  .y-badge[data-tone='accent'] {
+    --c: var(--y-accent);
+    --c-fg: var(--y-accent-fg);
+  }
   .y-badge[data-tone='run']::before {
     animation: y-pulse 1.6s ease-in-out infinite;
   }
@@ -474,6 +478,44 @@ html.dark {
     --c-fg: var(--y-accent-fg);
   }
 
+  /* The step-up (authenticator code) dialog and the request status line under an action. */
+  .y-dialog {
+    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line-strong bg-raised p-0 text-fg shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px];
+  }
+  .y-code-box {
+    @apply inline-flex h-11 w-10 items-center justify-center rounded-lg border border-line-strong bg-control font-mono text-[18px] font-semibold tabular-nums transition-colors duration-150;
+  }
+  .peer:focus-visible ~ .y-code-row .y-code-box[data-active='true'],
+  .peer:focus ~ .y-code-row .y-code-box[data-active='true'] {
+    @apply border-brand ring-3 ring-brand/25;
+  }
+  .y-request {
+    --c: var(--y-accent);
+    --c-fg: var(--y-accent-fg);
+    @apply flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[13px];
+    border-color: color-mix(in srgb, var(--c) 30%, transparent);
+    background: color-mix(in srgb, var(--c) 9%, transparent);
+  }
+  .y-request[data-tone='ok'] {
+    --c: var(--y-ok);
+    --c-fg: var(--y-ok-fg);
+  }
+  .y-request[data-tone='bad'] {
+    --c: var(--y-bad);
+    --c-fg: var(--y-bad-fg);
+  }
+  .y-request[data-tone='warn'] {
+    --c: var(--y-warn);
+    --c-fg: var(--y-warn-fg);
+  }
+  .y-request-dot {
+    @apply mt-[5px] size-2 shrink-0 rounded-full;
+    background: var(--c);
+  }
+  .y-request[data-tone='run'] .y-request-dot {
+    animation: y-pulse 1.6s ease-in-out infinite;
+  }
+
   /* Sidebar navigation. */
   .y-nav-link {
     @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;
@@ -623,6 +665,7 @@ html.dark {
 
 @media (prefers-reduced-motion: reduce) {
   .y-badge[data-tone='run']::before,
+  .y-request[data-tone='run'] .y-request-dot,
   .y-drawer-enter,
   .y-skeleton {
     animation: none;

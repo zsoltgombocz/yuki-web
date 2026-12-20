@@ -6,33 +6,30 @@ import { JsonBlock } from './text';
 import { runPath } from './turns';
 
 const LEVEL_CLASS: Record<LogEvent['level'], string> = {
-  trace: 'text-zinc-400',
-  debug: 'text-zinc-500',
-  info: 'text-sky-600 dark:text-sky-400',
-  warn: 'text-amber-600 dark:text-amber-400',
-  error: 'text-red-600 dark:text-red-400',
-  fatal: 'text-red-700 font-bold dark:text-red-300',
+  trace: 'text-muted',
+  debug: 'text-muted',
+  info: 'text-brand-fg',
+  warn: 'text-warn-fg',
+  error: 'text-bad-fg',
+  fatal: 'text-bad-fg font-bold ',
 };
 
 function LogLine({ e }: { e: LogEvent }) {
   const [open, setOpen] = useState(false);
   const hasFields = Object.keys(e.fields).length > 0;
   return (
-    <li className="border-b border-zinc-100 font-mono text-xs dark:border-zinc-800/60">
+    <li className="border-b border-line font-mono text-xs">
       <div className="flex items-start gap-3 px-2 py-1">
-        <time dateTime={e.time} className="shrink-0 text-zinc-500 tabular-nums">
+        <time dateTime={e.time} className="shrink-0 text-muted tabular-nums">
           {formatTime(e.time)}
         </time>
         <span className={`w-10 shrink-0 uppercase ${LEVEL_CLASS[e.level]}`}>{e.level}</span>
-        <span className="w-28 shrink-0 truncate text-zinc-500" title={e.module ?? ''}>
+        <span className="w-28 shrink-0 truncate text-muted" title={e.module ?? ''}>
           {e.module ?? '–'}
         </span>
         <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{e.msg}</span>
         {e.runId !== null && (
-          <Link
-            to={runPath(e.runId)}
-            className="shrink-0 text-accent-700 hover:underline dark:text-accent-300"
-          >
+          <Link to={runPath(e.runId)} className="shrink-0 text-brand-fg hover:underline">
             run
           </Link>
         )}
@@ -40,7 +37,7 @@ function LogLine({ e }: { e: LogEvent }) {
           <button
             type="button"
             aria-expanded={open}
-            className="shrink-0 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+            className="shrink-0 text-muted hover:text-fg"
             onClick={() => {
               setOpen(!open);
             }}

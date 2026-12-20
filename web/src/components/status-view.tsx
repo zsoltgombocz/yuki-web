@@ -49,7 +49,7 @@ export function StatusView({ status }: { status: Status }) {
       </div>
       <Card title="Lanes">
         {status.lanes.length === 0 ? (
-          <p className="text-zinc-500">No lanes.</p>
+          <p className="text-muted">No lanes.</p>
         ) : (
           <table className="table">
             <thead>
@@ -66,7 +66,7 @@ export function StatusView({ status }: { status: Status }) {
                 <tr key={l.lane}>
                   <td>
                     <div>{l.laneName}</div>
-                    <div className="text-xs text-zinc-500">{l.lane}</div>
+                    <div className="text-xs text-muted">{l.lane}</div>
                   </td>
                   <td>
                     <Badge tone={outcomeTone(l.state)}>{l.state}</Badge>

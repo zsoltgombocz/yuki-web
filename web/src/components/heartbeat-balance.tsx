@@ -15,10 +15,7 @@ export function HeartbeatBalanceNotice({
   const w = heartbeatWarningOf(status);
   if (w === null) return null;
   return (
-    <div
-      role="status"
-      className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
-    >
+    <div role="status" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg">
       <p>
         <span className="font-medium">Unbalanced heartbeats:</span> {w.text}
         {w.kind === 'promise' && (
@@ -43,9 +40,9 @@ export function HeartbeatBalanceDot({ status }: { status: Pick<Status, 'heartbea
     <Link
       to="/heartbeats"
       title={w.text}
-      className="flex items-center gap-1.5 text-xs text-amber-700 hover:underline dark:text-amber-300"
+      className="flex items-center gap-1.5 text-xs text-warn-fg hover:underline"
     >
-      <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />
+      <span className="size-2 rounded-full bg-warn" aria-hidden="true" />
       heartbeats unbalanced
     </Link>
   );

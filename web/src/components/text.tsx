@@ -27,7 +27,7 @@ export function TextBlock({
       {long && (
         <button
           type="button"
-          className="mt-1 text-xs font-medium text-accent-600 hover:underline dark:text-accent-400"
+          className="mt-1 text-xs font-medium text-brand-fg hover:underline"
           onClick={() => {
             setOpen(!open);
           }}
@@ -53,7 +53,7 @@ export function JsonBlock({ value, maxChars }: { value: unknown; maxChars?: numb
     <TextBlock
       text={text}
       {...(maxChars !== undefined ? { maxChars } : {})}
-      className="rounded-md bg-zinc-50 p-2 dark:bg-zinc-950"
+      className="rounded-md bg-sunken p-2"
     />
   );
 }
@@ -67,12 +67,12 @@ export function ArgsBlock({ text }: { text: string }) {
     parsed = null;
   }
   if (parsed !== null) return <JsonBlock value={parsed.value} />;
-  return <TextBlock text={text} className="rounded-md bg-zinc-50 p-2 dark:bg-zinc-950" />;
+  return <TextBlock text={text} className="rounded-md bg-sunken p-2" />;
 }
 
 /** A single-line preview of text. */
 export function Preview({ text, className }: { text: string | null; className?: string }) {
-  if (text === null || text === '') return <span className="text-zinc-400">–</span>;
+  if (text === null || text === '') return <span className="text-muted">–</span>;
   return (
     <span
       className={`line-clamp-2 break-words ${className ?? ''}`}

@@ -33,7 +33,7 @@ function StaleNotice({ onReload, busy }: { onReload: () => void; busy: boolean }
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-fg"
     >
       <span>
         The live persona changed since you started editing. Reload the live files: your draft is
@@ -163,7 +163,7 @@ export function PersonaEditor({
         <StaleNotice onReload={() => void reload()} busy={reloading} />
       )}
       {live.skipped.length > 0 && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           Not editable here:{' '}
           {live.skipped.map((s) => `${s.name} (${SKIP_REASON[s.reason] ?? s.reason})`).join(', ')}.
         </p>
@@ -186,7 +186,7 @@ export function PersonaEditor({
           }
         >
           {outcome === undefined ? (
-            <p className="text-zinc-500">Sending…</p>
+            <p className="text-muted">Sending…</p>
           ) : (
             <RequestOutcome request={outcome} />
           )}
@@ -194,7 +194,7 @@ export function PersonaEditor({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-zinc-600 dark:text-zinc-400">
+        <span className="text-muted">
           {changes.length === 0
             ? 'No unsaved changes.'
             : `${changes.length} ${changes.length === 1 ? 'file' : 'files'} changed (not applied yet).`}
@@ -239,7 +239,7 @@ export function PersonaEditor({
         </div>
       </div>
       {problems.length > 0 && (
-        <ul role="alert" className="list-disc pl-5 text-red-700 dark:text-red-300">
+        <ul role="alert" className="list-disc pl-5 text-bad-fg">
           {problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -298,7 +298,7 @@ export function PersonaEditor({
           }}
         >
           <ChangeSummary changes={changes} />
-          <p className="mt-3 text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 text-muted">
             The server checks the files again, saves the current persona as a version you can roll
             back to, installs the change and restarts {name}.
           </p>
@@ -325,8 +325,8 @@ export function ChangeSummary({
               {c.before === null ? 'new' : c.after === null ? 'removed' : 'changed'}
             </Badge>
             <span className="ml-auto font-mono text-xs">
-              <span className="text-emerald-700 dark:text-emerald-400">+{d.added}</span>{' '}
-              <span className="text-red-700 dark:text-red-400">−{d.removed}</span>
+              <span className="text-ok-fg">+{d.added}</span>{' '}
+              <span className="text-bad-fg">−{d.removed}</span>
             </span>
           </li>
         );

@@ -131,7 +131,7 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
       href={href}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className="text-accent-700 underline break-words dark:text-accent-300"
+      className="text-brand-fg underline break-words"
     >
       {children}
     </a>
@@ -182,10 +182,7 @@ function inline(text: string, depth = 0): ReactNode[] {
       const end = text.indexOf(run, i + run.length);
       if (end !== -1) {
         push(
-          <code
-            key={key()}
-            className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-xs dark:bg-zinc-800"
-          >
+          <code key={key()} className="rounded bg-control-hover px-1 py-0.5 font-mono text-xs">
             {text.slice(i + run.length, end).trim()}
           </code>,
         );
@@ -309,18 +306,14 @@ function BlockView({ block }: { block: Block }) {
     }
     case 'quote':
       return (
-        <blockquote className="border-l-2 border-zinc-300 pl-3 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+        <blockquote className="border-l-2 border-line-strong pl-3 text-muted">
           <Blocks blocks={block.blocks} />
         </blockquote>
       );
     case 'code':
-      return (
-        <pre className="pre overflow-x-auto rounded-md bg-zinc-50 p-2 dark:bg-zinc-950">
-          {block.text}
-        </pre>
-      );
+      return <pre className="pre overflow-x-auto rounded-md bg-sunken p-2">{block.text}</pre>;
     case 'rule':
-      return <hr className="border-zinc-200 dark:border-zinc-800" />;
+      return <hr className="border-line" />;
   }
 }
 

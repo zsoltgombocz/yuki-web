@@ -12,7 +12,8 @@ import {
 } from '../lib/persona';
 import { usePersonaName } from '../lib/persona-name';
 import { personaKeys } from '../lib/persona-queries';
-import { Badge, Card, EmptyState, ErrorState, Spinner, type Tone } from './ui';
+import { RequestStatusBanner, SendingBanner } from './request-status';
+import { Badge, Card, EmptyState, ErrorState, type Tone } from './ui';
 
 /** How often a pending request is re-read. */
 const POLL_MS = 2_000;
@@ -63,22 +64,17 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
   const name = usePersonaName();
   const r = request.result;
   return (
-    <div className="flex flex-col gap-2" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-2">
-        <RequestStatusBadge status={request.status} />
-        <span className="font-medium">{actionLabel(request.action)}</span>
-        <span className="font-mono text-xs text-zinc-500" title={request.id}>
-          {shortId(request.id)}
-        </span>
-        <span className="text-xs text-zinc-500">{formatDateTime(request.createdAt)}</span>
-      </div>
-      {request.resultError !== null && (
-        <p role="alert" className="text-red-700 dark:text-red-300">
-          The result could not be read ({request.resultError.code}): {request.resultError.message}
-        </p>
-      )}
+    <div className="flex flex-col gap-2">
+      <RequestStatusBanner
+        request={request}
+        aside={
+          <span title={`${actionLabel(request.action)} · request ${request.id}`}>
+            {actionLabel(request.action)} · {formatDateTime(request.createdAt)}
+          </span>
+        }
+      />
       {r === null && request.resultError === null && (
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-[12px] text-muted">
           {request.action === 'refresh_releases'
             ? 'Waiting for the server to fetch the release list (usually within seconds).'
             : request.action === 'voicelab_estimate'
@@ -95,14 +91,11 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                       : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
-      {request.hint !== null && (
-        <p className="text-amber-700 dark:text-amber-300">{request.hint}</p>
+      {request.hint !== null && request.status !== 'pending' && (
+        <p className="text-[12px] text-warn-fg">{request.hint}</p>
       )}
       {r !== null && (
         <div className="flex flex-col gap-1.5">
-          <p>
-            <span className="font-mono text-xs text-zinc-500">{r.code}</span> {r.message}
-          </p>
           {r.action === 'update' && <UpdateDetails result={r} />}
           {r.voicelab !== undefined && <VoicelabDetails result={r} />}
           {r.epoch !== undefined && <EpochDetails result={r} />}
@@ -125,12 +118,12 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                   </p>
                 )}
                 {r.historyId !== undefined && (
-                  <p className="text-zinc-600 dark:text-zinc-400">
+                  <p className="text-muted">
                     The previous version was saved as{' '}
                     <span className="font-mono text-xs">{r.historyId}</span> (History tab).
                   </p>
                 )}
-                <p className="text-zinc-600 dark:text-zinc-400">
+                <p className="text-muted">
                   {r.restarted === true
                     ? `${name} is restarting with the new persona.`
                     : r.restarted === false
@@ -140,7 +133,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
               </>
             )}
           {r.problems !== undefined && r.problems.length > 0 && (
-            <ul className="list-disc pl-5 font-mono text-xs text-red-700 dark:text-red-300">
+            <ul className="list-disc pl-5 font-mono text-xs text-bad-fg">
               {r.problems.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}
@@ -161,15 +154,15 @@ export function EpochDetails({ result }: { result: AdminResult }) {
   if (e === undefined) return null;
   const counts = epochCountsLine(result);
   return (
-    <div className="flex flex-col gap-1 text-zinc-700 dark:text-zinc-300">
+    <div className="flex flex-col gap-1 text-fg">
       <p>
         {e.name}, clean start of {formatDateTime(e.startedAt)}{' '}
-        <span className="font-mono text-xs text-zinc-500">{e.id}</span>
+        <span className="font-mono text-xs text-muted">{e.id}</span>
       </p>
       {counts !== null && <p>{counts}</p>}
       {e.kept !== undefined && e.kept.length > 0 && (
         <div>
-          <p className="text-amber-700 dark:text-amber-300">
+          <p className="text-warn-fg">
             Left in the archive because a note with the same path exists now:
           </p>
           <ul className="list-disc pl-5 font-mono text-xs">
@@ -188,13 +181,13 @@ export function VoicelabDetails({ result }: { result: AdminResult }) {
   const v = result.voicelab;
   if (v === undefined) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-zinc-700 dark:text-zinc-300">
+    <ul className="flex flex-col gap-0.5 text-fg">
       {v.turns !== undefined && <li>Turns: {v.turns}</li>}
       {v.estimate !== undefined && (
         <li>
           Estimate: {v.estimate.calls} calls, about {formatUsd(v.estimate.usd)}
           {v.estimate.unpriced.length > 0 && (
-            <span className="text-amber-700 dark:text-amber-300">
+            <span className="text-warn-fg">
               {' '}
               (no price for:{' '}
               <span className="font-mono text-xs">{v.estimate.unpriced.join(', ')}</span>)
@@ -228,20 +221,17 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
     <div className="flex flex-col gap-2">
       {versions !== null && (
         <p>
-          <span className="text-zinc-500 dark:text-zinc-400">Release: </span>
+          <span className="text-muted">Release: </span>
           <span className="font-mono text-xs">{versions}</span>
         </p>
       )}
       {result.status === 'running' && (
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-muted">
           The update is running. Yuki-core and the web restart during it; this takes a few minutes.
         </p>
       )}
       {result.rolledBack === true && (
-        <div
-          role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
-        >
+        <div role="alert" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg">
           <p className="font-medium">
             Rolled back to the previous release
             {result.from !== undefined ? ` (${result.from})` : ''}.
@@ -259,7 +249,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
         </div>
       )}
       {result.status === 'applied' && result.code === 'ok' && (
-        <p className="text-emerald-700 dark:text-emerald-300">
+        <p className="text-ok-fg">
           Updated{result.to !== undefined ? ` to ${result.to}` : ''}. Yuki-core and the web were
           restarted.
         </p>
@@ -270,14 +260,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
           <ul className="flex flex-col gap-0.5">
             {result.steps.map((st, i) => (
               <li key={i} className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={
-                    st.ok
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
-                  }
-                >
+                <span aria-hidden="true" className={st.ok ? 'text-ok-fg' : 'text-bad-fg'}>
                   {st.ok ? '✓' : '✗'}
                 </span>
                 <span className="font-mono text-xs">{st.name}</span>
@@ -294,7 +277,7 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
             {result.doctor.passed} {result.doctor.passed === 1 ? 'check' : 'checks'} passed
             {result.doctor.failed.length === 0 ? ', none failed.' : ', failed: '}
             {result.doctor.failed.length > 0 && (
-              <span className="font-mono text-xs text-red-700 dark:text-red-300">
+              <span className="font-mono text-xs text-bad-fg">
                 {result.doctor.failed.join(', ')}
               </span>
             )}
@@ -320,7 +303,7 @@ export function useAdminRequest(id: string | null) {
 /** A live view of one request, polling until it is done. */
 export function RequestTracker({ id }: { id: string }) {
   const q = useAdminRequest(id);
-  if (q.isPending) return <Spinner label="Sending" />;
+  if (q.isPending) return <SendingBanner />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return <RequestOutcome request={q.data} />;
 }
@@ -349,16 +332,13 @@ export function RequestsTable({
       </thead>
       <tbody>
         {items.map((r) => (
-          <tr
-            key={r.id}
-            className={selected === r.id ? 'bg-accent-50/60 dark:bg-accent-900/20' : ''}
-          >
+          <tr key={r.id} className={selected === r.id ? 'bg-selected' : ''}>
             <td className="whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
             <td>{actionLabel(r.action)}</td>
             <td>
               <button
                 type="button"
-                className="font-mono text-xs text-accent-700 underline dark:text-accent-300"
+                className="font-mono text-xs text-brand-fg underline"
                 title={r.id}
                 aria-label={`Show request ${shortId(r.id)}`}
                 aria-expanded={selected === r.id}
@@ -392,7 +372,7 @@ export function RequestsTable({
                 </div>
               )}
               {r.summary.note !== undefined && (
-                <div className="truncate text-xs text-zinc-500" title={r.summary.note}>
+                <div className="truncate text-xs text-muted" title={r.summary.note}>
                   {r.summary.note}
                 </div>
               )}
@@ -400,7 +380,7 @@ export function RequestsTable({
             <td>
               <RequestStatusBadge status={r.status} />
             </td>
-            <td className="text-xs text-zinc-600 dark:text-zinc-400">
+            <td className="text-xs text-muted">
               {r.result !== null
                 ? `${r.result.code}: ${r.result.message}`
                 : (r.resultError?.code ?? (r.hint !== null ? 'not processed yet' : ''))}
@@ -424,7 +404,7 @@ export function RequestsPanel({ actions }: { actions?: readonly string[] }) {
     refetchInterval: (query) =>
       query.state.data?.items.some(isOpenRequest) === true ? 5_000 : false,
   });
-  if (q.isPending) return <Spinner />;
+  if (q.isPending) return <div className="y-skeleton h-24 w-full" aria-label="Loading requests" />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const items =
     actions === undefined ? q.data.items : q.data.items.filter((r) => actions.includes(r.action));

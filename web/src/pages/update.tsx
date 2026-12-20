@@ -48,7 +48,7 @@ export function ReleaseItem({
   onUpdate: (r: Release) => void;
 }) {
   return (
-    <article className="flex flex-col gap-3 border-b border-zinc-100 py-4 first:pt-0 last:border-0 last:pb-0 dark:border-zinc-800/60">
+    <article className="flex flex-col gap-3 border-b border-line py-4 first:pt-0 last:border-0 last:pb-0">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold">{release.tag}</h3>
@@ -60,11 +60,11 @@ export function ReleaseItem({
               not installable
             </Badge>
           )}
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-muted">
             published{' '}
             <time dateTime={release.publishedAt}>{formatDateTime(release.publishedAt)}</time>
           </span>
-          <span className="text-xs text-zinc-500">· web {release.web ?? 'not pinned'}</span>
+          <span className="text-xs text-muted">· web {release.web ?? 'not pinned'}</span>
         </div>
         {release.installable && (
           <button
@@ -80,10 +80,10 @@ export function ReleaseItem({
         )}
       </header>
       {release.notes.trim() === '' ? (
-        <p className="text-zinc-500">No release notes.</p>
+        <p className="text-muted">No release notes.</p>
       ) : (
         <details open={recommended} className="group">
-          <summary className="cursor-pointer text-xs font-medium text-accent-700 dark:text-accent-300">
+          <summary className="cursor-pointer text-xs font-medium text-brand-fg">
             Release notes
           </summary>
           <Markdown source={release.notes} className="mt-2" />
@@ -153,7 +153,7 @@ function InstalledCard({ list }: { list: Releases }) {
               <span key="core" className="font-mono text-xs">
                 {list.installed?.core ?? 'unknown'}
                 {coreRunning !== undefined && coreRunning !== list.installed?.core && (
-                  <span className="text-zinc-500"> (running: {coreRunning})</span>
+                  <span className="text-muted"> (running: {coreRunning})</span>
                 )}
               </span>,
             ],
@@ -162,7 +162,7 @@ function InstalledCard({ list }: { list: Releases }) {
               <span key="web" className="font-mono text-xs">
                 {list.installed?.web ?? 'unknown'}
                 {health.data !== undefined && health.data.version !== list.installed?.web && (
-                  <span className="text-zinc-500"> (this console: {health.data.version})</span>
+                  <span className="text-muted"> (this console: {health.data.version})</span>
                 )}
               </span>,
             ],
@@ -179,7 +179,7 @@ function InstalledCard({ list }: { list: Releases }) {
           ]}
         />
         {list.error !== undefined && (
-          <p role="alert" className="text-amber-700 dark:text-amber-300">
+          <p role="alert" className="text-warn-fg">
             The last check failed: {list.error}
           </p>
         )}
@@ -187,7 +187,7 @@ function InstalledCard({ list }: { list: Releases }) {
         {refreshId !== null && refresh.data !== undefined && refreshDone && (
           <RequestOutcome request={refresh.data} />
         )}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted">
           The server fetches the list itself (hourly, and when you check), never through this page.
         </p>
       </div>
@@ -338,7 +338,7 @@ export function UpdatePage() {
             )}
             .
           </p>
-          <ul className="list-disc pl-5 text-zinc-600 dark:text-zinc-400">
+          <ul className="list-disc pl-5 text-muted">
             <li>{name} and this web console restart; the page reconnects by itself.</li>
             <li>It takes a few minutes. A backup is made first.</li>
             <li>
