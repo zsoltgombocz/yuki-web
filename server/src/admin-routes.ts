@@ -12,6 +12,7 @@ import {
   ideaDecideParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
+  productionNewParamsSchema,
   productionReviewParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
@@ -156,8 +157,9 @@ export interface AdminRoutesDeps {
  * rollback requests (TOTP step-up; every one restarts the daemon) and its history, applying or
  * rejecting a merge proposal (no step-up: an applied merge is a new revision of the kept memory
  * and can be reverted from its history), deciding one of her video ideas (no step-up: nothing is
- * produced automatically, and a deferred idea stays open), reviewing a production's script (no
- * step-up: nothing is published by her, and approving only freezes the script), undoing one
+ * produced automatically, and a deferred idea stays open), starting or reviewing a production (no
+ * step-up: nothing is published by her, starting only begins research, and approving only
+ * freezes the script), a new production on the owner's own topic (no step-up, like a review), undoing one
  * change of her mind (no step-up: the undo is itself an event, so nothing is lost), running the
  * doctor (no step-up: it only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
@@ -950,12 +952,81 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return false;
   };
 
+  /** The title of a stored `production_new` request (its params are JSON text). */
+  const newTitleOf = (params: string): string | null => {
+    try {
+      const parsed = productionNewParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.title : null;
+    } catch {
+      // Never written by this server; such a row cannot name a title.
+      return null;
+    }
+  };
+
+  /** Whether a new production with this title is still waiting for root (a double submit). */
+  const productionNewWaiting = async (title: string): Promise<boolean> => {
+    for (const r of requests.listByAction('production_new', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > PRODUCTION_BUSY_MAX_AGE_MS) continue;
+      if (newTitleOf(r.params) !== title) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  /** `POST /admin/productions/new`: a video on the owner's own topic. */
+  const productionNew = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', PRODUCTIONS_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = productionNewParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'production_new', '(invalid_params)');
+      sendError(
+        res,
+        400,
+        'invalid_params',
+        'A new production takes exactly { title, pitch } (a title of 1 to 120 characters, what it should be about in 1 to 600).',
+      );
+      return true;
+    }
+    if (await productionNewWaiting(parsed.data.title)) {
+      auditRefused(meta, 'production_new', '(busy)');
+      sendError(
+        res,
+        409,
+        'busy',
+        'A video with this title is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // A new production only starts research on the owner's own topic and publishes nothing, so no
+    // step-up, like a review; the session, CSRF token and same-origin checks still apply. Neither
+    // the title nor the pitch goes into the audit line (free text of the owner).
+    insertRequest(res, meta, 'production_new', parsed.data, '');
+    return true;
+  };
+
   const productions = async (
     req: IncomingMessage,
     res: ServerResponse,
     route: string,
     meta: ClientMeta,
   ): Promise<boolean> => {
+    if (route === 'POST /admin/productions/new') return productionNew(req, res, meta);
     if (route !== 'POST /admin/productions/review') return false;
     if (files === null) {
       req.resume();
@@ -974,7 +1045,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         res,
         400,
         'invalid_params',
-        'A production review takes exactly { id, decision: approve | changes | reject, note? } (changes needs a note, at most 2000 characters).',
+        'A production review takes exactly { id, decision: start | approve | changes | reject, note? } (changes needs a note, at most 2000 characters).',
       );
       return true;
     }
@@ -988,8 +1059,9 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       );
       return true;
     }
-    // Reviewing publishes nothing (approving freezes the script, asking for changes sends it back
-    // to her, rejecting ends it), so no step-up, like an idea decision; the session, CSRF token
+    // Reviewing publishes nothing (starting begins the research of an accepted idea, approving
+    // freezes the script, asking for changes sends it back to her, rejecting ends it), so no
+    // step-up, like an idea decision; the session, CSRF token
     // and same-origin checks still apply. The note stays out of the audit line.
     insertRequest(
       res,
@@ -1545,6 +1617,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/merges/reject' ||
         p === '/admin/ideas/decide' ||
         p === '/admin/productions/review' ||
+        p === '/admin/productions/new' ||
         p === '/admin/mind/revert' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||

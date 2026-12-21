@@ -2,7 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { adminRequestSchema, productionReviewParamsSchema } from '../src/admin-contracts.js';
+import {
+  adminRequestSchema,
+  productionNewParamsSchema,
+  productionReviewParamsSchema,
+} from '../src/admin-contracts.js';
 import {
   createAccountAndLogin,
   req,
@@ -13,6 +17,7 @@ import {
 } from './helpers.js';
 
 const REVIEW = '/admin/productions/review';
+const NEW = '/admin/productions/new';
 const PROD = '01JPROD000000000000000001';
 
 let h: Harness;
@@ -25,6 +30,7 @@ const write = (): Record<string, string> => ({
 });
 const get = (path: string) => req(h.port, 'GET', path, { headers: { cookie: auth.cookie } });
 const post = (body: unknown) => req(h.port, 'POST', REVIEW, { headers: write(), body });
+const postNew = (body: unknown) => req(h.port, 'POST', NEW, { headers: write(), body });
 
 function rows(): Record<string, string>[] {
   const db = new Database(join(h.dataDir, 'requests.db'), { readonly: true });
@@ -99,6 +105,8 @@ describe('production reviews: access', () => {
 
 describe('POST /admin/productions/review', () => {
   it.each([
+    [{ id: PROD, decision: 'start' }],
+    [{ id: PROD, decision: 'start', note: 'Keep it under a minute.' }],
     [{ id: PROD, decision: 'approve' }],
     [{ id: PROD, decision: 'changes', note: 'Make the intro shorter.\nCite the tide table.' }],
     [{ id: PROD, decision: 'reject' }],
@@ -218,5 +226,126 @@ describe('POST /admin/productions/review', () => {
     expect(
       view.json<{ status: string; result: { code: string; message: string } }>(),
     ).toMatchObject({ status: 'refused', result: { code, message } });
+  });
+});
+
+describe('POST /admin/productions/new', () => {
+  const BODY = {
+    title: 'Why tides <b>turn</b>',
+    pitch: 'The moon, the sun and\na bay that is shaped just so.',
+  };
+
+  it('needs a session (401), the CSRF token and the same origin (403)', async () => {
+    expect(
+      (await req(h.port, 'POST', NEW, { headers: sameOrigin(h.port), body: BODY })).status,
+    ).toBe(401);
+    const noCsrf = await req(h.port, 'POST', NEW, {
+      headers: { ...sameOrigin(h.port), cookie: auth.cookie },
+      body: BODY,
+    });
+    expect(noCsrf.status).toBe(403);
+    const otherOrigin = await req(h.port, 'POST', NEW, {
+      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrf, origin: 'https://evil.example' },
+      body: BODY,
+    });
+    expect(otherOrigin.status).toBe(403);
+    const crossSite = await req(h.port, 'POST', NEW, {
+      headers: { ...write(), 'sec-fetch-site': 'cross-site' },
+      body: BODY,
+    });
+    expect(crossSite.status).toBe(403);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('is POST only', async () => {
+    expect((await get(NEW)).status).toBe(405);
+  });
+
+  it('answers 503 when the admin directory is not configured', async () => {
+    await h.close();
+    h = await startHarness({ persona: false });
+    auth = await createAccountAndLogin(h);
+    const r = await postNew(BODY);
+    expect(r.status).toBe(503);
+    expect(r.json().error.code).toBe('admin_not_configured');
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('writes a production_new request without an authenticator code, kicks root and audits without the title or pitch', async () => {
+    const r = await postNew(BODY);
+    expect(r.status).toBe(202);
+    const { id } = r.json<{ id: string }>();
+    const [row] = rows();
+    const parsed = adminRequestSchema.parse({ ...row, params: JSON.parse(row?.params ?? '') });
+    expect(parsed).toEqual({
+      id,
+      action: 'production_new',
+      params: BODY,
+      requested_by: 'owner',
+      created_at: new Date(START).toISOString(),
+      status: 'pending',
+    });
+    expect(productionNewParamsSchema.safeParse(parsed.params).success).toBe(true);
+    expect(readFileSync(join(h.dataDir, 'requests.kick'), 'utf8').trim()).toBe(
+      new Date(START).toISOString(),
+    );
+    const audit = h.deps.audit.list({ limit: 10 });
+    expect(audit.map((a) => a.event)).toEqual(['admin_request', 'login']);
+    expect(audit[0]?.detail).toBe(`production_new ${id}`);
+    expect(audit[0]?.detail).not.toContain('tides');
+    expect(audit[0]?.detail).not.toContain('moon');
+    expect(h.deps.accounts.get()?.totpLastStep).toBeNull();
+  });
+
+  it('accepts a title of exactly 120 and a pitch of exactly 600 characters', async () => {
+    expect((await postNew({ title: 't'.repeat(120), pitch: 'p'.repeat(600) })).status).toBe(202);
+  });
+
+  it.each([
+    ['no title', { pitch: 'about tides' }],
+    ['no pitch', { title: 'Tides' }],
+    ['an empty title', { title: '', pitch: 'about tides' }],
+    ['an empty pitch', { title: 'Tides', pitch: '' }],
+    ['a too long title', { title: 't'.repeat(121), pitch: 'about tides' }],
+    ['a too long pitch', { title: 'Tides', pitch: 'p'.repeat(601) }],
+    ['a numeric title', { title: 5, pitch: 'about tides' }],
+    ['an extra key', { title: 'Tides', pitch: 'about tides', format: 'explainer' }],
+    ['an authenticator code', { title: 'Tides', pitch: 'about tides', totpCode: '123456' }],
+    ['null', null],
+    ['an array', ['Tides', 'about tides']],
+  ])('refuses %s (400) and audits the refusal', async (_label, body) => {
+    const r = await postNew(body);
+    expect(r.status).toBe(400);
+    expect(r.json().error.code).toBe('invalid_params');
+    expect(rows()).toHaveLength(0);
+    expect(h.deps.audit.list({ limit: 1 })[0]?.detail).toBe(
+      'production_new refused (invalid_params)',
+    );
+  });
+
+  it('is busy for the same title while it waits for root, not for another title', async () => {
+    const first = await postNew(BODY);
+    expect(first.status).toBe(202);
+    const { id } = first.json<{ id: string }>();
+    const again = await postNew(BODY);
+    expect(again.status).toBe(409);
+    expect(again.json().error.code).toBe('busy');
+    expect(h.deps.audit.list({ limit: 1 })[0]?.detail).toBe('production_new refused (busy)');
+    expect((await postNew({ title: 'Another one', pitch: 'x' })).status).toBe(202);
+    writeResult(id, {
+      action: 'production_new',
+      status: 'applied',
+      code: 'ok',
+      message: 'production 01JPROD000000000000000009: researching',
+      processedAt: new Date(START + 2_000).toISOString(),
+    });
+    expect((await postNew(BODY)).status).toBe(202);
+    const view = await get(`/admin/requests/${id}`);
+    expect(
+      view.json<{ status: string; result: { code: string; message: string } }>(),
+    ).toMatchObject({
+      status: 'applied',
+      result: { code: 'ok', message: 'production 01JPROD000000000000000009: researching' },
+    });
   });
 });

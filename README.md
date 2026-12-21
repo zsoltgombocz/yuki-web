@@ -149,29 +149,29 @@ config apply and rollback, voicelab run) looks the same: a clear button, a step-
 the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert, merge,
 backup and doctor requests, which need no code, show the same status line.
 
-| Page             | What it shows                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend |
-| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
-| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
-| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
-| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline; ideas |
-| Productions      | Her video productions, yours to review first; script with marks, sources and fact check; revisions; approve      |
-| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
-| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
-| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
-| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped              |
-| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs   |
-| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
-| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
-| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export             |
-| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
-| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
-| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
-| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history        |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
-| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                      |
+| Page             | What it shows                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend  |
+| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run       |
+| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL    |
+| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                    |
+| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs  |
+| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline; ideas  |
+| Productions      | Her video productions, yours to review or start first; new video; script with marks, sources, fact check; approve |
+| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line          |
+| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model            |
+| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                   |
+| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped               |
+| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs    |
+| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert               |
+| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts                |
+| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export              |
+| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start      |
+| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                   |
+| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                  |
+| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history         |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                            |
+| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                       |
 
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
 applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
@@ -201,8 +201,9 @@ contract 2.25.0, the runner's queue: the running background job first, then the 
 priority, each with its kind in words (outreach decision, promise step, habit, research,
 discovery, project step, production), its class (deadline, project, inner life), how long ago it
 was queued and how often a conversation interrupted it; "nothing queued" when it is empty. An
-older core shows neither. The activity log names the runner's `job_preempted` ("job
-interrupted") and `job_dropped` ("job dropped") entries in words.
+older core shows neither. The activity log names the runner's `job_dropped` ("job dropped": a
+job that waited past its deadline) entries in words; background work runs beside conversations,
+and `job_preempted` ("job interrupted") entries an earlier core wrote stay readable.
 
 **Export** downloads a day or up to 31 local days (`GET /api/v1/export`) through the proxy into
 the browser and saves it as `yuki-export-<days>.json.gz`: it shows "Preparing…", the bytes received
@@ -490,8 +491,9 @@ labelled public or private to the people it belongs to.
   and a same-origin request, and audited. While a decision about an idea waits for root, another
   one for it is refused as busy; root answers `unknown_idea` or `idea_failed`, and the outcome
   stays above the list. Accepting makes the idea one of her projects and, on a core with contract
-  2.23.0, a production whose script you review on the Productions page: the outcome and the card
-  link to it. Nothing is published automatically. On an older core both tabs say they need
+  2.23.0, a production on the Productions page: the outcome and the card link to it. With
+  contract 2.25.0 the production waits for you to press **Start** there (the outcome and the card
+  say so); nothing is researched before. Nothing is published automatically. On an older core both tabs say they need
   yuki-core with contract 2.22.0.
 - **Export**: the toolbar's Export button opens a small panel to download what her mind did
   between two local days for analysis (`GET /api/v1/mind/export`, through the proxy like the
@@ -510,14 +512,24 @@ works.
 
 ## Productions
 
-The Productions page (next to Mind) follows the short videos she makes from the video ideas you
-accepted (`GET /api/v1/productions` and `GET /api/v1/productions/{id}`, through the proxy,
-contract 2.23.0). For each one she researches with search and fetch, writes a script package in
-her voice, and the core fact checks and filters it before it waits for you. Nothing is published
-by her: an approved script waits for video production, which does not exist yet.
+The Productions page (next to Mind) follows the short videos she makes
+(`GET /api/v1/productions` and `GET /api/v1/productions/{id}`, through the proxy, contract
+2.23.0). She proposes video ideas; with contract 2.25.0 research for a video starts only when you
+start it: an accepted idea waits for your **Start**, and **New video** starts one on your own
+topic. Then she researches with search and fetch, writes a script package in her voice, and the
+core fact checks and filters it before it waits for you. Nothing is published by her: an approved
+script waits for video production, which does not exist yet.
 
+- **New video**: a title (at most 120 characters) and what it should be about (at most 600). It
+  files a `production_new` request (params `{ title, pitch }`) through
+  `POST /admin/productions/new`, without an authenticator code but with the session, the CSRF
+  token and a same-origin request, and audited without the title or the text. While a video with
+  the same title waits for root, another one is refused as busy. Root starts the production and
+  its research at once ("production <id>: researching"); the list is read again and the status
+  line links to it.
 - **Queue**: grouped by state, **Waiting for you** (script or video review) first with its count,
-  then in progress, failed, approved, and deferred or rejected. Each row shows the title, format,
+  then **Accepted ideas, waiting for you to start** (accepted or deferred, also counted), in
+  progress, failed, approved, and rejected. Each row shows the title, format,
   state, revision, cost and when it last changed, and opens the production in a drawer (its own
   URL: `?production=`). With a target mix in the persona's `formats.yaml`, a small table compares
   the formats of her last productions with it.
@@ -530,11 +542,13 @@ by her: an approved script waits for video production, which does not exist yet.
   and the filter hits (categories only) with a warning when a check could not run. **Changes since
   rev N** shows the line diff against the previous revision. The history lists every state change
   with who made it, from and to, why and when.
-- **Review**: **Approve** (in script review) freezes the script; **Ask for changes** (in script
+- **Review**: **Start** (on an accepted idea, waiting or deferred) takes an optional note of at
+  most 2000 characters and moves it to research; **Approve** (in script review) freezes the
+  script; **Ask for changes** (in script
   review, video review or failed) needs a note of at most 2000 characters, which her next
   revision gets as your instruction; **Reject** (until it is approved, published or rejected)
   asks to confirm and ends it. Each files a `production_review` request (params
-  `{ id, decision, note? }`) through `POST /admin/productions/review`, without an authenticator
+  `{ id, decision: start | approve | changes | reject, note? }`) through `POST /admin/productions/review`, without an authenticator
   code but with the session, the CSRF token and a same-origin request, and audited (the note stays
   out of the audit line). While a review of a production waits for root, another one for it is
   refused as busy; root answers `unknown_production`, `production_failed` or `invalid_request`

@@ -10,7 +10,7 @@
     },
     "decision": {
       "type": "string",
-      "enum": ["approve", "changes", "reject"]
+      "enum": ["start", "approve", "changes", "reject"]
     },
     "note": {
       "type": "string",

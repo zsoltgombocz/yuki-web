@@ -20,6 +20,9 @@ import {
   EVENT_ACTORS,
   FACT_VERDICTS,
   LINE_MARKS,
+  NEW_PITCH_MAX,
+  NEW_TITLE_MAX,
+  newProductionBody,
   PRODUCTION_STATES,
   productionDetailSchema,
   productionEventSchema,
@@ -28,6 +31,9 @@ import {
   productionSchema,
   productionSourceSchema,
   productionSummarySchema,
+  REVIEW_NOTE_MAX,
+  reviewActions,
+  reviewBody,
   scriptLineSchema,
   scriptPackageSchema,
   scriptSceneSchema,
@@ -54,6 +60,9 @@ interface Node {
   required?: string[];
   items?: Node;
   enum?: string[];
+  minLength?: number;
+  maxLength?: number;
+  additionalProperties?: boolean;
   'x-contract-version'?: string;
 }
 
@@ -91,6 +100,7 @@ describe('read contract mirror', () => {
       'production-list.schema.json',
       'production-detail.schema.json',
       'production-review-params.schema.json',
+      'production-new-params.schema.json',
       'mind-revert-params.schema.json',
       'mind-node-detail.schema.json',
       'mind-event.schema.json',
@@ -153,6 +163,23 @@ describe('read contract mirror', () => {
     expect(prop(load('admin-result.schema.json'), 'code').enum).toEqual(
       expect.arrayContaining(['unknown_production', 'production_failed']),
     );
+  });
+
+  it('files production_review with start and production_new with exactly { title, pitch }', () => {
+    const review = load('production-review-params.schema.json');
+    expect(prop(review, 'decision').enum).toEqual(['start', 'approve', 'changes', 'reject']);
+    expect(Object.keys(reviewActions('idea_accepted'))).toEqual(prop(review, 'decision').enum);
+    expect(prop(review, 'note').maxLength).toBe(REVIEW_NOTE_MAX);
+    expect(keysOf(review)).toEqual(Object.keys(reviewBody('p1', 'start', 'a note')).sort());
+    const params = load('production-new-params.schema.json');
+    expect(params.additionalProperties).toBe(false);
+    expect(keysOf(params)).toEqual(Object.keys(newProductionBody('t', 'p')).sort());
+    expect([...(params.required ?? [])].sort()).toEqual(['pitch', 'title']);
+    expect(prop(params, 'title').minLength).toBe(1);
+    expect(prop(params, 'title').maxLength).toBe(NEW_TITLE_MAX);
+    expect(prop(params, 'pitch').minLength).toBe(1);
+    expect(prop(params, 'pitch').maxLength).toBe(NEW_PITCH_MAX);
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_new');
   });
 
   it('reads every key of the mind timeline and the video ideas', () => {

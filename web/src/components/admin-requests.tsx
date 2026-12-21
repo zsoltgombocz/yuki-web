@@ -50,6 +50,7 @@ const ACTION_LABEL: Record<string, string> = {
   doctor_run: 'Doctor run',
   idea_decide: 'Video idea decided',
   production_review: 'Production reviewed',
+  production_new: 'New video started',
   mind_revert: 'Change of her mind undone',
 };
 
@@ -107,7 +108,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                           : request.action === 'merge_apply' || request.action === 'merge_reject'
                             ? 'Waiting for the server to update the memories (usually within seconds).'
                             : request.action === 'idea_decide' ||
-                                request.action === 'production_review'
+                                request.action === 'production_review' ||
+                                request.action === 'production_new'
                               ? 'Waiting for the server to record the decision (usually within seconds).'
                               : request.action === 'doctor_run'
                                 ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
@@ -139,6 +141,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('merge_') &&
             r.action !== 'idea_decide' &&
             r.action !== 'production_review' &&
+            r.action !== 'production_new' &&
             r.action !== 'mind_revert' &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DetailDrawer } from '../components/kit/drawer';
 import {
   FormatMix,
+  NewProductionForm,
   ProductionPanel,
   ProductionQueue,
   ProductionsNeedNewerCore,
@@ -14,10 +15,12 @@ import { productionListQuery } from '../lib/productions';
 import { useNow } from '../lib/shell-data';
 
 /**
- * Productions: the short videos she works on from the video ideas you accepted. The queue puts
- * what waits for your review first; a row opens the production in the drawer (its own URL:
- * `?production=`) with the script review, its revisions and state changes, and Approve, Ask for
- * changes and Reject. Nothing is published by her.
+ * Productions: the short videos she works on. She proposes video ideas; an accepted one waits
+ * here until you start it, and "New video" starts one on your own topic. The queue puts what
+ * waits for your review first, then the accepted ideas waiting for you to start; a row opens the
+ * production in the drawer (its own URL: `?production=`) with Start, the script review, its
+ * revisions and state changes, and Approve, Ask for changes and Reject. Nothing is published by
+ * her.
  */
 export function ProductionsPage() {
   const name = usePersonaName();
@@ -35,11 +38,13 @@ export function ProductionsPage() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">Productions</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            Short videos {name} works on from the video ideas you accepted: research, a script with
-            marked facts and sources, a fact check and filters, then your review. Nothing is
-            published by her.
+            Short videos {name} works on: she proposes video ideas, and research for a video starts
+            only when you start it (an accepted idea, or a new video on your own topic). Then a
+            script with marked facts and sources, a fact check and filters, and your review. Nothing
+            is published by her.
           </p>
         </div>
+        {!unsupported && <NewProductionForm onOpen={drawer.open} />}
         {unsupported ? (
           <ProductionsNeedNewerCore />
         ) : list.isError ? (

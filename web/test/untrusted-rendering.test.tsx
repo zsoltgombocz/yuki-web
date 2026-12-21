@@ -33,6 +33,7 @@ import { BackupStatusView, TargetCard } from '../src/components/backup-view';
 import { AnalysisView } from '../src/components/analysis-view';
 import type { Analysis } from '../src/lib/analysis';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
+import { RequestStatusBanner } from '../src/components/request-status';
 import { FileDiffView } from '../src/components/diff-view';
 import { HeartbeatBalanceNotice } from '../src/components/heartbeat-balance';
 import { PromiseRow } from '../src/components/promises-view';
@@ -49,7 +50,12 @@ import {
 } from '../src/components/mind-view';
 import type { MindEvent, MindNode, MindNodeDetail, Thought } from '../src/lib/mind';
 import { IdeaCard, TimelineEntry } from '../src/components/mind-timeline';
-import { FormatMix, ProductionDetailView, ProductionRow } from '../src/components/productions-view';
+import {
+  FormatMix,
+  NewProductionForm,
+  ProductionDetailView,
+  ProductionRow,
+} from '../src/components/productions-view';
 import type { ProductionDetail } from '../src/lib/productions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../src/lib/auth';
@@ -2263,5 +2269,46 @@ describe('untrusted productions', () => {
     expect(html).toContain('&lt;a href=&quot;javascript:alert(1)&quot;&gt;click&lt;/a&gt;');
     // Run links and source anchors carry the id encoded, never raw markup.
     expect(html).toContain('href="/runs/01J%3Cscript%3Ealert(1)%3C%2Fscript%3E"');
+  });
+  it('renders a hostile accepted idea waiting for Start and a new video result as text', () => {
+    const d = production();
+    const request: AdminRequest = {
+      id: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
+      action: 'production_new',
+      createdAt: '2026-12-21T11:59:00.000Z',
+      status: 'applied',
+      summary: { note: SCRIPT },
+      result: {
+        id: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
+        action: 'production_new',
+        status: 'applied',
+        code: 'ok',
+        message: `production ${SCRIPT}: researching`,
+        processedAt: '2026-12-21T11:59:20.000Z',
+      },
+      resultError: null,
+      hint: null,
+    };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <MemoryRouter>
+            <ProductionDetailView
+              production={{ ...d.production, state: 'idea_accepted' }}
+              revisions={[]}
+              events={[]}
+            />
+            <NewProductionForm onOpen={() => undefined} />
+            <RequestOutcome request={request} />
+            <RequestStatusBanner request={request} aside={<span>{SCRIPT}</span>} />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    expectInert(html);
+    expect(html).not.toContain('<script');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('>Start</button>');
+    expect(html).toContain('>New video</button>');
   });
 });

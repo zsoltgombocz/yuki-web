@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.24.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.25.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -12,7 +12,8 @@ import { z } from 'zod';
  * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor), and
  * `merge-action-params.schema.json` (`merge_apply` / `merge_reject`) and the `doctor_run` action
  * (its params are exactly `{}`), `idea-decide-params.schema.json` (`idea_decide`),
- * `production-review-params.schema.json` (`production_review`), and
+ * `production-review-params.schema.json` (`production_review`),
+ * `production-new-params.schema.json` (`production_new`), and
  * `mind-revert-params.schema.json` (`mind_revert`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
@@ -45,6 +46,10 @@ export const IDEA_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const PRODUCTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** The longest note of a `production_review`. */
 export const PRODUCTION_NOTE_MAX = 2000;
+/** The longest title of a `production_new`. */
+export const PRODUCTION_TITLE_MAX = 120;
+/** The longest pitch ("what it should be about") of a `production_new`. */
+export const PRODUCTION_PITCH_MAX = 600;
 /** The largest mind event id `mind_revert` takes (the contract's bound: a safe integer). */
 export const MIND_EVENT_ID_MAX = Number.MAX_SAFE_INTEGER;
 /** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
@@ -131,6 +136,7 @@ export const adminActionSchema = z.enum([
   'doctor_run',
   'idea_decide',
   'production_review',
+  'production_new',
   'mind_revert',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
@@ -455,12 +461,13 @@ export const ideaDecideParamsSchema = z.strictObject({
 });
 export type IdeaDecideParams = z.infer<typeof ideaDecideParamsSchema>;
 
-/** What the owner decides about a production's script in review. */
-export const PRODUCTION_DECISIONS = ['approve', 'changes', 'reject'] as const;
+/** What the owner decides about a production: start an accepted idea, or review its script. */
+export const PRODUCTION_DECISIONS = ['start', 'approve', 'changes', 'reject'] as const;
 
 /**
  * `production_review` params: the production's id, the owner's decision and an optional note.
- * Approving freezes the revision in review, asking for changes sends the note back to her for the
+ * Starting moves an accepted idea (waiting for the owner, or deferred) to research: nothing is
+ * researched for a video before the owner starts it. Approving freezes the revision in review, asking for changes sends the note back to her for the
  * next revision (so `changes` needs a note that is not blank; root refuses it without one), and
  * rejecting ends the production. Root answers `unknown_production` when there is no such
  * production, `production_failed` when the productions store refuses it, and `invalid_request`
@@ -476,6 +483,18 @@ export const productionReviewParamsSchema = z
     error: 'asking for changes needs a note',
   });
 export type ProductionReviewParams = z.infer<typeof productionReviewParamsSchema>;
+
+/**
+ * `production_new` params: a video on the owner's own topic, its title and what it should be
+ * about. Root starts the production and its research at once and answers
+ * `production <id>: researching`; `production_failed` when the productions store refuses it. It
+ * does not restart the daemon.
+ */
+export const productionNewParamsSchema = z.strictObject({
+  title: z.string().min(1).max(PRODUCTION_TITLE_MAX),
+  pitch: z.string().min(1).max(PRODUCTION_PITCH_MAX),
+});
+export type ProductionNewParams = z.infer<typeof productionNewParamsSchema>;
 
 /**
  * `mind_revert` params: the id of one mind event to undo. A change gets its previous values back

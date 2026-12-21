@@ -35,13 +35,16 @@ export function categoryInfo(category: string): CategoryInfo {
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  job_preempted: 'job interrupted',
+  // The runner drops a job that waited past its deadline (`reason: 'expired'`).
   job_dropped: 'job dropped',
+  // Current cores no longer interrupt jobs for conversations; entries an earlier core wrote stay
+  // readable.
+  job_preempted: 'job interrupted',
 };
 
 /**
- * An activity entry's type for a badge: the runner's entries in words (`job_preempted` → `job
- * interrupted`), every other type as the core writes it.
+ * An activity entry's type for a badge: the runner's entries in words (`job_dropped` → `job
+ * dropped`), every other type as the core writes it.
  */
 export function activityTypeLabel(type: string): string {
   return TYPE_LABEL[type] ?? type;

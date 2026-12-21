@@ -29,10 +29,13 @@ import {
   latestRevision,
   markTone,
   mixRows,
+  newProductionBody,
+  newProductionProblem,
   percent,
   previousRevision,
   productionDetailSchema,
   productionIdFromMessage,
+  productionIdFromNewMessage,
   productionKeys,
   productionListSchema,
   reviewActions,
@@ -41,10 +44,12 @@ import {
   reviewPhase,
   safeHref,
   scriptLineDiff,
+  startNoteProblem,
   stateLabel,
   stateTone,
   verdictTone,
   waitsForOwner,
+  waitsForStart,
   type ProductionDetail,
   type ProductionList,
   type ProductionRevision,
@@ -214,20 +219,63 @@ describe('production data', () => {
     expect(groups[1]?.items.map((p) => p.id)).toEqual(['p_new', 'p_done']);
   });
 
-  it('offers Approve only in script review, changes in review or failed, reject until it ends', () => {
-    const cases: [string, boolean, boolean, boolean][] = [
-      ['script_review', true, true, true],
-      ['video_review', false, true, true],
-      ['failed', false, true, true],
-      ['researching', false, false, true],
-      ['producing', false, false, true],
-      ['deferred', false, false, true],
-      ['approved', false, false, false],
-      ['published', false, false, false],
-      ['rejected', false, false, false],
+  it('groups accepted ideas, waiting or deferred, right after what waits for review', () => {
+    expect(stateTone('idea_accepted')).toBe('warn');
+    expect(waitsForStart('idea_accepted')).toBe(true);
+    expect(waitsForStart('deferred')).toBe(true);
+    expect(waitsForStart('researching')).toBe(false);
+    expect(waitsForOwner('idea_accepted')).toBe(false);
+    const items = [
+      ...list().items,
+      summary({ id: 'p_idea', state: 'idea_accepted' }),
+      summary({ id: 'p_later', state: 'deferred', updatedAt: '2026-12-21T11:50:00.000Z' }),
     ];
-    for (const [state, approve, changes, reject] of cases)
-      expect(reviewActions(state), state).toEqual({ approve, changes, reject });
+    const groups = groupProductions(items);
+    expect(groups.map((g) => g.key)).toEqual(['review', 'start', 'working', 'failed', 'closed']);
+    expect(groups[1]?.title).toBe('Accepted ideas, waiting for you to start');
+    expect(groups[1]?.items.map((p) => p.id)).toEqual(['p_later', 'p_idea']);
+    expect(groups[4]?.items.map((p) => p.id)).toEqual(['p_rej']);
+  });
+
+  it('checks a new video: a title and what it is about, trimmed and within their limits', () => {
+    expect(newProductionProblem('', 'about tides')).toBe('Give it a title.');
+    expect(newProductionProblem('  ', 'about tides')).toBe('Give it a title.');
+    expect(newProductionProblem('Tides', ' \n')).toBe('Say what it should be about.');
+    expect(newProductionProblem('t'.repeat(121), 'p')).not.toBeNull();
+    expect(newProductionProblem('t', 'p'.repeat(601))).not.toBeNull();
+    expect(newProductionProblem('t'.repeat(120), 'p'.repeat(600))).toBeNull();
+    expect(newProductionBody('  Tides ', ' why they turn\n')).toEqual({
+      title: 'Tides',
+      pitch: 'why they turn',
+    });
+    expect(startNoteProblem('')).toBeNull();
+    expect(startNoteProblem('x'.repeat(2000))).toBeNull();
+    expect(startNoteProblem('x'.repeat(2001))).not.toBeNull();
+    expect(reviewBody('p1', 'start', '  ')).toEqual({ id: 'p1', decision: 'start' });
+    expect(reviewBody('p1', 'start', ' short ')).toEqual({
+      id: 'p1',
+      decision: 'start',
+      note: 'short',
+    });
+    expect(productionIdFromNewMessage('production p_new1: researching')).toBe('p_new1');
+    expect(productionIdFromNewMessage('no such thing')).toBeNull();
+  });
+
+  it('offers Start on accepted ideas, Approve only in script review, changes in review or failed, reject until it ends', () => {
+    const cases: [string, boolean, boolean, boolean, boolean][] = [
+      ['idea_accepted', true, false, false, true],
+      ['deferred', true, false, false, true],
+      ['script_review', false, true, true, true],
+      ['video_review', false, false, true, true],
+      ['failed', false, false, true, true],
+      ['researching', false, false, false, true],
+      ['producing', false, false, false, true],
+      ['approved', false, false, false, false],
+      ['published', false, false, false, false],
+      ['rejected', false, false, false, false],
+    ];
+    for (const [state, start, approve, changes, reject] of cases)
+      expect(reviewActions(state), state).toEqual({ start, approve, changes, reject });
   });
 
   it('needs a note for changes, at most 2000 characters, and sends it trimmed', () => {
@@ -456,6 +504,8 @@ describe('production rendering', () => {
   });
 
   it.each([
+    ['idea_accepted', ['Start', 'Reject']],
+    ['deferred', ['Start', 'Reject']],
     ['script_review', ['Approve', 'Ask for changes', 'Reject']],
     ['video_review', ['Ask for changes', 'Reject']],
     ['failed', ['Ask for changes', 'Reject']],
@@ -465,16 +515,45 @@ describe('production rendering', () => {
     ['rejected', []],
   ])('in %s offers %j', (state, buttons) => {
     const html = renderStatic(<ReviewActions production={{ id: 'p1', state }} />);
-    for (const b of ['Approve', 'Ask for changes', 'Reject'])
+    for (const b of ['Start', 'Approve', 'Ask for changes', 'Reject'])
       expect(html.includes(`>${b}</button>`), b).toBe(buttons.includes(b));
     if (buttons.length === 0) expect(html).toContain('Nothing to review in this state.');
   });
 
-  it('notes that nothing is published by her', () => {
+  it('notes that research starts only when you start it and nothing is published by her', () => {
     const qc = client();
     qc.setQueryData(productionKeys.list, list());
     const html = renderStatic(<ProductionsPage />, qc);
     expect(html).toContain('Nothing is published by her.');
+    expect(html).toContain('she proposes video ideas');
+    expect(html).toContain('research for a video starts');
+    expect(html).toContain('only when you start it');
+    expect(html).toContain('>New video</button>');
+  });
+
+  it('counts the accepted ideas waiting for a start and says so in the detail', () => {
+    const html = renderStatic(
+      <ProductionQueue
+        list={list({
+          items: [
+            summary({ id: 'p_idea', state: 'idea_accepted' }),
+            summary({ id: 'p2', state: 'deferred' }),
+          ],
+        })}
+        now={NOW}
+        selectedId={null}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(html).toContain('2 accepted ideas wait for you to start');
+    expect(html).toContain('Accepted ideas, waiting for you to start');
+    expect(html).toContain('Nothing waits for your review.');
+    const d = detail({ state: 'idea_accepted' });
+    const panel = renderStatic(
+      <ProductionDetailView production={d.production} revisions={[]} events={[]} />,
+    );
+    expect(panel).toContain('This idea waits for you to start it');
+    expect(panel).toContain('>Start</button>');
   });
 
   it.each([404, 503])('says which core it needs when the list answers %i', (status) => {
@@ -550,6 +629,23 @@ describe('production rendering', () => {
     );
     expect(html).toContain('href="/productions?production=p_tide"');
     expect(html).toContain('Open the production');
+    expect(html).not.toContain('waits for you to press Start');
+    const waiting = renderStatic(
+      <ul>
+        <IdeaCard
+          idea={idea}
+          people={new Map()}
+          busy={false}
+          sending={null}
+          onDecide={() => undefined}
+          onSelectNode={() => undefined}
+          productionId="p_tide"
+          productionState="idea_accepted"
+        />
+      </ul>,
+    );
+    expect(waiting).toContain('waits for you to press Start');
+    expect(waiting).toContain('href="/productions?production=p_tide"');
   });
 });
 
@@ -693,5 +789,250 @@ describe('filing a production review', () => {
         expect(listReads).toBeGreaterThanOrEqual(2);
       });
     });
+  });
+});
+
+/** Types into a React-controlled input the way a user would. */
+function typeIntoInput(el: HTMLInputElement, value: string): void {
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  desc?.set?.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+describe('starting a production and a new video', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  /** Stubs the session, the productions and the admin request; records every POST. */
+  function stub(opts: { action: string; state: string; message: string }): {
+    posts: { url: string; body: unknown; csrf: string | null }[];
+    reads: { detail: number; list: number };
+    apply: () => void;
+  } {
+    const posts: { url: string; body: unknown; csrf: string | null }[] = [];
+    const reads = { detail: 0, list: 0 };
+    let status: 'pending' | 'applied' = 'pending';
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+      if (input === '/auth/session')
+        return Promise.resolve(
+          Response.json({ state: 'authenticated', csrfToken: 'csrf-2', sessionId: 's1' }),
+        );
+      if (init?.method === 'POST') {
+        posts.push({
+          url: input,
+          body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
+          csrf: new Headers(init.headers).get('x-csrf-token'),
+        });
+        return Promise.resolve(Response.json({ id: REQ_ID }, { status: 202 }));
+      }
+      if (input.startsWith('/admin/requests/'))
+        return Promise.resolve(
+          Response.json({
+            id: REQ_ID,
+            action: opts.action,
+            createdAt: '2026-12-21T11:59:00.000Z',
+            status,
+            summary: {},
+            result:
+              status === 'applied'
+                ? {
+                    id: REQ_ID,
+                    action: opts.action,
+                    status: 'applied',
+                    code: 'ok',
+                    message: opts.message,
+                    processedAt: '2026-12-21T11:59:20.000Z',
+                  }
+                : null,
+            resultError: null,
+            hint: null,
+          }),
+        );
+      if (input === '/api/v1/productions/p_tide') {
+        reads.detail++;
+        return Promise.resolve(Response.json(detail({ state: opts.state })));
+      }
+      if (input === '/api/v1/productions') {
+        reads.list++;
+        return Promise.resolve(Response.json(list({ items: [summary({ state: opts.state })] })));
+      }
+      return Promise.resolve(Response.json({ items: [] }));
+    });
+    return {
+      posts,
+      reads,
+      apply: () => {
+        status = 'applied';
+      },
+    };
+  }
+
+  function renderPage(qc: QueryClient, entry: string): void {
+    act(() => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <PersonaNameContext.Provider value="Yuki">
+              <MemoryRouter initialEntries={[entry]}>
+                <ProductionsPage />
+              </MemoryRouter>
+            </PersonaNameContext.Provider>
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+    });
+  }
+
+  const button = (label: string): HTMLButtonElement | undefined =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === label);
+  const click = (label: string): void => {
+    button(label)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
+
+  it('starts an accepted idea with an optional note and the CSRF token, then reads it again', async () => {
+    const s = stub({
+      action: 'production_review',
+      state: 'idea_accepted',
+      message: 'production p_tide: researching',
+    });
+    const qc = client();
+    renderPage(qc, '/productions?production=p_tide');
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(s.reads.detail).toBe(1);
+        expect(container.textContent).toContain('Accepted ideas, waiting for you to start');
+        expect(button('Start')).toBeDefined();
+      });
+    });
+    act(() => {
+      click('Start');
+    });
+    const area = container.querySelector<HTMLTextAreaElement>(
+      'form[aria-label="Start this production"] textarea',
+    );
+    expect(area).not.toBeNull();
+    expect(area?.maxLength).toBe(2000);
+    expect(area?.required).toBe(false);
+    // The note is optional: Start research is enabled while it is empty.
+    expect(button('Start research')?.disabled).toBe(false);
+    act(() => {
+      if (area !== null) typeInto(area, ' Keep it under a minute. ');
+    });
+    await act(async () => {
+      click('Start research');
+      await vi.waitFor(() => {
+        expect(s.posts).toHaveLength(1);
+      });
+    });
+    expect(s.posts[0]).toEqual({
+      url: '/admin/productions/review',
+      body: { id: 'p_tide', decision: 'start', note: 'Keep it under a minute.' },
+      csrf: 'csrf-2',
+    });
+    s.apply();
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'request', REQ_ID] });
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('Review recorded ✓');
+        expect(s.reads.detail).toBeGreaterThanOrEqual(2);
+        expect(s.reads.list).toBeGreaterThanOrEqual(2);
+      });
+    });
+  });
+
+  it('starts an accepted idea without a note', async () => {
+    const s = stub({ action: 'production_review', state: 'deferred', message: 'ok' });
+    renderPage(client(), '/productions?production=p_tide');
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(button('Start')).toBeDefined();
+      });
+    });
+    act(() => {
+      click('Start');
+    });
+    await act(async () => {
+      click('Start research');
+      await vi.waitFor(() => {
+        expect(s.posts).toHaveLength(1);
+      });
+    });
+    expect(s.posts[0]?.body).toEqual({ id: 'p_tide', decision: 'start' });
+    expect(s.posts[0]?.csrf).toBe('csrf-2');
+  });
+
+  it('files a new video with the CSRF token, reads the list again and keeps a hostile title as text', async () => {
+    const s = stub({
+      action: 'production_new',
+      state: 'researching',
+      message: `production p_tide: researching`,
+    });
+    const qc = client();
+    renderPage(qc, '/productions');
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(s.reads.list).toBe(1);
+        expect(button('New video')).toBeDefined();
+      });
+    });
+    act(() => {
+      click('New video');
+    });
+    const form = container.querySelector('form[aria-label="A new video on your topic"]');
+    const title = form?.querySelector('input');
+    const pitch = form?.querySelector('textarea');
+    expect(title?.maxLength).toBe(120);
+    expect(pitch?.maxLength).toBe(600);
+    expect(button('Start the video')?.disabled).toBe(true);
+    act(() => {
+      if (title !== null && title !== undefined) typeIntoInput(title, ` ${XSS} `);
+    });
+    expect(button('Start the video')?.disabled).toBe(true);
+    act(() => {
+      if (pitch !== null && pitch !== undefined) typeInto(pitch, 'Why tides turn.\nTwice a day.');
+    });
+    expect(button('Start the video')?.disabled).toBe(false);
+    await act(async () => {
+      click('Start the video');
+      await vi.waitFor(() => {
+        expect(s.posts).toHaveLength(1);
+      });
+    });
+    expect(s.posts[0]).toEqual({
+      url: '/admin/productions/new',
+      body: { title: XSS, pitch: 'Why tides turn.\nTwice a day.' },
+      csrf: 'csrf-2',
+    });
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('starting the video');
+      });
+    });
+    // The title is shown as text beside the status line, never as markup.
+    expect(container.textContent).toContain(XSS);
+    expect(container.querySelector('img')).toBeNull();
+    s.apply();
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'request', REQ_ID] });
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain('Video started ✓');
+        expect(s.reads.list).toBeGreaterThanOrEqual(2);
+        expect(button('Open the production')).toBeDefined();
+      });
+    });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toContain('<img');
   });
 });

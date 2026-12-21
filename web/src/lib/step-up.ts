@@ -102,6 +102,7 @@ const DONE_LABEL: Record<string, string> = {
   doctor_run: 'Checks done',
   idea_decide: 'Decided',
   production_review: 'Review recorded',
+  production_new: 'Video started',
   mind_revert: 'Undone',
 };
 
@@ -127,6 +128,7 @@ const WAITING_LABEL: Record<string, string> = {
   doctor_run: 'running the checks',
   idea_decide: 'recording the decision',
   production_review: 'recording the review',
+  production_new: 'starting the video',
   mind_revert: 'undoing the change',
 };
 

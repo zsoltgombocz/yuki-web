@@ -14,10 +14,16 @@ import {
   latestRevision,
   markTone,
   mixRows,
+  NEW_PITCH_MAX,
+  NEW_TITLE_MAX,
+  newProductionBody,
+  newProductionProblem,
   percent,
   previousRevision,
+  PRODUCTION_NEW_PATH,
   PRODUCTION_REVIEW_PATH,
   productionDetailQuery,
+  productionIdFromNewMessage,
   productionKeys,
   PRODUCTIONS_MIN_CORE,
   REVIEW_NOTE_MAX,
@@ -28,11 +34,13 @@ import {
   safeHref,
   scriptLinesText,
   sourceAnchor,
+  startNoteProblem,
   stateLabel,
   stateTone,
   verdictFlagged,
   verdictTone,
   waitsForOwner,
+  waitsForStart,
   type Production,
   type ProductionEvent,
   type ProductionList,
@@ -225,20 +233,27 @@ export function ProductionQueue({
         <TableMessage
           icon="empty"
           title="No productions yet"
-          text="When you accept one of her video ideas (Mind → Ideas), she researches it and writes a script, which shows up here for your review."
+          text="An idea you accept (Mind → Ideas) or a new video of your own shows up here. Once you start it, she researches it and writes a script for your review."
         />
       </section>
     );
   const waiting = list.items.filter((p) => waitsForOwner(p.state)).length;
+  const toStart = list.items.filter((p) => waitsForStart(p.state)).length;
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[13px]" aria-live="polite">
+      <p className="flex flex-wrap gap-x-3 text-[13px]" aria-live="polite">
         {waiting === 0 ? (
           <span className="text-muted">Nothing waits for your review.</span>
         ) : (
           <span className="font-semibold">
             {String(waiting)} {waiting === 1 ? 'production waits' : 'productions wait'} for your
             review
+          </span>
+        )}
+        {toStart > 0 && (
+          <span className="font-semibold">
+            {String(toStart)} accepted {toStart === 1 ? 'idea waits' : 'ideas wait'} for you to
+            start
           </span>
         )}
       </p>
@@ -554,7 +569,8 @@ interface FiledReview {
 }
 
 /**
- * The review buttons: Approve (in script review), Ask for changes (a required note of at most
+ * The buttons: Start (an accepted idea, waiting or deferred; an optional note of at most 2000
+ * characters), Approve (in script review), Ask for changes (a required note of at most
  * 2000 characters; in script review, video review or failed) and Reject (asks to confirm; not
  * once rejected, approved or published). The filed request's status line follows; once root
  * answered, the detail and the list are read again.
@@ -564,7 +580,7 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
   const qc = useQueryClient();
   const noteId = useId();
   const allowed = reviewActions(production.state);
-  const [mode, setMode] = useState<'none' | 'changes' | 'reject'>('none');
+  const [mode, setMode] = useState<'none' | 'start' | 'changes' | 'reject'>('none');
   const [note, setNote] = useState('');
   const [filed, setFiled] = useState<FiledReview | null>(null);
   const request = useAdminRequest(filed?.requestId ?? null);
@@ -598,7 +614,8 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
 
   const busy = phase === 'sending' || phase === 'waiting';
   const problem = changeNoteProblem(note);
-  const any = allowed.approve || allowed.changes || allowed.reject;
+  const startProblem = startNoteProblem(note);
+  const any = allowed.start || allowed.approve || allowed.changes || allowed.reject;
 
   return (
     <section className="flex flex-col gap-2" aria-label="Review">
@@ -616,6 +633,21 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
         <p className="text-[12.5px] text-muted">Nothing to review in this state.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
+          {allowed.start && (
+            <button
+              type="button"
+              className="y-btn"
+              data-size="sm"
+              data-variant="primary"
+              aria-expanded={mode === 'start'}
+              disabled={busy}
+              onClick={() => {
+                setMode(mode === 'start' ? 'none' : 'start');
+              }}
+            >
+              Start
+            </button>
+          )}
           {allowed.approve && (
             <button
               type="button"
@@ -659,6 +691,59 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             </button>
           )}
         </div>
+      )}
+      {mode === 'start' && allowed.start && (
+        <form
+          className="flex flex-col gap-1.5"
+          aria-label="Start this production"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (startProblem === null) send.mutate({ decision: 'start', note });
+          }}
+        >
+          <label htmlFor={noteId} className="text-[12.5px] font-medium">
+            A note for her (optional)
+          </label>
+          <textarea
+            id={noteId}
+            rows={3}
+            maxLength={REVIEW_NOTE_MAX}
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+            }}
+            className="y-control w-full resize-y py-1.5 text-[13px]"
+            placeholder="Anything she should keep in mind while she researches it."
+          />
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+            <span className="tabular-nums">
+              {String(note.length)} / {String(REVIEW_NOTE_MAX)}
+            </span>
+            {startProblem !== null && <span className="text-bad-fg">{startProblem}</span>}
+            <span className="ml-auto flex gap-2">
+              <button
+                type="button"
+                className="y-btn"
+                data-size="sm"
+                data-variant="ghost"
+                onClick={() => {
+                  setMode('none');
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="y-btn"
+                data-size="sm"
+                data-variant="primary"
+                disabled={busy || startProblem !== null}
+              >
+                Start research
+              </button>
+            </span>
+          </div>
+        </form>
       )}
       {mode === 'changes' && allowed.changes && (
         <form
@@ -896,6 +981,11 @@ export function ProductionDetailView({
             {p.note}
           </p>
         )}
+        {waitsForStart(p.state) && (
+          <p className="text-[12px] text-muted">
+            This idea waits for you to start it: nothing is researched for a video before you do.
+          </p>
+        )}
         {p.state === 'producing' && (
           <p className="text-[12px] text-muted">
             The script is approved. Video production is not built yet, so it waits here.
@@ -927,5 +1017,180 @@ export function ProductionDetailView({
         <ProductionEvents events={events} />
       </section>
     </article>
+  );
+}
+
+/** A new video filed from the page. */
+interface FiledNew {
+  requestId: string;
+  title: string;
+}
+
+/**
+ * The "New video" form: a title and what it should be about, filed as a `production_new`
+ * request (no authenticator code: it only starts research and publishes nothing). Its status line
+ * follows; once root answered, the list is read again and a started production can be opened.
+ */
+export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) {
+  const auth = useAuth();
+  const qc = useQueryClient();
+  const titleId = useId();
+  const pitchId = useId();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [pitch, setPitch] = useState('');
+  const [filed, setFiled] = useState<FiledNew | null>(null);
+  const request = useAdminRequest(filed?.requestId ?? null);
+  const send = useMutation({
+    mutationFn: (v: { title: string; pitch: string }) =>
+      postJson(
+        PRODUCTION_NEW_PATH,
+        newProductionBody(v.title, v.pitch),
+        createdSchema,
+        auth.csrfToken,
+      ).then(({ id }) => ({ requestId: id, title: v.title.trim() })),
+    onSuccess: (f) => {
+      setFiled(f);
+      setOpen(false);
+      setTitle('');
+      setPitch('');
+      void qc.invalidateQueries({ queryKey: personaKeys.requests });
+    },
+  });
+  const phase = reviewPhase({
+    sending: send.isPending,
+    filed: filed !== null,
+    request: request.data,
+  });
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (filed === null || (phase !== 'done' && phase !== 'refused')) return;
+    if (handled.current === filed.requestId) return;
+    handled.current = filed.requestId;
+    void qc.invalidateQueries({ queryKey: productionKeys.all });
+  }, [phase, filed, qc]);
+  const busy = phase === 'sending' || phase === 'waiting';
+  const problem = newProductionProblem(title, pitch);
+  const started =
+    request.data?.status === 'applied' && request.data.result !== null
+      ? productionIdFromNewMessage(request.data.result.message)
+      : null;
+
+  return (
+    <section className="flex flex-col gap-2" aria-label="New video">
+      {send.isError && <ErrorState error={send.error} />}
+      {filed !== null &&
+        (request.isError ? (
+          <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+        ) : request.data === undefined ? (
+          <SendingBanner />
+        ) : (
+          <RequestStatusBanner
+            request={request.data}
+            aside={<span className="truncate">{filed.title}</span>}
+          />
+        ))}
+      {started !== null && (
+        <p className="text-[12.5px]">
+          She starts researching it.{' '}
+          <button
+            type="button"
+            className="text-brand-fg hover:underline"
+            onClick={() => {
+              onOpen(started);
+            }}
+          >
+            Open the production
+          </button>
+        </p>
+      )}
+      {!open ? (
+        <div>
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            disabled={busy}
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            New video
+          </button>
+        </div>
+      ) : (
+        <form
+          className="y-card flex flex-col gap-2 p-4"
+          aria-label="A new video on your topic"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (problem === null) send.mutate({ title, pitch });
+          }}
+        >
+          <p className="text-[12.5px] text-muted">
+            A video on your own topic. She starts researching it at once and writes a script for
+            your review; nothing is published by her.
+          </p>
+          <label htmlFor={titleId} className="text-[12.5px] font-medium">
+            Title
+          </label>
+          <input
+            id={titleId}
+            type="text"
+            maxLength={NEW_TITLE_MAX}
+            required
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+            }}
+            className="y-control w-full text-[13px]"
+          />
+          <label htmlFor={pitchId} className="text-[12.5px] font-medium">
+            What it should be about
+          </label>
+          <textarea
+            id={pitchId}
+            rows={4}
+            maxLength={NEW_PITCH_MAX}
+            required
+            value={pitch}
+            onChange={(e) => {
+              setPitch(e.target.value);
+            }}
+            className="y-control w-full resize-y py-1.5 text-[13px]"
+          />
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+            <span className="tabular-nums">
+              {String(pitch.length)} / {String(NEW_PITCH_MAX)}
+            </span>
+            {(title !== '' || pitch !== '') && problem !== null && (
+              <span className="text-bad-fg">{problem}</span>
+            )}
+            <span className="ml-auto flex gap-2">
+              <button
+                type="button"
+                className="y-btn"
+                data-size="sm"
+                data-variant="ghost"
+                onClick={() => {
+                  setOpen(false);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="y-btn"
+                data-size="sm"
+                data-variant="primary"
+                disabled={busy || problem !== null}
+              >
+                Start the video
+              </button>
+            </span>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

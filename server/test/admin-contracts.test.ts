@@ -31,6 +31,9 @@ import {
   PRODUCTION_DECISIONS,
   PRODUCTION_ID,
   PRODUCTION_NOTE_MAX,
+  PRODUCTION_PITCH_MAX,
+  PRODUCTION_TITLE_MAX,
+  productionNewParamsSchema,
   productionReviewParamsSchema,
   PROMISE_ID,
   promiseActionParamsSchema,
@@ -144,6 +147,7 @@ describe('admin contract mirror', () => {
       'production-list.schema.json',
       'production-detail.schema.json',
       'production-review-params.schema.json',
+      'production-new-params.schema.json',
       'mind-revert-params.schema.json',
     ])
       expect(load(f)['x-contract-version']).toBe('2.25.0');
@@ -186,6 +190,8 @@ describe('admin contract mirror', () => {
     expect(prop(params, 'decision').enum).toEqual([...PRODUCTION_DECISIONS]);
     expect(prop(params, 'note').maxLength).toBe(PRODUCTION_NOTE_MAX);
     const ok = (v: unknown): boolean => productionReviewParamsSchema.safeParse(v).success;
+    expect(ok({ id: 'p_1', decision: 'start' })).toBe(true);
+    expect(ok({ id: 'p_1', decision: 'start', note: 'keep it short' })).toBe(true);
     expect(ok({ id: 'p_1', decision: 'approve' })).toBe(true);
     expect(ok({ id: 'p_1', decision: 'reject', note: 'not for us' })).toBe(true);
     expect(ok({ id: 'p_1', decision: 'changes', note: 'shorter intro' })).toBe(true);
@@ -196,6 +202,25 @@ describe('admin contract mirror', () => {
     expect(ok({ id: 'p/1', decision: 'approve' })).toBe(false);
     expect(ok({ id: 'p1', decision: 'publish' })).toBe(false);
     expect(ok({ id: 'p1', decision: 'approve', totpCode: '1' })).toBe(false);
+  });
+
+  it('mirrors the production_new action and its params', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_new');
+    expect(adminRequestSchema.shape.action.safeParse('production_new').success).toBe(true);
+    const params = load('production-new-params.schema.json');
+    expectSameShape(params, productionNewParamsSchema);
+    expect(prop(params, 'title').minLength).toBe(1);
+    expect(prop(params, 'title').maxLength).toBe(PRODUCTION_TITLE_MAX);
+    expect(prop(params, 'pitch').minLength).toBe(1);
+    expect(prop(params, 'pitch').maxLength).toBe(PRODUCTION_PITCH_MAX);
+    const ok = (v: unknown): boolean => productionNewParamsSchema.safeParse(v).success;
+    expect(ok({ title: 'Tides', pitch: 'why they turn' })).toBe(true);
+    expect(ok({ title: 't'.repeat(120), pitch: 'p'.repeat(600) })).toBe(true);
+    expect(ok({ title: 't'.repeat(121), pitch: 'p' })).toBe(false);
+    expect(ok({ title: 't', pitch: 'p'.repeat(601) })).toBe(false);
+    expect(ok({ title: '', pitch: 'p' })).toBe(false);
+    expect(ok({ title: 't' })).toBe(false);
+    expect(ok({ title: 't', pitch: 'p', totpCode: '1' })).toBe(false);
   });
 
   it('mirrors the idea_decide action, its params and result codes', () => {

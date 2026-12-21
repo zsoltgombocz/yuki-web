@@ -12,8 +12,10 @@ import { stepUpPhase } from './step-up';
  * speculation or joke with their sources, scenes, on-screen text, captions), and the core fact
  * checks and filters it before it waits for the owner's review. `GET /api/v1/productions` lists
  * them with the format mix; `GET /api/v1/productions/{id}` has every revision with its check and
- * filters, and every state change. The owner approves, asks for changes (with a note) or rejects
- * through a `production_review` admin request that root runs. Nothing is published by her.
+ * filters, and every state change. An accepted idea waits until the owner starts it (`start`);
+ * the owner can also start a video on a topic of their own (`production_new`). The owner
+ * approves, asks for changes (with a note) or rejects through a `production_review` admin request
+ * that root runs. Nothing is published by her.
  *
  * An older core answers 404 for both routes, and the page says which core it needs. Every text
  * here is written by the model or fetched from the web: it is data, rendered only as React text.
@@ -30,8 +32,15 @@ export const productionApiPath = (id: string): string =>
 /** The yuki-web endpoint that files a `production_review` request. */
 export const PRODUCTION_REVIEW_PATH = '/admin/productions/review';
 
+/** The yuki-web endpoint that files a `production_new` request. */
+export const PRODUCTION_NEW_PATH = '/admin/productions/new';
+
 /** The longest note the owner can send with a review. */
 export const REVIEW_NOTE_MAX = 2000;
+/** The longest title of a new video. */
+export const NEW_TITLE_MAX = 120;
+/** The longest "what it should be about" of a new video. */
+export const NEW_PITCH_MAX = 600;
 
 /** Every state of a production, in the order they usually come. */
 export const PRODUCTION_STATES = [
@@ -230,26 +239,26 @@ export function stateLabel(state: string): string {
   }
 }
 
-/** States in which the production waits for the owner. */
+/** States in which the production waits for the owner's review. */
 const OWNER_STATES = new Set(['script_review', 'video_review']);
+/** States of an accepted idea that waits for the owner to start it. */
+const START_STATES = new Set(['idea_accepted', 'deferred']);
 /** States in which she (or the core) is working on it. */
-const WORKING_STATES = new Set([
-  'idea_accepted',
-  'researching',
-  'scripting',
-  'fact_check',
-  'revising',
-  'producing',
-]);
+const WORKING_STATES = new Set(['researching', 'scripting', 'fact_check', 'revising', 'producing']);
 
 /** Whether a production waits for the owner's review. */
 export function waitsForOwner(state: string): boolean {
   return OWNER_STATES.has(state);
 }
 
+/** Whether a production is an accepted idea that waits for the owner to start it. */
+export function waitsForStart(state: string): boolean {
+  return START_STATES.has(state);
+}
+
 /** The badge tone of a state. */
 export function stateTone(state: string): 'ok' | 'warn' | 'bad' | 'run' | 'quiet' {
-  if (OWNER_STATES.has(state)) return 'warn';
+  if (OWNER_STATES.has(state) || state === 'idea_accepted') return 'warn';
   if (WORKING_STATES.has(state)) return 'run';
   if (state === 'failed') return 'bad';
   if (state === 'approved' || state === 'published') return 'ok';
@@ -257,21 +266,23 @@ export function stateTone(state: string): 'ok' | 'warn' | 'bad' | 'run' | 'quiet
 }
 
 /** The groups of the queue, in the order the page shows them. */
-export type ProductionGroupKey = 'review' | 'working' | 'failed' | 'done' | 'closed';
+export type ProductionGroupKey = 'review' | 'start' | 'working' | 'failed' | 'done' | 'closed';
 export const PRODUCTION_GROUPS: readonly { key: ProductionGroupKey; title: string }[] = [
   { key: 'review', title: 'Waiting for you' },
+  { key: 'start', title: 'Accepted ideas, waiting for you to start' },
   { key: 'working', title: 'In progress' },
   { key: 'failed', title: 'Failed' },
   { key: 'done', title: 'Approved' },
-  { key: 'closed', title: 'Deferred or rejected' },
+  { key: 'closed', title: 'Rejected' },
 ];
 
 /** Which queue group a state belongs to. */
 export function productionGroup(state: string): ProductionGroupKey {
   if (OWNER_STATES.has(state)) return 'review';
+  if (START_STATES.has(state)) return 'start';
   if (state === 'failed') return 'failed';
   if (state === 'approved' || state === 'published') return 'done';
-  if (state === 'deferred' || state === 'rejected') return 'closed';
+  if (state === 'rejected') return 'closed';
   // Working states, and any state a newer core adds.
   return 'working';
 }
@@ -288,12 +299,13 @@ export function groupProductions(
   })).filter((g) => g.items.length > 0);
 }
 
-/** What the owner decides about a production in review. */
-export type ReviewDecision = 'approve' | 'changes' | 'reject';
+/** What the owner decides about a production: start an accepted idea, or review its script. */
+export type ReviewDecision = 'start' | 'approve' | 'changes' | 'reject';
 
-/** Which review buttons a production in this state offers. */
+/** Which buttons a production in this state offers. */
 export function reviewActions(state: string): Record<ReviewDecision, boolean> {
   return {
+    start: START_STATES.has(state),
     approve: state === 'script_review',
     changes: state === 'script_review' || state === 'video_review' || state === 'failed',
     reject: state !== 'rejected' && state !== 'published' && state !== 'approved',
@@ -308,6 +320,35 @@ export function reviewBody(
 ): { id: string; decision: ReviewDecision; note?: string } {
   const trimmed = note.trim();
   return trimmed === '' ? { id, decision } : { id, decision, note: trimmed };
+}
+
+/** Why a start note cannot be sent (it is optional), or null when it can. */
+export function startNoteProblem(note: string): string | null {
+  if (note.trim().length > REVIEW_NOTE_MAX) return `At most ${String(REVIEW_NOTE_MAX)} characters.`;
+  return null;
+}
+
+/** The params of a new video as `POST /admin/productions/new` takes them (trimmed). */
+export function newProductionBody(title: string, pitch: string): { title: string; pitch: string } {
+  return { title: title.trim(), pitch: pitch.trim() };
+}
+
+/** Why a new video cannot be sent yet, or null when it can. */
+export function newProductionProblem(title: string, pitch: string): string | null {
+  const b = newProductionBody(title, pitch);
+  if (b.title === '') return 'Give it a title.';
+  if (b.title.length > NEW_TITLE_MAX)
+    return `A title has at most ${String(NEW_TITLE_MAX)} characters.`;
+  if (b.pitch === '') return 'Say what it should be about.';
+  if (b.pitch.length > NEW_PITCH_MAX)
+    return `What it should be about has at most ${String(NEW_PITCH_MAX)} characters.`;
+  return null;
+}
+
+/** The production a new video started, from root's message ("production <id>: researching"). */
+export function productionIdFromNewMessage(message: string): string | null {
+  const m = /^production\s+([A-Za-z0-9_-]{1,64}):/.exec(message);
+  return m?.[1] ?? null;
 }
 
 /** Why a change request cannot be sent yet, or null when it can. */

@@ -28,7 +28,12 @@ import {
 } from '../lib/mind-timeline';
 import { createdSchema, isOpenRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
-import { productionIdFromMessage, productionKeys, productionListQuery } from '../lib/productions';
+import {
+  productionIdFromMessage,
+  productionKeys,
+  productionListQuery,
+  waitsForStart,
+} from '../lib/productions';
 import { adminRequestQuery, useAdminRequest } from './admin-requests';
 import { TableMessage } from './kit/data-table';
 import { StatusBadge } from './kit/status-badge';
@@ -194,6 +199,7 @@ export function IdeaCard({
   onDecide,
   onSelectNode,
   productionId = null,
+  productionState = null,
 }: {
   idea: MindIdea;
   people: ReadonlyMap<string, string>;
@@ -201,6 +207,8 @@ export function IdeaCard({
   busy: boolean;
   /** The production accepting this idea created, when the core has one. */
   productionId?: string | null;
+  /** That production's state, when known (an accepted idea waits for the owner's Start). */
+  productionState?: string | null;
   /** Which decision is on its way to yuki-web. */
   sending: IdeaDecision | null;
   onDecide: (d: IdeaDecision) => void;
@@ -262,6 +270,9 @@ export function IdeaCard({
             <dt>Production</dt>
             <dd>
               <ProductionLink id={productionId} />
+              {productionState !== null && waitsForStart(productionState) && (
+                <span className="text-warn-fg"> · waits for you to press Start</span>
+              )}
             </dd>
           </div>
         )}
@@ -344,7 +355,8 @@ function FiledOutcome({ filed, onDismiss }: { filed: FiledIdea; onDismiss: () =>
         )}
         {createdProduction !== null && (
           <p className="mt-1 text-[12.5px]">
-            She starts a production for it. <ProductionLink id={createdProduction} />
+            Its production waits for you to press Start on the Productions page; nothing is
+            researched before. <ProductionLink id={createdProduction} />
           </p>
         )}
       </div>
@@ -382,7 +394,7 @@ export function MindIdeasPanel({
   // The productions accepted ideas created (an older core has none: the link is just left out).
   const productions = useQuery(productionListQuery());
   const productionOf = new Map(
-    (productions.data?.items ?? []).map((p) => [p.projectId, p.id] as const),
+    (productions.data?.items ?? []).map((p) => [p.projectId, p] as const),
   );
   const send = useMutation({
     mutationFn: (v: { ideaId: string; title: string; decision: IdeaDecision }) =>
@@ -414,8 +426,8 @@ export function MindIdeasPanel({
     <div className="flex flex-col gap-3">
       <p className="text-[12.5px] text-muted">
         Video ideas she came up with. Accepting one makes it a project of hers and, on a newer core,
-        a production whose script waits for your review on the Productions page; nothing is
-        published automatically.
+        a production that waits for you to press Start on the Productions page: research begins only
+        then, and nothing is published automatically.
       </p>
       {send.isError && <ErrorState error={send.error} />}
       {filed.length > 0 && (
@@ -460,7 +472,8 @@ export function MindIdeasPanel({
                 send.mutate({ ideaId: idea.nodeId, title: idea.title, decision });
               }}
               onSelectNode={onSelectNode}
-              productionId={productionOf.get(idea.nodeId) ?? null}
+              productionId={productionOf.get(idea.nodeId)?.id ?? null}
+              productionState={productionOf.get(idea.nodeId)?.state ?? null}
             />
           ))}
         </ul>
