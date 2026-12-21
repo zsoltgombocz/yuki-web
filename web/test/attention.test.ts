@@ -101,6 +101,27 @@ describe('attention items', () => {
     expect(items[0]?.to).toBe('/backup');
   });
 
+  it('a failed scheduled backup job warns until a later backup reached every target', () => {
+    const failedJob = {
+      ...backup(true),
+      jobs: [{ name: 'backup', lastRunAt: '2026-12-20T03:17:00.000Z', outcome: 'failed' }],
+    };
+    // The last good copy is from the failed run's time (not later): it warns.
+    expect(attentionItems(input({ backup: failedJob })).map((i) => i.title)).toEqual([
+      'A backup job failed',
+    ]);
+    // A backup by hand afterwards reached homelab: the warning is gone.
+    const later = {
+      ...failedJob,
+      targets: failedJob.targets.map((t) => ({
+        ...t,
+        backup: { at: '2026-12-20T08:00:00.000Z', ok: true },
+      })),
+    };
+    expect(attentionItems(input({ backup: later }))).toEqual([]);
+    expect(navBadges(input({ backup: later }))).toEqual({});
+  });
+
   it('reports stale promises, the budget, the heartbeat balance and an update', () => {
     const items = attentionItems(
       input({

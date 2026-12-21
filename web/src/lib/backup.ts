@@ -134,6 +134,40 @@ export function targetHealth(t: BackupTarget): 'ok' | 'failed' | 'never' {
   return parts.every((p) => p.ok) ? 'ok' : 'failed';
 }
 
+/** The outcomes of a scheduled job that are no failure. */
+const JOB_OK = new Set(['ok', 'local only', 'no targets']);
+
+/**
+ * Scheduled jobs whose last run failed and that nothing has made good since: a
+ * failure counts as cleared once the same step (backup, check or restore test)
+ * later succeeded on every target, e.g. a backup started by hand after a night
+ * the target could not be reached.
+ */
+export function openJobFailures(status: BackupStatus): BackupStatus['jobs'] {
+  return status.jobs.filter((j) => {
+    if (j.outcome === null || j.lastRunAt === null || JOB_OK.has(j.outcome)) return false;
+    const after = Date.parse(j.lastRunAt);
+    const later = (step: { at: string; ok: boolean } | null): boolean =>
+      step !== null && step.ok && Date.parse(step.at) > after;
+    const pick =
+      j.name === 'backup'
+        ? (t: BackupTarget) => t.backup
+        : j.name === 'backup_check'
+          ? (t: BackupTarget) => t.check
+          : j.name === 'restore_test'
+            ? (t: BackupTarget) => t.restoreTest
+            : undefined;
+    if (pick === undefined) return true;
+    if (status.targets.length === 0)
+      return !(
+        j.name === 'backup' &&
+        status.lastRunAt !== null &&
+        Date.parse(status.lastRunAt) > after
+      );
+    return !status.targets.every((t) => later(pick(t)));
+  });
+}
+
 /** The big answer at the top of the Backup page: am I safe? */
 export interface BackupHeadline {
   tone: 'ok' | 'warn' | 'bad' | 'quiet';
@@ -188,20 +222,15 @@ export function backupHeadline(status: BackupStatus, now: number): BackupHeadlin
     };
   }
   // A backup started by hand does not touch the scheduled job's record: a scheduled run that
-  // failed stays visible even when a later backup by hand succeeded.
-  const scheduled = status.jobs.find((j) => j.name === 'backup');
-  if (
-    scheduled?.lastRunAt != null &&
-    scheduled.outcome !== null &&
-    scheduled.outcome !== 'ok' &&
-    scheduled.outcome !== 'local only'
-  )
+  // failed stays visible until a later backup succeeded on every target.
+  const scheduled = openJobFailures(status).find((j) => j.name === 'backup');
+  if (scheduled?.lastRunAt != null && scheduled.outcome !== null)
     return {
       tone: 'warn',
       title: `Backed up ${when}`,
       detail: `The scheduled backup ${formatRelative(scheduled.lastRunAt, now)} ${
         scheduled.outcome === 'partial' ? 'partly failed' : 'failed'
-      }; a later backup succeeded. The history below says why it failed.`,
+      } and no backup since has reached every target. The history below says why.`,
     };
   if (Number.isFinite(last) && now - last > BACKUP_OLD_DAYS * 86_400_000)
     return {

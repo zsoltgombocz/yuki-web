@@ -9,6 +9,7 @@ import {
   watchOf,
   type BackupTarget,
   backupHeadline,
+  openJobFailures,
   backupEntryFailed,
 } from '../src/lib/backup';
 import type { AdminRequest } from '../src/lib/persona';
@@ -172,20 +173,34 @@ describe('backup headline', () => {
     expect(backupHeadline(st([]), HNOW).detail).toContain('this server only');
   });
 
-  it('keeps a failed scheduled backup visible after a later backup by hand', () => {
-    const s = {
+  it('a failed scheduled backup counts until a later backup reached every target', () => {
+    const job = { name: 'backup', lastRunAt: '2026-12-20T09:00:00.000Z', outcome: 'failed' };
+    // A backup by hand afterwards succeeded on every target: nothing to warn about.
+    const cleared = {
       ...st([target('homelab', true, '2026-12-20T11:59:50.000Z')], '2026-12-20T11:59:50.000Z'),
-      jobs: [{ name: 'backup', lastRunAt: '2026-12-20T09:00:00.000Z', outcome: 'failed' }],
+      jobs: [job],
     };
-    const h = backupHeadline(s, HNOW);
+    expect(openJobFailures(cleared)).toEqual([]);
+    expect(backupHeadline(cleared, HNOW)).toMatchObject({
+      tone: 'ok',
+      title: 'Backed up just now',
+    });
+    // The last good copy is older than the failed run: still a warning.
+    const open = {
+      ...st([target('homelab', true, '2026-12-20T03:00:00.000Z')], '2026-12-20T09:00:00.000Z'),
+      jobs: [job],
+    };
+    expect(openJobFailures(open)).toEqual([job]);
+    const h = backupHeadline(open, HNOW);
     expect(h.tone).toBe('warn');
-    expect(h.title).toBe('Backed up just now');
     expect(h.detail).toContain('The scheduled backup 3 h ago failed');
-    const fine = {
-      ...s,
-      jobs: [{ name: 'backup', lastRunAt: '2026-12-20T09:00:00.000Z', outcome: 'ok' }],
-    };
-    expect(backupHeadline(fine, HNOW).tone).toBe('ok');
+    // A check without targets is no failure.
+    expect(
+      openJobFailures({
+        ...cleared,
+        jobs: [{ name: 'backup_check', lastRunAt: job.lastRunAt, outcome: 'no targets' }],
+      }),
+    ).toEqual([]);
   });
 
   it('reads failures from activity types', () => {

@@ -1,5 +1,5 @@
 import { ApiError } from './api';
-import { formatRelative, targetHealth, type BackupStatus } from './backup';
+import { formatRelative, openJobFailures, targetHealth, type BackupStatus } from './backup';
 import { formatUsd } from './format';
 import { heartbeatWarningOf, type OpenPromise } from './promises';
 import { recommendedRelease, type Releases } from './releases';
@@ -63,11 +63,14 @@ export function failedBackups(backup: BackupStatus | undefined): BackupStatus['t
   return backup.targets.filter((t) => targetHealth(t) === 'failed');
 }
 
-/** Whether the backups need attention: a failed target, or a backup job that failed. */
+/**
+ * Whether the backups need attention: a failed target, or a scheduled job that failed and that no
+ * later success on every target made good.
+ */
 export function backupFailed(backup: BackupStatus | undefined): boolean {
   if (backup === undefined) return false;
   if (failedBackups(backup).length > 0) return true;
-  return backup.jobs.some((j) => statusTone(j.outcome) === 'bad');
+  return openJobFailures(backup).some((j) => statusTone(j.outcome) === 'bad');
 }
 
 /** The open promises that made no progress for days. */
