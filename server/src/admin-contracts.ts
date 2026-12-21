@@ -94,6 +94,8 @@ export const adminActionSchema = z.enum([
   'persona_epoch_new',
   'persona_epoch_revert',
   'backup_run',
+  'backup_check',
+  'backup_restore_test',
   'promise_close',
   'promise_drop',
   'memory_revert',

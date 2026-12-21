@@ -478,9 +478,27 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
-  /** Whether a `backup_run` request is still waiting for root (root itself refuses a running backup). */
+  /** The backup steps the web can start: route → action, and what to call it. */
+  const BACKUP_ROUTES: Record<
+    string,
+    { action: 'backup_run' | 'backup_check' | 'backup_restore_test'; what: string }
+  > = {
+    'POST /admin/backup/run': { action: 'backup_run', what: 'backup' },
+    'POST /admin/backup/check': { action: 'backup_check', what: 'repository check' },
+    'POST /admin/backup/restore-test': { action: 'backup_restore_test', what: 'restore test' },
+  };
+
+  /**
+   * Whether a backup, check or restore test request is still waiting for root (root itself
+   * refuses while one runs: restic locks the repository).
+   */
   const backupWaiting = async (): Promise<boolean> => {
-    for (const r of requests.listByAction('backup_run', 5)) {
+    const pending = [
+      ...requests.listByAction('backup_run', 5),
+      ...requests.listByAction('backup_check', 5),
+      ...requests.listByAction('backup_restore_test', 5),
+    ];
+    for (const r of pending) {
       const created = Date.parse(r.createdAt);
       if (!Number.isFinite(created) || clock.now() - created > BACKUP_BUSY_MAX_AGE_MS) continue;
       if (files === null) return true;
@@ -496,7 +514,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     route: string,
     meta: ClientMeta,
   ): Promise<boolean> => {
-    if (route !== 'POST /admin/backup/run') return false;
+    const step = BACKUP_ROUTES[route];
+    if (step === undefined) return false;
     if (files === null) {
       req.resume();
       sendError(res, 503, 'admin_not_configured', BACKUP_NOT_CONFIGURED_MESSAGE);
@@ -509,23 +528,24 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     }
     const parsed = backupRunParamsSchema.safeParse(body.value);
     if (!parsed.success) {
-      auditRefused(meta, 'backup_run', '(invalid_params)');
-      sendError(res, 400, 'invalid_params', 'A backup request takes no parameters.');
+      auditRefused(meta, step.action, '(invalid_params)');
+      sendError(res, 400, 'invalid_params', `A ${step.what} request takes no parameters.`);
       return true;
     }
     if (await backupWaiting()) {
-      auditRefused(meta, 'backup_run', '(busy)');
+      auditRefused(meta, step.action, '(busy)');
       sendError(
         res,
         409,
         'busy',
-        'A backup request is already waiting for the server. Wait for its result.',
+        'A backup, check or restore test request is already waiting for the server. Wait for its result.',
       );
       return true;
     }
-    // A backup only copies data and changes nothing that is live, so no step-up (like the
-    // voicelab estimate); the session, CSRF token and same-origin checks still apply.
-    insertRequest(res, meta, 'backup_run', parsed.data, '');
+    // A backup, check or restore test only reads and copies data and changes nothing that is
+    // live, so no step-up (like the voicelab estimate); the session, CSRF token and same-origin
+    // checks still apply.
+    insertRequest(res, meta, step.action, parsed.data, '');
     return true;
   };
 
@@ -928,6 +948,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/releases/refresh' ||
         p === '/admin/update' ||
         p === '/admin/backup/run' ||
+        p === '/admin/backup/check' ||
+        p === '/admin/backup/restore-test' ||
         p === '/admin/promises/close' ||
         p === '/admin/promises/drop' ||
         p === '/admin/memories/revert' ||

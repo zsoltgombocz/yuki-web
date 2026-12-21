@@ -37,6 +37,8 @@ const ACTION_LABEL: Record<string, string> = {
   persona_epoch_new: 'Clean start',
   persona_epoch_revert: 'Clean start revert',
   backup_run: 'Backup',
+  backup_check: 'Repository check',
+  backup_restore_test: 'Restore test',
   promise_close: 'Promise closed',
   promise_drop: 'Promise dropped',
   memory_revert: 'Memory reverted',
@@ -85,8 +87,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                 : request.action === 'persona_epoch_new' ||
                     request.action === 'persona_epoch_revert'
                   ? 'Waiting for the server to run it (root checks it again, usually within seconds).'
-                  : request.action === 'backup_run'
-                    ? 'Waiting for the server to start the backup (usually within seconds).'
+                  : request.action.startsWith('backup_')
+                    ? 'Waiting for the server to start it (usually within seconds).'
                     : request.action === 'promise_close' || request.action === 'promise_drop'
                       ? 'Waiting for the server to update the promise (usually within seconds).'
                       : request.action === 'memory_revert'
@@ -107,7 +109,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'refresh_releases' &&
             !r.action.startsWith('voicelab_') &&
             !r.action.startsWith('persona_epoch_') &&
-            r.action !== 'backup_run' &&
+            !r.action.startsWith('backup_') &&
             !r.action.startsWith('promise_') &&
             r.action !== 'memory_revert' && (
               <>

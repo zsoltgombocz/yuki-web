@@ -20,8 +20,11 @@ import {
   backupKeys,
   backupStatusSchema,
   backupEntryFailed,
+  BACKUP_STEPS,
   backupWatchPhase,
+  stepMarker,
   watchOf,
+  type BackupStep,
   type BackupWatchPhase,
 } from '../lib/backup';
 import { browserClock } from '../lib/clock';
@@ -37,13 +40,14 @@ function isUnsupported(e: unknown): boolean {
 }
 
 /** What the page says about a backup started here. */
-function WatchLine({ phase }: { phase: BackupWatchPhase }) {
+function WatchLine({ phase, step }: { phase: BackupWatchPhase; step: BackupStep }) {
+  const words = BACKUP_STEPS[step];
   if (phase === 'running')
     return (
       <div className="y-request" data-tone="run" role="status">
         <span className="y-request-dot" aria-hidden="true" />
         <p>
-          <span className="font-semibold text-[var(--c-fg)]">Backing up…</span>
+          <span className="font-semibold text-[var(--c-fg)]">{words.running}</span>
           <span className="text-muted">
             {' '}
             · the page re-reads the backup state every {BACKUP_POLL_MS / 1000} seconds until the new
@@ -57,7 +61,7 @@ function WatchLine({ phase }: { phase: BackupWatchPhase }) {
       <div className="y-request" data-tone="ok" role="status">
         <span className="y-request-dot" aria-hidden="true" />
         <p>
-          <span className="font-semibold text-[var(--c-fg)]">The backup finished ✓</span>
+          <span className="font-semibold text-[var(--c-fg)]">{words.finished}</span>
           <span className="text-muted"> · its result is below and in the activity log</span>
         </p>
       </div>
@@ -69,7 +73,7 @@ function WatchLine({ phase }: { phase: BackupWatchPhase }) {
         <span className="font-semibold text-[var(--c-fg)]">No new run within 15 minutes</span>
         <span className="text-muted">
           {' '}
-          · a large backup may still be running: reload later and check the activity log
+          · a large repository may take longer: reload later and check the activity log
         </span>
       </p>
     </div>
@@ -148,7 +152,9 @@ export function BackupPage() {
   const auth = useAuth();
   const qc = useQueryClient();
   /** The request filed here and the last run the core reported when it was filed. */
-  const [run, setRun] = useState<{ id: string; baseline: string | null } | null>(null);
+  const [run, setRun] = useState<{ id: string; baseline: string | null; step: BackupStep } | null>(
+    null,
+  );
   const request = useAdminRequest(run?.id ?? null);
   const watch = watchOf(run, request.data);
 
@@ -159,13 +165,20 @@ export function BackupPage() {
     refetchInterval: (q) => {
       if (isUnsupported(q.state.error)) return false;
       if (watch === null) return IDLE_REFRESH_MS;
-      return backupWatchPhase(watch, q.state.data?.lastRunAt, browserClock.now()) === 'running'
+      return backupWatchPhase(
+        watch,
+        stepMarker(q.state.data, run?.step ?? 'run'),
+        browserClock.now(),
+      ) === 'running'
         ? BACKUP_POLL_MS
         : IDLE_REFRESH_MS;
     },
   });
   const now = browserClock.now();
-  const phase = watch === null ? null : backupWatchPhase(watch, status.data?.lastRunAt, now);
+  const phase =
+    watch === null || run === null
+      ? null
+      : backupWatchPhase(watch, stepMarker(status.data, run.step), now);
 
   // Once the backup finished, the request list shows its final state too.
   const handled = useRef<string | null>(null);
@@ -176,11 +189,12 @@ export function BackupPage() {
   }, [phase, run, qc]);
 
   const start = useMutation({
-    mutationFn: (baseline: string | null) =>
-      postJson('/admin/backup/run', {}, createdSchema, auth.csrfToken).then(({ id }) => ({
-        id,
-        baseline,
-      })),
+    mutationFn: (step: BackupStep) => {
+      const baseline = stepMarker(status.data, step);
+      return postJson(BACKUP_STEPS[step].path, {}, createdSchema, auth.csrfToken).then(
+        ({ id }) => ({ id, baseline, step }),
+      );
+    },
     onSuccess: (r) => {
       setRun(r);
       void qc.invalidateQueries({ queryKey: personaKeys.requests });
@@ -201,22 +215,41 @@ export function BackupPage() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">Backup</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            The last backups, their repository checks and restore tests, and a backup on demand
+            The last backups, their repository checks and restore tests, and each on demand
           </p>
         </div>
         {!unsupported && (
-          <button
-            type="button"
-            className="y-btn"
-            data-variant="primary"
-            disabled={busy || status.isPending}
-            onClick={() => {
-              start.mutate(status.data?.lastRunAt ?? null);
-            }}
-          >
-            <IconBackup className="size-4" />
-            {busy ? 'Backing up…' : 'Back up now'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Check and restore test read the off-site copies: only with a restic target. */}
+            {(status.data?.targets.length ?? 0) > 0 &&
+              (['check', 'restore-test'] as const).map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  className="y-btn"
+                  disabled={busy || status.isPending}
+                  onClick={() => {
+                    start.mutate(step);
+                  }}
+                >
+                  {busy && run?.step === step
+                    ? BACKUP_STEPS[step].running
+                    : BACKUP_STEPS[step].button}
+                </button>
+              ))}
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={busy || status.isPending}
+              onClick={() => {
+                start.mutate('run');
+              }}
+            >
+              <IconBackup className="size-4" />
+              {busy && (run?.step ?? 'run') === 'run' ? 'Backing up…' : 'Back up now'}
+            </button>
+          </div>
         )}
       </div>
       {start.isError && <ErrorState error={start.error} />}
@@ -229,7 +262,7 @@ export function BackupPage() {
           ) : (
             <RequestOutcome request={request.data} />
           )}
-          {phase !== null && <WatchLine phase={phase} />}
+          {phase !== null && <WatchLine phase={phase} step={run.step} />}
           {!busy && (
             <button
               type="button"
@@ -272,7 +305,7 @@ export function BackupPage() {
       </p>
 
       <Collapsible title="Backup requests" note="what this page asked the server">
-        <RequestsPanel actions={['backup_run']} />
+        <RequestsPanel actions={['backup_run', 'backup_check', 'backup_restore_test']} />
       </Collapsible>
     </div>
   );

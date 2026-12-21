@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- Backup: **Check now** and **Test restore** beside **Back up now** (with a restic target): the server runs the repository check or the restore test in the background, one backup step at a time, and the page follows it until its result shows. Needs yuki-core with contract 2.16.0.
+
 ## [0.10.2] - 2026-12-21
 
 ### Fixed

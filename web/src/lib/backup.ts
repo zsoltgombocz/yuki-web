@@ -66,6 +66,51 @@ export function backupJobLabel(name: string): string {
   return JOB_LABEL[name] ?? name;
 }
 
+/** A backup step the page can start. */
+export type BackupStep = 'run' | 'check' | 'restore-test';
+
+/** Per step: the route, the request action, and the words for its button and progress. */
+export const BACKUP_STEPS: Record<
+  BackupStep,
+  { path: string; action: string; button: string; running: string; finished: string }
+> = {
+  run: {
+    path: '/admin/backup/run',
+    action: 'backup_run',
+    button: 'Back up now',
+    running: 'Backing up…',
+    finished: 'The backup finished ✓',
+  },
+  check: {
+    path: '/admin/backup/check',
+    action: 'backup_check',
+    button: 'Check now',
+    running: 'Checking the repository…',
+    finished: 'The repository check finished ✓',
+  },
+  'restore-test': {
+    path: '/admin/backup/restore-test',
+    action: 'backup_restore_test',
+    button: 'Test restore',
+    running: 'Testing a restore…',
+    finished: 'The restore test finished ✓',
+  },
+};
+
+/**
+ * What changes when a step finishes: the last run for a backup, the newest check or restore test
+ * of any target for those. Null when there is none yet.
+ */
+export function stepMarker(status: BackupStatus | undefined, step: BackupStep): string | null {
+  if (status === undefined) return null;
+  if (step === 'run') return status.lastRunAt;
+  const times = status.targets
+    .map((t) => (step === 'check' ? t.check?.at : t.restoreTest?.at))
+    .filter((x): x is string => x !== undefined)
+    .sort();
+  return times.at(-1) ?? null;
+}
+
 /** A backup started from this page, followed until the core's last run changes. */
 export interface BackupWatch {
   /** When root reported the backup as started (ms). */

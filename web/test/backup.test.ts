@@ -10,6 +10,7 @@ import {
   type BackupTarget,
   backupHeadline,
   openJobFailures,
+  stepMarker,
   backupEntryFailed,
 } from '../src/lib/backup';
 import type { AdminRequest } from '../src/lib/persona';
@@ -206,5 +207,33 @@ describe('backup headline', () => {
   it('reads failures from activity types', () => {
     expect(backupEntryFailed('backup_failed')).toBe(true);
     expect(backupEntryFailed('backup_done')).toBe(false);
+  });
+});
+
+describe('following a step started from the page', () => {
+  it('watches the last run for a backup and the newest check or restore test for those', () => {
+    const status = {
+      lastRunAt: '2026-12-21T03:17:00.000Z',
+      local: null,
+      jobs: [],
+      targets: [
+        {
+          name: 'a',
+          backup: null,
+          check: { at: '2026-12-20T04:40:00.000Z', ok: true },
+          restoreTest: null,
+        },
+        {
+          name: 'b',
+          backup: null,
+          check: { at: '2026-12-21T09:00:00.000Z', ok: true },
+          restoreTest: null,
+        },
+      ],
+    };
+    expect(stepMarker(status, 'run')).toBe('2026-12-21T03:17:00.000Z');
+    expect(stepMarker(status, 'check')).toBe('2026-12-21T09:00:00.000Z');
+    expect(stepMarker(status, 'restore-test')).toBeNull();
+    expect(stepMarker(undefined, 'check')).toBeNull();
   });
 });

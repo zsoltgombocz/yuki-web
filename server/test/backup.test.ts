@@ -200,3 +200,23 @@ describe('POST /admin/backup/run', () => {
     });
   });
 });
+
+describe('POST /admin/backup/check and /admin/backup/restore-test', () => {
+  const postTo = (path: string) => req(h.port, 'POST', path, { headers: write(), body: {} });
+
+  it('write backup_check and backup_restore_test requests; one backup step waits at a time', async () => {
+    const check = await postTo('/admin/backup/check');
+    expect(check.status).toBe(202);
+    expect(rows().map((r) => r.action)).toEqual(['backup_check']);
+    // The check still waits for root: neither a restore test nor a backup is filed meanwhile.
+    const test = await postTo('/admin/backup/restore-test');
+    expect(test.status).toBe(409);
+    expect(test.json().error.code).toBe('busy');
+    expect((await post({})).status).toBe(409);
+    writeResult(check.json<{ id: string }>().id, { status: 'applied', code: 'ok' });
+    const again = await postTo('/admin/backup/restore-test');
+    expect(again.status).toBe(202);
+    expect(rows().map((r) => r.action)).toEqual(['backup_check', 'backup_restore_test']);
+    expect((await get('/admin/backup/check')).status).toBe(405);
+  });
+});
