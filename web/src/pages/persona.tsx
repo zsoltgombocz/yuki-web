@@ -160,7 +160,10 @@ export function PersonaPage() {
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+      {/* The live persona card sits beside the editor only: the other tabs need the full width. */}
+      <div
+        className={`grid items-start gap-5 ${tab === 'editor' ? 'xl:grid-cols-[minmax(0,1fr)_17rem]' : ''}`}
+      >
         <div
           role="tabpanel"
           id={`persona-panel-${tab}`}
@@ -181,9 +184,11 @@ export function PersonaPage() {
             <PersonaEditor live={live.data} reloadLive={async () => (await live.refetch()).data} />
           )}
         </div>
-        <aside className="order-first xl:order-none">
-          <LivePersonaCard />
-        </aside>
+        {tab === 'editor' && (
+          <aside className="order-first xl:order-none">
+            <LivePersonaCard />
+          </aside>
+        )}
       </div>
     </div>
   );

@@ -138,69 +138,71 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
       ) : history.data.versions.length === 0 ? (
         <EmptyState>No saved versions yet. The first change saves one.</EmptyState>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Saved</th>
-              <th scope="col">Before</th>
-              <th scope="col">Request</th>
-              <th scope="col">Files</th>
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.data.versions.map((v) => (
-              <tr key={v.id}>
-                <td className="whitespace-nowrap">
-                  <div>{formatDateTime(v.createdAt)}</div>
-                  <div className="font-mono text-xs text-muted">{v.id}</div>
-                </td>
-                <td>{actionLabel(v.action)}</td>
-                <td className="font-mono text-xs" title={v.requestId}>
-                  {shortId(v.requestId)}
-                </td>
-                <td className="max-w-xs">
-                  <div className="text-xs">
-                    {v.files.length} {v.files.length === 1 ? 'file' : 'files'}
-                  </div>
-                  <div
-                    className="truncate font-mono text-xs text-muted"
-                    title={v.files.map((f) => f.name).join(', ')}
-                  >
-                    {v.files.map((f) => f.name).join(', ')}
-                  </div>
-                </td>
-                <td className="whitespace-nowrap text-right">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      aria-expanded={compare === v.id}
-                      onClick={() => {
-                        setCompare(compare === v.id ? null : v.id);
-                      }}
-                    >
-                      {compare === v.id ? 'Hide comparison' : 'Compare with live'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={outcome?.status === 'pending'}
-                      onClick={() => {
-                        setDialogError(null);
-                        setTarget(v);
-                      }}
-                    >
-                      Roll back…
-                    </button>
-                  </div>
-                </td>
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Saved</th>
+                <th scope="col">Before</th>
+                <th scope="col">Request</th>
+                <th scope="col">Files</th>
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {history.data.versions.map((v) => (
+                <tr key={v.id}>
+                  <td className="whitespace-nowrap">
+                    <div>{formatDateTime(v.createdAt)}</div>
+                    <div className="font-mono text-xs text-muted">{v.id}</div>
+                  </td>
+                  <td>{actionLabel(v.action)}</td>
+                  <td className="font-mono text-xs" title={v.requestId}>
+                    {shortId(v.requestId)}
+                  </td>
+                  <td className="max-w-xs">
+                    <div className="text-xs">
+                      {v.files.length} {v.files.length === 1 ? 'file' : 'files'}
+                    </div>
+                    <div
+                      className="truncate font-mono text-xs text-muted"
+                      title={v.files.map((f) => f.name).join(', ')}
+                    >
+                      {v.files.map((f) => f.name).join(', ')}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap text-right">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-expanded={compare === v.id}
+                        onClick={() => {
+                          setCompare(compare === v.id ? null : v.id);
+                        }}
+                      >
+                        {compare === v.id ? 'Hide comparison' : 'Compare with live'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={outcome?.status === 'pending'}
+                        onClick={() => {
+                          setDialogError(null);
+                          setTarget(v);
+                        }}
+                      >
+                        Roll back…
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {compare !== null && (
         <Card title={`Version ${compare} compared with the live files`}>

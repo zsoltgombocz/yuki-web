@@ -9,6 +9,7 @@ supports (`yukiContract` in `package.json`).
 
 ### Fixed
 
+- Persona: the live persona card sits beside the editor only; History, Clean start and Requests use the full width, and the history table scrolls instead of running under the card.
 - Backup: a failed scheduled backup (or check, or restore test) no longer keeps the "A backup job failed" strip, the warning headline and the sidebar mark once a later run of the same step (a backup started by hand) succeeded on every target. A check or restore test with no target (`no targets`) is no failure.
 
 ## [0.10.1] - 2026-12-21
