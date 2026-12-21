@@ -114,11 +114,6 @@ export function RunnerQueue({
               {runnerClassLabel(j.class)}
             </span>
             <span className="text-muted">· queued {relativeTime(j.submittedAt, now)}</span>
-            {j.attempts > 0 && (
-              <span className="text-muted" title="Put back after a conversation interrupted it">
-                · restarted {j.attempts}×
-              </span>
-            )}
           </li>
         ))}
       </ol>

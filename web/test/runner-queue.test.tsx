@@ -76,7 +76,8 @@ describe('the runner queue on the Overview', () => {
     expect(html).toContain('inner life');
     expect(html).toContain('queued 10 min ago');
     expect(html).toContain('queued 5 min ago');
-    expect(html).toContain('restarted 1×');
+    // Conversations never interrupt a job: no restart count is shown.
+    expect(html).not.toContain('restarted');
     expect(html.indexOf('promise step')).toBeLessThan(html.indexOf('>habit<'));
     expect(html.indexOf('>running<')).toBeLessThan(html.indexOf('>waiting<'));
     expect(html).not.toContain('nothing queued');

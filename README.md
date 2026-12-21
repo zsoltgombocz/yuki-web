@@ -200,7 +200,7 @@ The Overview's **Right now** also shows the scheduler (unified or hourly heartbe
 contract 2.25.0, the runner's queue: the running background job first, then the waiting ones by
 priority, each with its kind in words (outreach decision, promise step, habit, research,
 discovery, project step, production), its class (deadline, project, inner life), how long ago it
-was queued and how often a conversation interrupted it; "nothing queued" when it is empty. An
+was queued; "nothing queued" when it is empty. An
 older core shows neither. The activity log names the runner's `job_dropped` ("job dropped": a
 job that waited past its deadline) entries in words; background work runs beside conversations,
 and `job_preempted` ("job interrupted") entries an earlier core wrote stay readable.
