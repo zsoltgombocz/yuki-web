@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
 ### Added
 
 - The Productions page (next to Mind): the short videos she works on from the video ideas you accepted, as a queue with what waits for your review first and counted (title, format, state, revision, cost, last change), the format mix against your target in `formats.yaml`, and a note that nothing is published by her. A production opens in a drawer with its pitch, state, failure and your last note; the script review of a revision (each line with its mark, its sources linked to the source list, and its fact check with weak and unsupported lines highlighted; scenes, on-screen text, captions, her review notes, sources with plain http(s) links, filter hits by category and an "unchecked" warning); a revision picker with the line changes against the previous one; the history of state changes; and **Approve**, **Ask for changes** (a note of at most 2000 characters) and **Reject** (asks to confirm) as a `production_review` request without an authenticator code. Accepting a video idea on the Ideas tab links to the production it created. Needs yuki-core with contract 2.23.0; an older core shows a note to update.
@@ -545,7 +547,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.2...v0.11.0
