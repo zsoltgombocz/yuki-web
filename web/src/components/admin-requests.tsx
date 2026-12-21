@@ -42,6 +42,8 @@ const ACTION_LABEL: Record<string, string> = {
   promise_close: 'Promise closed',
   promise_drop: 'Promise dropped',
   memory_revert: 'Memory reverted',
+  config_apply: 'Config change',
+  config_rollback: 'Config rollback',
 };
 
 /** A readable name for an admin action. */
@@ -93,7 +95,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                       ? 'Waiting for the server to update the promise (usually within seconds).'
                       : request.action === 'memory_revert'
                         ? 'Waiting for the server to revert the memory (usually within seconds).'
-                        : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                        : request.action.startsWith('config_')
+                          ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
+                          : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && request.status !== 'pending' && (
@@ -104,6 +108,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
           {r.action === 'update' && <UpdateDetails result={r} />}
           {r.voicelab !== undefined && <VoicelabDetails result={r} />}
           {r.epoch !== undefined && <EpochDetails result={r} />}
+          {r.action.startsWith('config_') && <ConfigDetails result={r} />}
           {r.status === 'applied' &&
             r.action !== 'update' &&
             r.action !== 'refresh_releases' &&
@@ -111,7 +116,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('persona_epoch_') &&
             !r.action.startsWith('backup_') &&
             !r.action.startsWith('promise_') &&
-            r.action !== 'memory_revert' && (
+            r.action !== 'memory_revert' &&
+            !r.action.startsWith('config_') && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
                   <p>
@@ -138,6 +144,11 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                 </p>
               </>
             )}
+          {r.problems !== undefined &&
+            r.problems.length > 0 &&
+            PROBLEMS_HEADING[r.code] !== undefined && (
+              <p className="text-bad-fg">{PROBLEMS_HEADING[r.code]}</p>
+            )}
           {r.problems !== undefined && r.problems.length > 0 && (
             <ul className="list-disc pl-5 font-mono text-xs text-bad-fg">
               {r.problems.map((p, i) => (
@@ -146,6 +157,60 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             </ul>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** What the problems of a refused config change are. */
+const PROBLEMS_HEADING: Record<string, string | undefined> = {
+  invalid_config: 'The new config does not load:',
+  read_only_key: 'These keys can only be changed on the server:',
+  secret_value: 'These keys look like they hold a secret; secrets belong in /etc/yuki/env:',
+};
+
+/**
+ * The config part of a result: the keys that changed (never values), old keys still used, the
+ * saved version and the restart, and prominently an automatic rollback. Every value is text.
+ */
+export function ConfigDetails({ result }: { result: AdminResult }) {
+  const name = usePersonaName();
+  return (
+    <div className="flex flex-col gap-1.5">
+      {result.rolledBack === true && (
+        <div role="alert" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg">
+          <p className="font-medium">The previous config is back.</p>
+          <p>
+            {name} did not come back on the new config, so the server restored the config it had
+            before and restarted {name} on it. Check the message above, fix the change and try
+            again.
+          </p>
+        </div>
+      )}
+      {result.paths !== undefined && result.paths.length > 0 && (
+        <p>
+          {result.status === 'applied' ? 'Changed' : 'Keys'}:{' '}
+          <span className="font-mono text-xs">{result.paths.join(', ')}</span>
+        </p>
+      )}
+      {result.deprecations !== undefined && result.deprecations.length > 0 && (
+        <p className="text-warn-fg">
+          Old keys still in use:{' '}
+          <span className="font-mono text-xs">{result.deprecations.join(', ')}</span>
+        </p>
+      )}
+      {result.status === 'applied' && result.historyId !== undefined && (
+        <p className="text-muted">
+          The previous config was saved as{' '}
+          <span className="font-mono text-xs">{result.historyId}</span> (History tab).
+        </p>
+      )}
+      {result.status === 'applied' && (
+        <p className="text-muted">
+          {result.restarted === false
+            ? `${name} was not restarted; restart the daemon to load the new config.`
+            : `${name} was restarted and is running on the new config.`}
+        </p>
       )}
     </div>
   );
@@ -364,6 +429,12 @@ export function RequestsTable({
               {r.summary.historyId !== undefined && (
                 <div className="font-mono text-xs">to {r.summary.historyId}</div>
               )}
+              {r.summary.keys !== undefined && (
+                <div className="truncate font-mono text-xs" title={r.summary.keys.join(', ')}>
+                  {r.summary.keys.join(', ')}
+                </div>
+              )}
+              {r.summary.wholeFile === true && <div className="text-xs">the whole file (YAML)</div>}
               {r.summary.tag !== undefined && (
                 <div className="font-mono text-xs">to {r.summary.tag}</div>
               )}

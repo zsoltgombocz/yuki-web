@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { personDetailSchema } from '../src/lib/people';
+import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
+import { configHistorySchema, configViewSchema } from '../src/lib/settings';
 import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
 import {
   budgetSchema,
@@ -41,7 +43,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.16.0 with the closed promise and mind export documents', () => {
+  it('copies contract 2.17.0 with the closed promise and mind export documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -49,8 +51,27 @@ describe('read contract mirror', () => {
       'status.schema.json',
       'person-detail.schema.json',
       'mind-export.schema.json',
+      'config-view.schema.json',
+      'config-history.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.16.0');
+      expect(load(f)['x-contract-version']).toBe('2.17.0');
+  });
+
+  it('reads every key of the config view and the config history', () => {
+    expect(keysOf(load('config-view.schema.json'))).toEqual(zodKeys(configViewSchema));
+    const history = load('config-history.schema.json');
+    expect(keysOf(history)).toEqual(zodKeys(configHistorySchema));
+    expect(keysOf(prop(history, 'versions').items ?? {})).toEqual(
+      zodKeys(configHistorySchema.shape.versions.element),
+    );
+    const result = load('admin-result.schema.json');
+    for (const k of ['paths', 'deprecations']) {
+      expect(prop(result, k)).toBeDefined();
+      expect(Object.keys(adminResultSchema.shape)).toContain(k);
+    }
+    expect(Object.keys(adminRequestSchema.shape.summary.shape)).toEqual(
+      expect.arrayContaining(['keys', 'wholeFile']),
+    );
   });
 
   it('reads every key of an open promise, with the run that made it', () => {

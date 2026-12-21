@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import {
   ADMIN_REQUEST_ID,
   adminResultSchema,
+  CONFIG_HISTORY_ID,
+  configHistorySchema,
   PERSONA_FILE_NAME,
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
@@ -12,6 +14,7 @@ import {
   releasesSchema,
   voicelabVariantsSchema,
   type AdminResult,
+  type ConfigHistory,
   type PersonaHistory,
   type Releases,
   type VoicelabVariants,
@@ -29,6 +32,8 @@ import {
 
 /** Largest index.json or result file read (they are small; anything bigger is not root's). */
 const MAX_META_BYTES = 1024 * 1024;
+/** Largest saved config file read. */
+const MAX_CONFIG_BYTES = 1024 * 1024;
 /** Largest voicelab run file read (a report holds every reply of every variant). */
 const MAX_VOICELAB_BYTES = 32 * 1024 * 1024;
 
@@ -108,6 +113,10 @@ export interface AdminFiles {
   readHistoryVersion(
     id: string,
   ): Promise<Result<{ id: string; files: PersonaFile[] }, AdminFsError>>;
+  /** `config-history/index.json`; a missing file is an empty history. */
+  readConfigHistoryIndex(): Promise<Result<ConfigHistory, AdminFsError>>;
+  /** The text of one saved config version. The id must match the contract pattern. */
+  readConfigHistoryVersion(id: string): Promise<Result<{ id: string; text: string }, AdminFsError>>;
   /** Root's result for a request, or null while there is none. */
   readResult(id: string): Promise<Result<AdminResult | null, AdminFsError>>;
   /** Root's release list (`releases.json`), or null while root has not written one. */
@@ -316,6 +325,7 @@ const voicelabSchemas: { [K in keyof VoicelabRunFiles]: z.ZodType<VoicelabRunFil
 export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader }): AdminFiles {
   const { adminDir } = deps;
   const historyDir = join(adminDir, 'persona-history');
+  const configHistoryDir = join(adminDir, 'config-history');
 
   return {
     readLive: deps.readLive,
@@ -360,6 +370,56 @@ export function createAdminFiles(deps: { adminDir: string; readLive: LiveReader 
       const r = await readPersonaDir(dir);
       if (!r.ok) return err({ code: 'io', message: 'The persona version could not be read.' });
       return ok({ id, files: r.value.files });
+    },
+
+    async readConfigHistoryIndex() {
+      const r = await readRegularFile(join(configHistoryDir, 'index.json'), MAX_META_BYTES);
+      if (!r.ok) {
+        if (r.error === 'missing') return ok({ versions: [] });
+        return err({
+          code: 'history_invalid',
+          message: `The config history index could not be read (${r.error}).`,
+        });
+      }
+      let json: unknown;
+      try {
+        json = JSON.parse(r.value.buf.toString('utf8'));
+      } catch {
+        return err({ code: 'history_invalid', message: 'The config history index is not JSON.' });
+      }
+      const parsed = configHistorySchema.safeParse(json);
+      if (!parsed.success)
+        return err({
+          code: 'history_invalid',
+          message: 'The config history index does not match the contract.',
+        });
+      return ok(parsed.data);
+    },
+
+    async readConfigHistoryVersion(id) {
+      if (!CONFIG_HISTORY_ID.test(id))
+        return err({ code: 'bad_id', message: 'Not a config history id.' });
+      const dir = join(configHistoryDir, id);
+      // The version directory itself must not be a symlink (O_NOFOLLOW guards only the file).
+      try {
+        const st = await lstat(dir);
+        if (!st.isDirectory())
+          return err({ code: 'unknown_history', message: 'No such config version.' });
+      } catch (e) {
+        if (errnoCode(e) === 'ENOENT')
+          return err({ code: 'unknown_history', message: 'No such config version.' });
+        return err({ code: 'io', message: 'The config version could not be read.' });
+      }
+      const r = await readRegularFile(join(dir, 'config.yaml'), MAX_CONFIG_BYTES);
+      if (!r.ok) {
+        if (r.error === 'missing' || r.error === 'symlink' || r.error === 'not_regular')
+          return err({ code: 'unknown_history', message: 'No such config version.' });
+        return err({ code: 'io', message: 'The config version could not be read.' });
+      }
+      const text = decode(r.value.buf);
+      if (text === null)
+        return err({ code: 'history_invalid', message: 'The saved config is not UTF-8 text.' });
+      return ok({ id, text });
     },
 
     async readReleases() {

@@ -1,14 +1,15 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.14.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.17.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
  * `persona-epoch-new-params.schema.json` and `persona-epoch-revert-params.schema.json`, and the
  * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them), and
  * `promise-action-params.schema.json` (`promise_close` / `promise_drop`) and
- * `memory-revert-params.schema.json` (`memory_revert`). A test
+ * `memory-revert-params.schema.json` (`memory_revert`), and `config-apply-params.schema.json`,
+ * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -32,6 +33,16 @@ export const VOICELAB_LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
 export const PROMISE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A memory id as `memory_revert` takes it. */
 export const MEMORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
+export const CONFIG_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
+/** Most changes in one `config_apply`. */
+export const CONFIG_MAX_CHANGES = 200;
+/** Deepest key path of one config change. */
+export const CONFIG_MAX_PATH = 12;
+/** Longest key of a config change path. */
+export const CONFIG_MAX_KEY = 100;
+/** Largest whole config file a `config_apply` may send, in characters. */
+export const CONFIG_MAX_YAML = 200_000;
 /** Highest revision number a `memory_revert` may name. */
 export const MEMORY_MAX_REV = 1_000_000;
 /** A voicelab variant id. */
@@ -99,6 +110,8 @@ export const adminActionSchema = z.enum([
   'promise_close',
   'promise_drop',
   'memory_revert',
+  'config_apply',
+  'config_rollback',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -138,6 +151,9 @@ export const adminResultCodeSchema = z.enum([
   'promise_failed',
   'unknown_memory',
   'memory_failed',
+  'invalid_config',
+  'read_only_key',
+  'secret_value',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -162,8 +178,12 @@ export const adminResultSchema = z.strictObject({
   steps: z.array(z.strictObject({ name: z.string(), ok: z.boolean() })).optional(),
   /** update: the doctor run after installing (before any rollback). */
   doctor: z.strictObject({ passed: z.number().int(), failed: z.array(z.string()) }).optional(),
-  /** update: the previous release was restored. */
+  /** update / config_apply / config_rollback: the previous release or config was restored. */
   rolledBack: z.boolean().optional(),
+  /** config_apply / config_rollback: the keys that changed (no values). */
+  paths: z.array(z.string()).optional(),
+  /** config_apply / config_rollback: old keys the new file still uses. */
+  deprecations: z.array(z.string()).optional(),
   /** voicelab_estimate / voicelab_run: the estimate and the run. */
   voicelab: z
     .strictObject({
@@ -303,3 +323,60 @@ export const memoryRevertParamsSchema = z.strictObject({
   rev: z.number().int().min(1).max(MEMORY_MAX_REV),
 });
 export type MemoryRevertParams = z.infer<typeof memoryRevertParamsSchema>;
+
+const configPath = z
+  .array(
+    z.union([
+      z.string().min(1).max(CONFIG_MAX_KEY),
+      z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    ]),
+  )
+  .min(1)
+  .max(CONFIG_MAX_PATH);
+
+/** One change of a `config_apply`: set a key to a value, or remove it. */
+export const configChangeSchema = z.union([
+  z.strictObject({ path: configPath, value: z.unknown() }),
+  z.strictObject({ path: configPath, remove: z.literal(true) }),
+]);
+export type ConfigChange = z.infer<typeof configChangeSchema>;
+
+/**
+ * `config_apply` params: the hash of the live file the edit was made against, and either key
+ * changes (root splices them into the text, so comments stay) or the whole new file, never both.
+ */
+export const configApplyParamsSchema = z
+  .strictObject({
+    base: sha256Hex,
+    changes: z.array(configChangeSchema).min(1).max(CONFIG_MAX_CHANGES).optional(),
+    yaml: z.string().min(1).max(CONFIG_MAX_YAML).optional(),
+    note: z.string().max(PERSONA_MAX_NOTE).optional(),
+  })
+  .refine((p) => (p.changes === undefined) !== (p.yaml === undefined), {
+    error: 'send exactly one of changes and yaml',
+  });
+export type ConfigApplyParams = z.infer<typeof configApplyParamsSchema>;
+
+/** `config_rollback` params: the saved version to restore and the live file's hash. */
+export const configRollbackParamsSchema = z.strictObject({
+  historyId: z.string().regex(CONFIG_HISTORY_ID),
+  base: sha256Hex,
+});
+export type ConfigRollbackParams = z.infer<typeof configRollbackParamsSchema>;
+
+/** `<admin_dir>/config-history/index.json`: saved config versions, newest first. */
+export const configHistorySchema = z.strictObject({
+  versions: z.array(
+    z.strictObject({
+      id: z.string().regex(CONFIG_HISTORY_ID),
+      createdAt: iso,
+      requestId: z.string().regex(ADMIN_REQUEST_ID),
+      action: z.string(),
+      sha256: sha256Hex,
+      /** The keys the change after it touched. */
+      paths: z.array(z.string()),
+      note: z.string().optional(),
+    }),
+  ),
+});
+export type ConfigHistory = z.infer<typeof configHistorySchema>;

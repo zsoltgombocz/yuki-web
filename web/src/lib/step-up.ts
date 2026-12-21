@@ -95,6 +95,8 @@ const DONE_LABEL: Record<string, string> = {
   promise_close: 'Closed',
   promise_drop: 'Dropped',
   memory_revert: 'Reverted',
+  config_apply: 'Applied',
+  config_rollback: 'Rolled back',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -112,6 +114,8 @@ const WAITING_LABEL: Record<string, string> = {
   promise_close: 'closing the promise',
   promise_drop: 'dropping the promise',
   memory_revert: 'reverting the memory',
+  config_apply: 'applying the config and restarting',
+  config_rollback: 'restoring the config and restarting',
 };
 
 /** What the owner reads when the memory store refuses to drop a statement of a lesson. */

@@ -6,6 +6,12 @@ import {
   adminRequestSchema,
   adminResultSchema,
   backupRunParamsSchema,
+  CONFIG_HISTORY_ID,
+  CONFIG_MAX_CHANGES,
+  CONFIG_MAX_YAML,
+  configApplyParamsSchema,
+  configHistorySchema,
+  configRollbackParamsSchema,
   EPOCH_ID_MAX,
   PERSONA_FILE_NAME,
   PERSONA_HISTORY_ID,
@@ -84,7 +90,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.16.0', () => {
+  it('copies contract 2.17.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -114,8 +120,47 @@ describe('admin contract mirror', () => {
       'turn-stats.schema.json',
       'activity-log-stats.schema.json',
       'mind-export.schema.json',
+      'config-apply-params.schema.json',
+      'config-rollback-params.schema.json',
+      'config-history.schema.json',
+      'config-view.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.16.0');
+      expect(load(f)['x-contract-version']).toBe('2.17.0');
+  });
+
+  it('mirrors the config actions, their params, the history and the result fields', () => {
+    for (const a of ['config_apply', 'config_rollback'])
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    for (const c of ['invalid_config', 'read_only_key', 'secret_value', 'stale', 'rolled_back'])
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    const result = load('admin-result.schema.json');
+    expect(prop(result, 'paths').items?.type).toBe('string');
+    expect(prop(result, 'deprecations').items?.type).toBe('string');
+
+    const apply = load('config-apply-params.schema.json');
+    expectSameShape(apply, configApplyParamsSchema);
+    expect(prop(apply, 'base').pattern).toBe('^[0-9a-f]{64}$');
+    expect(prop(apply, 'changes').maxItems).toBe(CONFIG_MAX_CHANGES);
+    expect(prop(apply, 'yaml').maxLength).toBe(CONFIG_MAX_YAML);
+    expect(prop(apply, 'note').maxLength).toBe(200);
+    const base = 'a'.repeat(64);
+    const ok = (p: unknown) => configApplyParamsSchema.safeParse(p).success;
+    expect(ok({ base, changes: [{ path: ['a', 0, 'b'], value: { x: 1 } }] })).toBe(true);
+    expect(ok({ base, changes: [{ path: ['a'], remove: true }] })).toBe(true);
+    expect(ok({ base, yaml: 'a: 1\n' })).toBe(true);
+    expect(ok({ base })).toBe(false);
+    expect(ok({ base, yaml: 'a: 1\n', changes: [{ path: ['a'], value: 1 }] })).toBe(false);
+    expect(ok({ base, changes: [{ path: Array(13).fill('a'), value: 1 }] })).toBe(false);
+
+    const rollback = load('config-rollback-params.schema.json');
+    expectSameShape(rollback, configRollbackParamsSchema);
+    expect(prop(rollback, 'historyId').pattern).toBe(CONFIG_HISTORY_ID.source);
+
+    const history = load('config-history.schema.json');
+    expectSameShape(history, configHistorySchema);
+    const version = prop(history, 'versions').items ?? {};
+    expectSameShape(version, configHistorySchema.shape.versions.element);
+    expect(prop(version, 'id').pattern).toBe(CONFIG_HISTORY_ID.source);
   });
 
   it('mirrors the promise actions, their params and result codes', () => {

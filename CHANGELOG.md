@@ -10,6 +10,7 @@ supports (`yukiContract` in `package.json`).
 ### Added
 
 - Backup: **Check now** and **Test restore** beside **Back up now** (with a restic target): the server runs the repository check or the restore test in the background, one backup step at a time, and the page follows it until its result shows. Needs yuki-core with contract 2.16.0.
+- Settings: a new page under Operations edits the daemon's config from the web. The form is generated from the config's schema, one card per section, with each key's meaning, current value, default and bounds; a YAML tab edits the whole file. Search over keys and meanings, a filter for edited keys or keys that differ from their default, a diff before every apply (key, old → new, or the file's diff), an optional note, and the authenticator step-up. The History tab lists the saved versions with the keys each change touched, compare with live and rollback. Keys that could lock you out or move the install are read-only ("change on the server"), and environment variables are shown by name as set or missing, never with a value. Every apply restarts Yuki; the request is followed to its end, and a config that keeps Yuki down is rolled back by the server automatically. Needs yuki-core with contract 2.17.0; an older core shows "Not available".
 
 ## [0.10.2] - 2026-12-21
 

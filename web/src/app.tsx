@@ -21,6 +21,7 @@ import { PersonaPage } from './pages/persona';
 import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
 import { SearchPage } from './pages/search';
+import { SettingsPage } from './pages/settings';
 import { SetupPage } from './pages/setup';
 import { UpdatePage } from './pages/update';
 import { VoicelabPage } from './pages/voicelab';
@@ -89,6 +90,7 @@ export function App() {
         />
         <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="voicelab" element={<VoicelabPage />} />
         <Route path="voicelab/runs/:id" element={<VoicelabRunPage />} />
         <Route path="account" element={<AccountPage />} />

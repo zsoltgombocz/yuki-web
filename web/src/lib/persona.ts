@@ -85,6 +85,10 @@ export const adminResultSchema = z.object({
   steps: z.array(z.object({ name: z.string(), ok: z.boolean() })).optional(),
   doctor: z.object({ passed: z.number(), failed: z.array(z.string()) }).optional(),
   rolledBack: z.boolean().optional(),
+  /** config_apply / config_rollback: the keys that changed (never values). */
+  paths: z.array(z.string()).optional(),
+  /** config_apply / config_rollback: old keys the new file still uses. */
+  deprecations: z.array(z.string()).optional(),
   voicelab: z
     .object({
       turns: z.number().optional(),
@@ -123,6 +127,8 @@ export const adminRequestSchema = z.object({
     variants: z.array(z.string()).optional(),
     name: z.string().optional(),
     epochId: z.string().optional(),
+    keys: z.array(z.string()).optional(),
+    wholeFile: z.boolean().optional(),
   }),
   result: adminResultSchema.nullable(),
   resultError: z.object({ code: z.string(), message: z.string() }).nullable(),

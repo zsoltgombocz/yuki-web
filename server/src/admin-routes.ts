@@ -5,6 +5,8 @@ import {
   ADMIN_MAX_PARAMS_BYTES,
   ADMIN_REQUEST_ID,
   backupRunParamsSchema,
+  configApplyParamsSchema,
+  configRollbackParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
@@ -62,6 +64,13 @@ const MEMORY_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const MEMORIES_NOT_CONFIGURED_MESSAGE =
   'Reverting memories from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A config request without a result older than this no longer blocks a new one (root expires it). */
+const CONFIG_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The config endpoints' answer when the admin directory is not configured. */
+export const CONFIG_NOT_CONFIGURED_MESSAGE =
+  'Editing the config from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** The release endpoints' answer when the admin directory is not configured. */
 export const ADMIN_NOT_CONFIGURED_MESSAGE =
   'Updates are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
@@ -102,7 +111,9 @@ export interface AdminRoutesDeps {
  * refresh and update requests, the voicelab runs and their ratings, the backup request (no
  * step-up: a backup changes nothing that is live), closing and dropping a promise (no step-up:
  * a dropped promise is archived, not deleted), reverting a memory to an older revision (no
- * step-up: the revert is a new revision, so nothing is lost), and the request status. The
+ * step-up: the revert is a new revision, so nothing is lost), the config editor's apply and
+ * rollback requests (TOTP step-up; every one restarts the daemon) and its history, and the
+ * request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -121,6 +132,14 @@ const rollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpC
 const updateBody = z.object({ tag: z.unknown().optional(), totpCode });
 const epochNewBody = z.object({ name: z.unknown(), totpCode });
 const epochRevertBody = z.object({ epochId: z.unknown(), totpCode });
+const configApplyBody = z.object({
+  base: z.unknown(),
+  changes: z.unknown().optional(),
+  yaml: z.unknown().optional(),
+  note: z.string().optional(),
+  totpCode,
+});
+const configRollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpCode });
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 
 /** Status of a request as the UI shows it. */
@@ -144,6 +163,10 @@ export interface RequestView {
     name?: string;
     /** persona_epoch_revert: the epoch to revert. */
     epochId?: string;
+    /** config_apply: the changed keys (dotted; never the values). */
+    keys?: string[];
+    /** config_apply: the whole file was sent (YAML mode). */
+    wholeFile?: boolean;
   };
   result: AdminResult | null;
   resultError: { code: string; message: string } | null;
@@ -160,7 +183,16 @@ const summarySchema = z.object({
   variants: z.array(z.string()).optional(),
   name: z.string().optional(),
   epochId: z.string().optional(),
+  changes: z.array(z.object({ path: z.array(z.union([z.string(), z.number()])) })).optional(),
+  yaml: z.string().optional(),
 });
+
+/** A config key path as text: `slowloop.backup.targets[0].name`. */
+function formatKeyPath(path: readonly (string | number)[]): string {
+  return path
+    .map((k, i) => (typeof k === 'number' ? `[${String(k)}]` : i === 0 ? k : `.${k}`))
+    .join('');
+}
 
 function summarize(params: string): RequestView['summary'] {
   let json: unknown;
@@ -182,6 +214,10 @@ function summarize(params: string): RequestView['summary'] {
     ...(p.data.variants !== undefined ? { variants: p.data.variants } : {}),
     ...(p.data.name !== undefined ? { name: p.data.name } : {}),
     ...(p.data.epochId !== undefined ? { epochId: p.data.epochId } : {}),
+    ...(p.data.changes !== undefined
+      ? { keys: p.data.changes.map((c) => formatKeyPath(c.path)) }
+      : {}),
+    ...(p.data.yaml !== undefined ? { wholeFile: true } : {}),
   };
 }
 
@@ -692,6 +728,153 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** Whether a config apply or rollback is still waiting for root (root restarts the daemon). */
+  const configWaiting = async (): Promise<boolean> => {
+    const pending = [
+      ...requests.listByAction('config_apply', 10),
+      ...requests.listByAction('config_rollback', 10),
+    ];
+    for (const r of pending) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > CONFIG_BUSY_MAX_AGE_MS) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && (result.value === null || result.value.status === 'running')) return true;
+    }
+    return false;
+  };
+
+  const refuseBusy = (res: ServerResponse, meta: ClientMeta, action: AdminAction): void => {
+    auditRefused(meta, action, '(busy)');
+    sendError(
+      res,
+      409,
+      'busy',
+      'A config change is already waiting for the server. Wait for its result before sending another.',
+    );
+  };
+
+  const config = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    const historyMatch = /^GET \/admin\/config\/history\/([^/]+)$/.exec(route);
+    if (
+      route !== 'GET /admin/config/history' &&
+      route !== 'POST /admin/config/apply' &&
+      route !== 'POST /admin/config/rollback' &&
+      historyMatch === null
+    )
+      return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', CONFIG_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+
+    if (route === 'GET /admin/config/history') {
+      const index = await files.readConfigHistoryIndex();
+      if (!index.ok) {
+        sendError(res, fsErrorStatus(index.error), index.error.code, index.error.message);
+        return true;
+      }
+      sendJson(res, 200, index.value);
+      return true;
+    }
+
+    if (historyMatch !== null) {
+      let id: string;
+      try {
+        id = decodeURIComponent(historyMatch[1] ?? '');
+      } catch {
+        sendError(res, 400, 'bad_id', 'Not a config history id.');
+        return true;
+      }
+      const version = await files.readConfigHistoryVersion(id);
+      if (!version.ok) {
+        sendError(res, fsErrorStatus(version.error), version.error.code, version.error.message);
+        return true;
+      }
+      sendJson(res, 200, version.value);
+      return true;
+    }
+
+    if (route === 'POST /admin/config/apply') {
+      const body = await readJsonBody(req, configApplyBody, ADMIN_MAX_PARAMS_BYTES + 64 * 1024);
+      if (!body.ok) {
+        sendError(res, body.error.status, 'bad_request', body.error.message);
+        return true;
+      }
+      const note = body.value.note?.trim();
+      const parsed = configApplyParamsSchema.safeParse({
+        base: body.value.base,
+        ...(body.value.changes !== undefined ? { changes: body.value.changes } : {}),
+        ...(body.value.yaml !== undefined ? { yaml: body.value.yaml } : {}),
+        ...(note !== undefined && note !== '' ? { note } : {}),
+      });
+      if (!parsed.success) {
+        auditRefused(meta, 'config_apply', '(invalid_params)');
+        sendError(res, 400, 'invalid_params', issuesText(parsed.error));
+        return true;
+      }
+      const params = parsed.data;
+      if (await configWaiting()) {
+        refuseBusy(res, meta, 'config_apply');
+        return true;
+      }
+      // Root checks `base` against the live file (stale), validates the result with the daemon's
+      // own loader and refuses read-only keys and secret-looking values.
+      createRequest(
+        res,
+        meta,
+        'config_apply',
+        params,
+        body.value.totpCode,
+        params.changes !== undefined
+          ? `(${String(params.changes.length)} changes)`
+          : '(whole file)',
+      );
+      return true;
+    }
+
+    // POST /admin/config/rollback
+    const body = await readJsonBody(req, configRollbackBody);
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = configRollbackParamsSchema.safeParse({
+      historyId: body.value.historyId,
+      base: body.value.base,
+    });
+    if (!parsed.success) {
+      auditRefused(meta, 'config_rollback', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', issuesText(parsed.error));
+      return true;
+    }
+    const params = parsed.data;
+    const version = await files.readConfigHistoryVersion(params.historyId);
+    if (!version.ok) {
+      sendError(res, fsErrorStatus(version.error), version.error.code, version.error.message);
+      return true;
+    }
+    if (await configWaiting()) {
+      refuseBusy(res, meta, 'config_rollback');
+      return true;
+    }
+    createRequest(
+      res,
+      meta,
+      'config_rollback',
+      params,
+      body.value.totpCode,
+      `to ${params.historyId}`,
+    );
+    return true;
+  };
+
   const persona = async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -911,6 +1094,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await backup(req, res, route, meta)) return;
       if (await promises(req, res, route, meta)) return;
       if (await memories(req, res, route, meta)) return;
+      if (await config(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -953,6 +1137,10 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/promises/close' ||
         p === '/admin/promises/drop' ||
         p === '/admin/memories/revert' ||
+        p === '/admin/config/apply' ||
+        p === '/admin/config/rollback' ||
+        p === '/admin/config/history' ||
+        p.startsWith('/admin/config/history/') ||
         p === '/admin/requests' ||
         p.startsWith('/admin/requests/');
       if (known) sendError(res, 405, 'method_not_allowed', 'method not allowed');

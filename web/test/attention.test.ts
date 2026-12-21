@@ -225,7 +225,10 @@ describe('navigation', () => {
     expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ['Live', ['Overview', 'Activity', 'Runs', 'Heartbeats', 'Mind']],
       ['Memory & people', ['Promises', 'People', 'Memory']],
-      ['Operations', ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Export']],
+      [
+        'Operations',
+        ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Settings', 'Export'],
+      ],
       ['Persona', ['Persona', 'Voicelab']],
     ]);
     expect(navPages().some((p) => p.label === 'People')).toBe(true);

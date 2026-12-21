@@ -143,7 +143,7 @@ the sidebar footer. On a phone a bottom bar holds Overview, Activity, Runs and M
 the full menu.
 
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
-voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
+config apply and rollback, voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
 (or "Use a recovery code"), then a status line that follows the request to its end ("Waiting for
 the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert and backup
 requests, which need no code, show the same status line.
@@ -167,6 +167,7 @@ requests, which need no code, show the same status line.
 | Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
 | Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
 | Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
+| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history        |
 | Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
 | Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                      |
 
@@ -286,6 +287,31 @@ every 10 seconds, for up to 15 minutes, until the last run changes; the backup's
 appear in the activity log. Restoring is done on the server on purpose (`sudo yukictl backup
 status` shows the details there). A core older than contract 2.10.0 answers 503 and the page says
 so.
+
+## Settings
+
+The Settings page edits yuki-core's config file (`GET /api/v1/config`, contract 2.17.0). The core
+sends the file's text and hash, the parsed config with defaults, its JSON Schema, each key's
+meaning (from the example config's comments), the keys the web may not change, and which
+environment variables are set (names only, never a value). The **Form** tab is generated from the
+schema: a card per top-level section, and per key its meaning, current value, default, bounds and a
+control by type (switch, choice, number, text; a `cron` key shows a short reading such as "every
+day at 03:30"). Lists and maps (backup targets, channels, model roles by name) are shown as JSON
+and edited in the YAML tab. Read-only keys (`paths.*`, `web.*`, the API's host, port and token,
+`owner.person_id`, and every `*_env` key) are disabled with "change on the server"; a `*_env` key
+shows its variable with a set or missing badge. A search box finds keys by path or meaning and a
+filter shows only edited keys or keys that differ from their default.
+
+**Review** lists every edit as key, old → new; **Apply** asks for an authenticator code and files a
+`config_apply` request with the changes (typed: numbers as numbers, booleans as booleans) and the
+hash of the file they were made against. The **YAML** tab sends the whole file instead, after its
+diff. Root refuses a stale hash, a config the daemon's own loader rejects (with each problem),
+read-only keys and values that look like secrets; otherwise it saves the current file, installs
+the new one, restarts the daemon and waits for it, so a request takes up to a minute or two. If
+the daemon does not come back, root restores the previous file and the result says so. The
+**History** tab lists the saved versions (`<admin_dir>/config-history`) with the keys each change
+touched and its note, compares one with the live file and rolls back to it (`config_rollback`,
+authenticator code). While a config request waits for root, another one is refused as busy.
 
 ## Promises
 
