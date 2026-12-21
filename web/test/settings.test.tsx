@@ -33,6 +33,8 @@ const READ_ONLY = [
   'observability.api.token_env',
   'web.*',
   'owner.person_id',
+  'llm.base_url',
+  'slowloop.backup.targets.*.repository',
   '*_env',
 ];
 
@@ -284,6 +286,11 @@ describe('read-only keys', () => {
     expect(isReadOnlyKey(['discord', 'token_env'], READ_ONLY)).toBe(true);
     expect(isReadOnlyKey(['tools', 'web_search', 'api_key_env'], READ_ONLY)).toBe(true);
     expect(isReadOnlyKey(['llm', 'environment'], READ_ONLY)).toBe(false);
+    expect(isReadOnlyKey(['llm', 'base_url'], READ_ONLY)).toBe(true);
+    expect(isReadOnlyKey(['slowloop', 'backup', 'targets', '0', 'repository'], READ_ONLY)).toBe(
+      true,
+    );
+    expect(isReadOnlyKey(['slowloop', 'backup', 'targets', '0', 'name'], READ_ONLY)).toBe(false);
     expect(field('discord.token_env')).toMatchObject({ readOnly: true, envKey: true });
     expect(field('web.port').readOnly).toBe(true);
     expect(field('discord.enabled').readOnly).toBe(false);

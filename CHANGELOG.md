@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings: a read-only pattern with `*` in the middle (a restic target's `repository`) is shown as read-only too, matching what the server refuses.
+
 ### Added
 
 - Settings edits lists and channels in the form, no longer only in the YAML tab. A list of texts (the DM `allowlist` and `redirect_lines`, the content filter's `deflections`, a channel's `audience` and `aliases`) is a text area with one item per line, each line checked against the schema (Discord ids, person ids, length, how many lines). `discord.channels` has its own editor: a card per channel with all its keys (id, name, visibility and audience, `require_mention`, `persona_mode`, the `conversation` and `proactive` limits) with their meanings, defaults and bounds, **Remove** and **Restore**, and **Add channel**, which starts from the defaults and writes only the id and what you change. The form checks the loader's rules before sending: a private channel needs an audience, and a public channel needs `output_guard.ngram: true` while Discord is on; a broken rule shows on its channel and in the review, and blocks Apply. Channel edits are sent key by key at the channel's index, so the rest of the file and its comments stay as they were. `discord.presence` and `output_guard.semantic` are edited as switches and numbers with their bounds. A text key with a pattern or length in the schema (such as `discord.dm.redirect_channel_id`) is checked as you type.

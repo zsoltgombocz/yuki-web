@@ -174,11 +174,13 @@ export function isReadOnlyKey(path: readonly string[], patterns: readonly string
       return suffix !== '' && path.some((k) => k.endsWith(suffix));
     }
     const parts = pattern.split('.');
+    // `*` is any one key, also in the middle (`slowloop.backup.targets.*.repository`).
+    const same = (p: string, i: number): boolean => p === '*' || path[i] === p;
     if (parts.at(-1) === '*') {
       const prefix = parts.slice(0, -1);
-      return path.length > prefix.length && prefix.every((p, i) => path[i] === p);
+      return path.length > prefix.length && prefix.every(same);
     }
-    return path.length >= parts.length && parts.every((p, i) => path[i] === p);
+    return path.length >= parts.length && parts.every(same);
   });
 }
 
