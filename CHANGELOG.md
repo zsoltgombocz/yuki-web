@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
 ### Added
 
 - Backup: **Check now** and **Test restore** beside **Back up now** (with a restic target): the server runs the repository check or the restore test in the background, one backup step at a time, and the page follows it until its result shows. Needs yuki-core with contract 2.16.0.
@@ -506,7 +508,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.9.0...v0.10.0
