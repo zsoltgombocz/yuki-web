@@ -18,9 +18,11 @@ import {
   edgeKey,
   edgeSize,
   formatScore,
+  GRAPH_LABELS,
   GRAPH_SIZING,
   hoverCardPosition,
   initialOf,
+  itchiest,
   labelText,
   MIND_BACKGROUND,
   MIND_LABELS,
@@ -88,6 +90,13 @@ export interface Highlights {
 export const PULSE_MS = 4000;
 /** How long a new link glows. */
 const EDGE_GLOW_MS = 3000;
+
+/**
+ * The order sigma draws in, back to front. Labels have their own layer between the links and the
+ * nodes: a label's dark plate crosses links but never covers a node (neither its own nor a
+ * neighbour's). The hovered and the selected node, with their label and pill, come on top.
+ */
+const DEPTH_LAYERS = ['edges', 'labels', 'nodes', 'topEdges', 'topNodes'] as const;
 
 /** How each kind of link is drawn: its colour and whether it ends in an arrow. */
 const EDGE_STYLES: Record<string, { color: string; head: 'arrow' | 'none' }> = {
@@ -205,6 +214,8 @@ export function MindGraph(props: MindGraphProps) {
   const graphRef = useRef<Graph | null>(null);
   const stageRef = useRef<Stage | null>(null);
   const selectedRef = useRef<string | null>(selectedId);
+  /** The itchiest open curiosities, whose labels are always drawn. */
+  const itchiestRef = useRef<ReadonlySet<string>>(new Set());
   const hoveredRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
   const clockRef = useRef(clock);
@@ -234,6 +245,7 @@ export function MindGraph(props: MindGraphProps) {
     try {
       sigma = new Sigma(graph, el, {
         primitives: {
+          depthLayers: [...DEPTH_LAYERS],
           nodes: {
             shapes: [sdfCircle(), sdfSquare({ cornerRadius: 0.25 }), sdfTriangle(), sdfDiamond()],
           },
@@ -248,6 +260,8 @@ export function MindGraph(props: MindGraphProps) {
             DEFAULT_STYLES.nodes,
             {
               shape: { attribute: 'shape', defaultValue: 'circle' },
+              // Labels sit under every node (see DEPTH_LAYERS); the hovered one stays on top.
+              labelDepth: { whenState: 'isHovered', then: 'topNodes', else: 'labels' },
               labelColor: MIND_LABELS.text,
               labelSize: MIND_LABELS.size,
               labelBackgroundColor: MIND_LABELS.background,
@@ -272,11 +286,12 @@ export function MindGraph(props: MindGraphProps) {
         },
         settings: {
           ...GRAPH_SIZING,
+          // Only nodes large enough on screen (or zoomed in), thinned by the label grid, plus the
+          // hovered, selected, glowing and itchiest ones (see GRAPH_LABELS).
+          ...GRAPH_LABELS,
           renderEdgeLabels: false,
           enableEdgeEvents: false,
           enableNodeDrag: true,
-          // Labels keep sigma's defaults: only nodes large enough on screen (or zoomed in), thinned
-          // by its label grid, plus the hovered, selected and glowing ones.
           hideEdgesOnMove: false,
           minCameraRatio: 0.05,
           maxCameraRatio: 20,
@@ -285,6 +300,8 @@ export function MindGraph(props: MindGraphProps) {
           const a = attrs as Partial<NodeAttrs>;
           const out: Partial<NodeDisplayData> = {};
           const pulse = a.pulse ?? 0;
+          // Where to start: the itchiest open questions are always named.
+          if (itchiestRef.current.has(key)) out.labelVisibility = 'visible';
           if (pulse > 0) {
             out.size = data.size * (1 + 0.5 * pulse);
             out.color = mixColor('#ffffff', data.color, 0.45 * pulse);
@@ -296,6 +313,8 @@ export function MindGraph(props: MindGraphProps) {
             const near = key === focus || graph.areNeighbors(key, focus);
             if (key === focus) {
               out.labelVisibility = 'visible';
+              out.depth = 'topNodes';
+              out.labelDepth = 'topNodes';
               // The selected node keeps the same dark pill as a hovered one.
               out.backdropVisibility = 'visible';
               out.zIndex = 3;
@@ -752,6 +771,10 @@ export function MindGraph(props: MindGraphProps) {
           anchor: n.personId === null ? null : personNodeKey(n.personId),
         });
     }
+    const top = itchiest(view.nodes);
+    const topChanged =
+      top.length !== itchiestRef.current.size || top.some((id) => !itchiestRef.current.has(id));
+    itchiestRef.current = new Set(top);
     const links = view.edges.map((e) => ({ from: e.from, to: e.to }));
     const newPeople = view.people.map((p) => personNodeKey(p.id)).filter((k) => !graph.hasNode(k));
     // The nodes that stay, where they are now. With none (a first load, or a filter that swapped
@@ -840,7 +863,9 @@ export function MindGraph(props: MindGraphProps) {
     });
 
     if (changed.topology) stageRef.current?.relayout(fresh);
-    sigmaRef.current?.scheduleRender();
+    // A new itchiest node may not have changed itself: run the reducers again for every node.
+    if (topChanged) sigmaRef.current?.refresh({ skipIndexation: true });
+    else sigmaRef.current?.scheduleRender();
   }, [view, now]);
 
   // The fit-to-screen button: frame every node, animated.
@@ -915,6 +940,7 @@ export function MindGraph(props: MindGraphProps) {
     return s;
   }, [focus, view]);
 
+  const topIds = useMemo(() => new Set(itchiest(view.nodes)), [view.nodes]);
   const active = new Set(floating.map((f) => f.nodeId));
   const glowing = [...highlights.nodes.entries()].filter(
     ([, start]) => clock.now() - start < PULSE_MS,
@@ -1061,6 +1087,12 @@ export function MindGraph(props: MindGraphProps) {
                 <span className="tabular-nums">
                   {typeStyle(hoveredNode.type).scoreLabel} {formatScore(hoveredNode.score)}
                 </span>
+                {topIds.has(hoveredNode.id) && (
+                  <>
+                    <span className="text-[#5d6378]">·</span>
+                    <span className="text-amber-300">among the itchiest</span>
+                  </>
+                )}
               </div>
               <p className="mt-1 line-clamp-4 text-sm break-words text-[#e6e8f0]">
                 {drawerText(hoveredNode).heading}

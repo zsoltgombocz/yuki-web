@@ -13,8 +13,11 @@ import {
   edgeKey,
   edgeSize,
   graphAt,
+  GRAPH_LABELS,
   GRAPH_SIZING,
   hoverCardPosition,
+  itchiest,
+  ITCHIEST_COUNT,
   inCompartment,
   initialOf,
   isMindUnsupported,
@@ -36,7 +39,11 @@ import {
   nodeDecor,
   nodeMatches,
   nodeSize,
+  nodeStrength,
   nodeVisual,
+  PULL_SCALE,
+  pullSize,
+  pullStrength,
   recency,
   relativeTime,
   replayTicks,
@@ -62,6 +69,9 @@ import {
   handleLayoutMessage,
   layoutLinkCount,
   layoutLinkWeight,
+  MAX_NODE_PX,
+  MIND_FORCES,
+  sizeMass,
 } from '../src/lib/mind-layout';
 import { parseMindSse } from '../src/lib/mind-stream';
 
@@ -520,16 +530,75 @@ describe('filters, compartments and looks', () => {
     expect(nodeSize(1)).toBeGreaterThan(nodeSize(0.5));
     expect(nodeSize(null)).toBeGreaterThan(nodeSize(0));
     expect(edgeSize(10)).toBeGreaterThan(edgeSize(1));
-    const fresh = nodeVisual({ type: 'curiosity', score: 0.5, lastTouchedAt: iso(60) }, now);
-    const old = nodeVisual(
-      { type: 'curiosity', score: 0.5, lastTouchedAt: iso(-60 * 24 * 30) },
-      now,
-    );
+    // A fresh curiosity at full itch shows its full colour; age and a lower itch fade it.
+    const fresh = nodeVisual({ type: 'curiosity', score: 1, lastTouchedAt: iso(60) }, now);
+    const old = nodeVisual({ type: 'curiosity', score: 1, lastTouchedAt: iso(-60 * 24 * 30) }, now);
     expect(fresh.color).toBe('#f5b83d');
     expect(old.color).not.toBe(fresh.color);
     expect(fresh.shape).toBe('circle');
     expect(seedPosition('n1')).toEqual(seedPosition('n1'));
     expect(seedPosition('n1')).not.toEqual(seedPosition('n2'));
+  });
+
+  it('shows the itch at a glance: size and brightness by score, dimmed a little by age', () => {
+    const now = Date.parse(iso(60));
+    const longAgo = iso(-60 * 24 * 365);
+    // Size grows linearly from 4 px to 18 px over the whole score range.
+    expect(pullSize(0)).toBe(PULL_SCALE.minSize);
+    expect(pullSize(1)).toBe(PULL_SCALE.maxSize);
+    expect(pullSize(0.4)).toBeCloseTo(9.6);
+    expect(pullSize(1) / pullSize(0.1)).toBeGreaterThan(3);
+    expect(pullSize(2)).toBe(pullSize(1));
+    expect(pullSize(-1)).toBe(pullSize(0));
+    expect(pullSize(null)).toBe(pullSize(PULL_SCALE.noScore));
+    // Brightness: itch 0.1 shows at about a third, itch 1 in full.
+    expect(pullStrength(0.1)).toBeCloseTo(0.35, 2);
+    expect(pullStrength(1)).toBe(1);
+    expect(pullStrength(Number.NaN)).toBe(pullStrength(null));
+    const c = (score: number | null, touched: string) =>
+      nodeStrength({ type: 'curiosity', score, lastTouchedAt: touched }, now);
+    expect(c(1, iso(60))).toBeCloseTo(1);
+    expect(c(1, longAgo)).toBeCloseTo(PULL_SCALE.ageFloor);
+    expect(c(0.1, iso(60))).toBeCloseTo(0.35, 2);
+    // An itchy old question stays far brighter than a faint fresh one.
+    expect(c(1, longAgo)).toBeGreaterThan(2 * c(0.1, iso(60)));
+    expect(c(0.1, longAgo)).toBeLessThan(c(0.1, iso(60)));
+    // Opinions (confidence) and habits (strength) use the same scale.
+    const opinion = nodeVisual({ type: 'opinion', score: 0.2, lastTouchedAt: iso(60) }, now);
+    expect(opinion.size).toBeCloseTo(pullSize(0.2));
+    expect(nodeVisual({ type: 'habit', score: 1, lastTouchedAt: iso(60) }, now).size).toBe(18);
+    // Notes, projects and sparks keep their own small size and fade by age only.
+    const note = nodeVisual({ type: 'note', score: null, lastTouchedAt: iso(60) }, now);
+    expect(note.size).toBeCloseTo(nodeSize(null) * typeStyle('note').scale);
+    expect(note.color).toBe(typeStyle('note').color);
+    expect(nodeStrength({ type: 'project', score: 0, lastTouchedAt: longAgo }, now)).toBeCloseTo(
+      0.5,
+    );
+    // The faded colour sits between the stage and the type colour.
+    const faint = nodeVisual({ type: 'curiosity', score: 0.1, lastTouchedAt: iso(60) }, now);
+    expect(faint.color).toBe(mixColor('#f5b83d', MIND_BACKGROUND, pullStrength(0.1)));
+  });
+
+  it('names the three itchiest open curiosities: where to start', () => {
+    const c = (id: string, score: number | null, over: Partial<MindNode> = {}) =>
+      node({ id, score, ...over });
+    const nodes = [
+      c('low', 0.2),
+      c('top', 0.95),
+      c('answered', 0.99, { status: 'answered' }),
+      c('dropped', 0.98, { status: 'dropped' }),
+      c('opinion', 1, { type: 'opinion' }),
+      c('none', null),
+      c('mid-old', 0.7, { lastTouchedAt: iso(1) }),
+      c('mid-new', 0.7, { lastTouchedAt: iso(2) }),
+      c('next', 0.6),
+    ];
+    expect(ITCHIEST_COUNT).toBe(3);
+    expect(itchiest(nodes)).toEqual(['top', 'mid-new', 'mid-old']);
+    expect(itchiest(nodes, 1)).toEqual(['top']);
+    expect(itchiest(nodes, 0)).toEqual([]);
+    expect(itchiest([c('only', 0.1)])).toEqual(['only']);
+    expect(itchiest([])).toEqual([]);
   });
 
   it('sorts the list by any column', () => {
@@ -626,6 +695,22 @@ describe('the stage and the camera', () => {
       expect(nodeSize(s)).toBeGreaterThan(3);
       expect(nodeSize(s)).toBeLessThanOrEqual(16);
     }
+  });
+
+  it('names only the biggest node of each wide area at the default zoom', () => {
+    // Labels are up to about 200 px wide: the grid cells are wide and small nodes wait for a zoom.
+    expect(GRAPH_LABELS.labelGridCellSize).toBeGreaterThanOrEqual(150);
+    expect(GRAPH_LABELS.labelRenderedSizeThreshold).toBeGreaterThan(pullSize(0.1));
+    expect(GRAPH_LABELS.labelRenderedSizeThreshold).toBeLessThan(pullSize(0.5));
+  });
+
+  it('gives the layout room: strong repulsion, and more mass for bigger nodes', () => {
+    expect(MIND_FORCES.scalingRatio).toBeGreaterThanOrEqual(100);
+    expect(sizeMass(MAX_NODE_PX)).toBe(1 + MIND_FORCES.sizeMass);
+    expect(sizeMass(MAX_NODE_PX * 3)).toBe(sizeMass(MAX_NODE_PX));
+    expect(sizeMass(4)).toBeLessThan(sizeMass(12));
+    expect(sizeMass(0)).toBe(1);
+    expect(sizeMass(Number.NaN)).toBe(1);
   });
 
   it('keeps the stage colour fixed, apart from any theme', () => {

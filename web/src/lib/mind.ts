@@ -649,6 +649,12 @@ export interface TypeStyle {
   label: string;
   /** What its score means. */
   scoreLabel: string;
+  /**
+   * Whether the score says how strongly the node pulls at her (itch, confidence, strength): such
+   * nodes are sized and brightened by it on the wide {@link PULL_SCALE}. Other types keep the
+   * narrow {@link nodeSize} and fade with age only.
+   */
+  pull: boolean;
 }
 
 /** The look of each node type, made for the dark stage. */
@@ -660,6 +666,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 1,
     label: 'Curiosity',
     scoreLabel: 'itch',
+    pull: true,
   },
   opinion: {
     color: '#9b8cff',
@@ -668,6 +675,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 1,
     label: 'Opinion',
     scoreLabel: 'confidence',
+    pull: true,
   },
   project: {
     color: '#4fd1e8',
@@ -676,6 +684,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 0.9,
     label: 'Project',
     scoreLabel: 'score',
+    pull: false,
   },
   habit: {
     color: '#4ade80',
@@ -684,6 +693,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 1,
     label: 'Habit',
     scoreLabel: 'strength',
+    pull: true,
   },
   spark: {
     color: '#f472b6',
@@ -692,6 +702,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 1,
     label: 'Spark',
     scoreLabel: 'score',
+    pull: false,
   },
   note: {
     color: '#94a3b8',
@@ -700,6 +711,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     scale: 0.65,
     label: 'Note',
     scoreLabel: 'score',
+    pull: false,
   },
 };
 
@@ -806,10 +818,15 @@ export function typeStyle(type: string): TypeStyle {
 /** How a node's freshness fades: fully bright when just touched, half after about 5 days. */
 const FADE_MS = 7 * 86_400_000;
 
+/** How fresh a node is: 1 when just touched, falling toward 0 over weeks untouched. */
+export function freshness(lastTouchedAt: string, now: number): number {
+  const age = Math.max(0, now - ms(lastTouchedAt));
+  return Math.exp(-age / FADE_MS);
+}
+
 /** Brightness from 0.5 (long untouched) to 1 (touched now). */
 export function recency(lastTouchedAt: string, now: number): number {
-  const age = Math.max(0, now - ms(lastTouchedAt));
-  return 0.5 + 0.5 * Math.exp(-age / FADE_MS);
+  return 0.5 + 0.5 * freshness(lastTouchedAt, now);
 }
 
 /** Mixes two `#rrggbb` colours: `t` = 1 gives `a`, 0 gives `b`. */
@@ -834,6 +851,81 @@ export function nodeSize(score: number | null): number {
 }
 
 /**
+ * How a score that means "how strongly it pulls" (a curiosity's itch, an opinion's confidence, a
+ * habit's strength) shows on the graph, so the itchiest nodes stand out at a glance.
+ *
+ * - Size: the radius in screen pixels grows linearly from `minSize` (score 0) to `maxSize`
+ *   (score 1): itch 0.4 is about 10 px, itch 1 is 18 px.
+ * - Strength: how much of the type's colour shows over the dark stage, from `minStrength` at
+ *   score 0 to 1 at score 1 (itch 0.1 shows at about 35 %).
+ * - Age: a node long untouched keeps `ageFloor` of that strength (a fresh one all of it), so an
+ *   itchy old question stays clearly visible (75 %) while a faint fresh one stays faint.
+ * - A node without a score sits at `noScore`.
+ */
+export const PULL_SCALE = {
+  minSize: 4,
+  maxSize: 18,
+  minStrength: 0.28,
+  ageFloor: 0.75,
+  noScore: 0.35,
+} as const;
+
+/** A score clamped to 0–1; a missing score is {@link PULL_SCALE} `noScore`. */
+function unitScore(score: number | null): number {
+  if (score === null || !Number.isFinite(score)) return PULL_SCALE.noScore;
+  return Math.max(0, Math.min(1, score));
+}
+
+/** The radius in screen pixels of a node whose score is how strongly it pulls (see {@link PULL_SCALE}). */
+export function pullSize(score: number | null): number {
+  return PULL_SCALE.minSize + (PULL_SCALE.maxSize - PULL_SCALE.minSize) * unitScore(score);
+}
+
+/** How strongly (0–1) a pulling node's colour shows, before its age (see {@link PULL_SCALE}). */
+export function pullStrength(score: number | null): number {
+  return PULL_SCALE.minStrength + (1 - PULL_SCALE.minStrength) * unitScore(score);
+}
+
+/**
+ * How much of a node's type colour shows over the stage (1 = full colour, toward 0 = faded into
+ * the background). A node whose score means how strongly it pulls: `pullStrength(score) ×
+ * (ageFloor + (1 − ageFloor) × freshness)`, so the score decides first and age dims it at most
+ * by a quarter. Any other node: {@link recency} (0.5 to 1 by age), as before.
+ */
+export function nodeStrength(
+  n: Pick<MindNode, 'type' | 'score' | 'lastTouchedAt'>,
+  now: number,
+): number {
+  if (!typeStyle(n.type).pull) return recency(n.lastTouchedAt, now);
+  const age = PULL_SCALE.ageFloor + (1 - PULL_SCALE.ageFloor) * freshness(n.lastTouchedAt, now);
+  return pullStrength(n.score) * age;
+}
+
+/** How many of the itchiest open curiosities always show their label. */
+export const ITCHIEST_COUNT = 3;
+
+/**
+ * The ids of the itchiest open curiosities, itchiest first (ties: the more recently touched, then
+ * the id): where to start. Their labels are always drawn, even where the label grid would hide
+ * them. Curiosities without an itch are left out.
+ */
+export function itchiest(
+  nodes: readonly Pick<MindNode, 'id' | 'type' | 'status' | 'score' | 'lastTouchedAt'>[],
+  count = ITCHIEST_COUNT,
+): string[] {
+  return nodes
+    .filter((n) => n.type === 'curiosity' && n.status === 'open' && n.score !== null)
+    .sort(
+      (a, b) =>
+        (b.score ?? 0) - (a.score ?? 0) ||
+        ms(b.lastTouchedAt) - ms(a.lastTouchedAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    .slice(0, Math.max(0, count))
+    .map((n) => n.id);
+}
+
+/**
  * How sigma sizes and frames the graph. Node sizes are screen pixels and the default view frames
  * the nodes themselves (not only their centres). Sigma's own default measures sizes in graph
  * units: with a single node the graph is one unit wide, so a node of size 12 was twelve times the
@@ -848,6 +940,20 @@ export const GRAPH_SIZING = {
   stagePadding: 56,
 } as const;
 
+/**
+ * Which labels sigma draws at a given zoom. Its label grid splits the screen into cells of
+ * `labelGridCellSize` pixels and draws the label of the biggest node in each (more as you zoom
+ * in); a node smaller on screen than `labelRenderedSizeThreshold` pixels gets no label until a
+ * zoom makes it big enough. Labels are long (up to 32 characters, about 200 px), so the cells are
+ * wide and small nodes wait for a zoom: at the default zoom only the biggest node of each area is
+ * named. The hovered, the selected, the glowing and the itchiest nodes always show their label.
+ */
+export const GRAPH_LABELS = {
+  labelGridCellSize: 180,
+  labelRenderedSizeThreshold: 8,
+  labelDensity: 1,
+} as const;
+
 /** A link's thickness: thicker the more it was used. */
 export function edgeSize(uses: number): number {
   return 0.6 + 1.1 * Math.log2(1 + Math.max(0, uses));
@@ -860,15 +966,19 @@ export interface NodeVisual {
   shape: TypeStyle['shape'];
 }
 
-/** Colour by type, size by score, brightness by how recently it was touched. */
+/**
+ * Colour by type; size and brightness by how strongly it pulls (itch, confidence, strength) and
+ * how recently it was touched (see {@link nodeStrength}); other types by size of score and age.
+ */
 export function nodeVisual(
   n: Pick<MindNode, 'type' | 'score' | 'lastTouchedAt'>,
   now: number,
 ): NodeVisual {
   const style = typeStyle(n.type);
+  const size = style.pull ? pullSize(n.score) : nodeSize(n.score);
   return {
-    color: mixColor(style.color, MIND_BACKGROUND, recency(n.lastTouchedAt, now)),
-    size: nodeSize(n.score) * style.scale,
+    color: mixColor(style.color, MIND_BACKGROUND, nodeStrength(n, now)),
+    size: size * style.scale,
     shape: style.shape,
   };
 }

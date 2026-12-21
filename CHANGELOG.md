@@ -15,6 +15,7 @@ supports (`yukiContract` in `package.json`).
 ### Changed
 
 - Contracts 2.20.0 (range stays ^2.10.0).
+- Mind graph is easier to read: itch shows at a glance (an itchy curiosity is drawn much bigger and brighter than a faint one; opinions by confidence and habits by strength the same way; long-untouched nodes dim only a little), the three itchiest open curiosities always show their name and the hover card says so, the layout spreads the nodes over the whole stage instead of a crowded knot in the middle, fewer names show at the default zoom (more appear as you zoom in) and a name's dark plate never covers a node, and a "What the marks mean" key in the legend explains colour, size and brightness, the dashed pink ring (private to someone), the soft glow (touched in the last hour), the halo (being worked on now), the check mark (answered), faint hollow nodes (dropped or archived) and the person ring.
 
 ## [0.12.0] - 2026-12-21
 

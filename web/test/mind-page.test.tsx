@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
-import { MindNodeDetailView } from '../src/components/mind-view';
+import { MindKey, MindLegend, MindNodeDetailView } from '../src/components/mind-view';
 import { mindKeys, type MindGraph, type MindNode } from '../src/lib/mind';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import { MindPage } from '../src/pages/mind';
@@ -189,5 +189,31 @@ describe('Mind page look', () => {
     // One recorded value: a single point and no history yet.
     expect(html).toContain('No history yet');
     expect(html).toContain('<circle');
+  });
+
+  it('explains every mark on the graph in a key behind the legend', () => {
+    const key = renderToStaticMarkup(<MindKey />);
+    for (const text of [
+      'Colour is the type',
+      'Bigger and brighter',
+      'itchier',
+      'Dashed pink ring: private to someone',
+      'Soft glow: touched in the last hour',
+      'Halo: being worked on right now',
+      'Check mark: answered',
+      'Faint and hollow: dropped or archived',
+      'a person',
+      'three itchiest open curiosities',
+    ])
+      expect(key).toContain(text);
+    // Drawn with attributes only: the Content-Security-Policy keeps inline styles out.
+    expect(key).not.toContain('style=');
+    const legend = renderToStaticMarkup(
+      <MindLegend selected={[]} counts={new Map([['curiosity', 45]])} onToggle={() => undefined} />,
+    );
+    expect(legend).toContain('<details');
+    expect(legend).toContain('What the marks mean');
+    expect(legend).toContain('Dashed pink ring');
+    expect(legend).toContain('45');
   });
 });

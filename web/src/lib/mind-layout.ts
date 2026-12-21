@@ -81,6 +81,15 @@ export function createLayoutState(now: () => number): LayoutState {
   };
 }
 
+/**
+ * A node's mass before its links add theirs: 1, plus up to {@link MIND_FORCES} `sizeMass` for a
+ * node drawn {@link MAX_NODE_PX} or larger, so bigger nodes keep more room around them.
+ */
+export function sizeMass(size: number): number {
+  const s = Number.isFinite(size) && size > 0 ? Math.min(size, MAX_NODE_PX) : 0;
+  return 1 + (MIND_FORCES.sizeMass * s) / MAX_NODE_PX;
+}
+
 /** Numbers per node in the matrix: x, y, dx, dy, old dx, old dy, mass, convergence, size, fixed. */
 const PPN = 10;
 /** Numbers per link in the matrix: source row, target row, weight. */
@@ -97,16 +106,45 @@ const FIXED = 9;
 /** Iterations per chunk while settling (the convergence check runs between chunks). */
 const SETTLE_CHUNK = 25;
 
+/**
+ * How much air the layout leaves between nodes. The camera frames at least a fixed box of graph
+ * units (so a lone node is not blown up), so the size of the settled graph in graph units is what
+ * decides how far apart nodes end up on screen.
+ *
+ * - `scalingRatio`: ForceAtlas2's repulsion. With strong gravity, gravity and the links' pull both
+ *   grow with distance, so the settled graph's size grows with the square root of this. At 8 a
+ *   graph of about fifty nodes settled about 45 units wide, a quarter of the smallest framed box,
+ *   and the nodes sat on top of each other; at 300 it settles about 270 units wide and fills the
+ *   stage, with roughly four times the room between neighbours.
+ * - `gravity`: holds the graph together (strong gravity, so lone nodes do not drift off).
+ *   Slightly stronger than the links' pull, so linked nodes cluster less tightly and the nodes
+ *   spread more evenly.
+ * - `edgeWeightInfluence`: how much a much-used link pulls harder than a fresh one.
+ * - `sizeMass`: extra mass for a node at {@link MAX_NODE_PX} (scaled down for smaller ones). Mass
+ *   multiplies a node's repulsion, so big (itchy) nodes push their neighbours further off and get
+ *   room for their size. ForceAtlas2's own `adjustSizes` was tried instead and left: it slows the
+ *   nodes down so much that the layout stops with nodes still overlapping.
+ */
+export const MIND_FORCES = {
+  scalingRatio: 300,
+  gravity: 2,
+  edgeWeightInfluence: 0.5,
+  sizeMass: 2,
+} as const;
+
+/** The node size (screen pixels) that gets the full {@link MIND_FORCES} `sizeMass`. */
+export const MAX_NODE_PX = 18;
+
 /** The ForceAtlas2 settings; `gentle` moves nodes less per iteration (for changes on screen). */
 function settingsFor(order: number, gentle: boolean): Required<ForceAtlas2Settings> {
   return {
     linLogMode: false,
     outboundAttractionDistribution: false,
     adjustSizes: false,
-    edgeWeightInfluence: 0.6,
-    scalingRatio: 8,
+    edgeWeightInfluence: MIND_FORCES.edgeWeightInfluence,
+    scalingRatio: MIND_FORCES.scalingRatio,
     strongGravityMode: true,
-    gravity: 1.2,
+    gravity: MIND_FORCES.gravity,
     // Bigger graphs move slower per iteration (as ForceAtlas2's own suggested settings do), and
     // changes on screen slower still, so they glide instead of twitching.
     slowDown: (1 + Math.log(Math.max(1, order))) * (gentle ? 2.5 : 1),
@@ -167,9 +205,10 @@ function setGraph(state: LayoutState, nodes: LayoutNode[], edges: LayoutEdge[]):
     const finite = Number.isFinite(n.x) && Number.isFinite(n.y);
     matrix[j + X] = finite ? n.x : 0;
     matrix[j + Y] = finite ? n.y : 0;
-    matrix[j + MASS] = 1;
+    const size = n.size > 0 ? n.size : 1;
+    matrix[j + MASS] = sizeMass(size);
     matrix[j + CONVERGENCE] = 1;
-    matrix[j + SIZE] = n.size > 0 ? n.size : 1;
+    matrix[j + SIZE] = size;
     matrix[j + FIXED] = n.fixed === true ? 1 : 0;
     const old = prev.index.get(id);
     if (old !== undefined) {

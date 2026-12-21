@@ -213,7 +213,167 @@ export function MindLegend({
         Person
         <span className="text-[#8a90a6] tabular-nums">{people}</span>
       </span>
+      <details className="group w-full">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[11px] text-[#8a90a6] transition-colors duration-300 select-none hover:text-[#e6e8f0] [&::-webkit-details-marker]:hidden">
+          <span
+            className="inline-flex size-4 items-center justify-center rounded-full border border-white/15 text-[10px] leading-none"
+            aria-hidden="true"
+          >
+            ?
+          </span>
+          <span className="group-open:hidden">What the marks mean</span>
+          <span className="hidden group-open:inline">Hide the key</span>
+        </summary>
+        <div className="mt-2 border-t border-white/5 px-1 pt-2">
+          <MindKey />
+        </div>
+      </details>
     </div>
+  );
+}
+
+/** The colours the key draws its marks in (the same fixed stage colours the graph uses). */
+const KEY = {
+  curiosity: '#f5b83d',
+  faint: '#5d4a22',
+  private: 'rgb(232 121 249 / 0.6)',
+  text: '#e6e8f0',
+  stage: '#0b0d14',
+} as const;
+
+/** One line of {@link MindKey}: a small drawing of the mark and what it means. */
+function KeyRow({ mark, children }: { mark: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <svg viewBox="0 0 24 24" width={18} height={18} className="shrink-0" aria-hidden="true">
+        {mark}
+      </svg>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+/**
+ * What the marks on the graph mean: colour, size and brightness, and the rings, glows and icons
+ * drawn around nodes. Drawn as SVG attributes (no inline styles, which the Content-Security-Policy
+ * keeps out of the markup).
+ */
+export function MindKey() {
+  return (
+    <ul className="space-y-1.5 text-[11px] leading-snug text-[#c4c8d8]" aria-label="Graph key">
+      <KeyRow
+        mark={
+          <>
+            <circle cx="5" cy="17" r="2.5" fill={KEY.faint} />
+            <circle cx="15" cy="10" r="7" fill={KEY.curiosity} />
+          </>
+        }
+      >
+        Colour is the type.{' '}
+        <strong className="font-medium text-[#e6e8f0]">Bigger and brighter</strong> = itchier
+        (confidence for opinions, strength for habits); untouched nodes dim a little.
+      </KeyRow>
+      <KeyRow
+        mark={
+          <>
+            <circle cx="12" cy="12" r="5" fill={KEY.curiosity} />
+            <circle
+              cx="12"
+              cy="12"
+              r="10"
+              fill="none"
+              stroke={KEY.private}
+              strokeWidth="1.5"
+              strokeDasharray="3 2.4"
+            />
+          </>
+        }
+      >
+        Dashed pink ring: private to someone
+      </KeyRow>
+      <KeyRow
+        mark={
+          <>
+            <circle
+              cx="12"
+              cy="12"
+              r="8.5"
+              fill="none"
+              stroke={KEY.curiosity}
+              strokeOpacity="0.35"
+              strokeWidth="4"
+            />
+            <circle cx="12" cy="12" r="5" fill={KEY.curiosity} />
+          </>
+        }
+      >
+        Soft glow: touched in the last hour
+      </KeyRow>
+      <KeyRow
+        mark={
+          <>
+            <circle cx="12" cy="12" r="5" fill={KEY.curiosity} />
+            <circle cx="12" cy="12" r="9" fill="none" stroke="#f8cd77" strokeWidth="2" />
+          </>
+        }
+      >
+        Halo: being worked on right now
+      </KeyRow>
+      <KeyRow
+        mark={
+          <>
+            <circle cx="12" cy="12" r="8" fill={KEY.curiosity} />
+            <path
+              d="M8 12.3l2.6 2.6L16 9.5"
+              fill="none"
+              stroke={KEY.stage}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        }
+      >
+        Check mark: answered
+      </KeyRow>
+      <KeyRow
+        mark={
+          <circle
+            cx="12"
+            cy="12"
+            r="7"
+            fill="none"
+            stroke={KEY.curiosity}
+            strokeOpacity="0.3"
+            strokeWidth="1.5"
+          />
+        }
+      >
+        Faint and hollow: dropped or archived
+      </KeyRow>
+      <KeyRow
+        mark={
+          <>
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke={KEY.text} strokeWidth="1.5" />
+            {/* An initial "A", drawn as a path (no text element on the stage's key). */}
+            <path
+              d="M9 16 12 8l3 8M10.1 13.2h3.8"
+              fill="none"
+              stroke={KEY.text}
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        }
+      >
+        White ring with an initial: a person
+      </KeyRow>
+      <li className="pt-0.5 text-[#8a90a6]">
+        The three itchiest open curiosities always show their name; other names appear as you zoom
+        in.
+      </li>
+    </ul>
   );
 }
 

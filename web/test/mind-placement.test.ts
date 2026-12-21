@@ -265,6 +265,48 @@ describe('the layout worker', () => {
     ).toBe(null);
   });
 
+  it('spreads a graph of about fifty nodes wider than the smallest framed box, with room around each', () => {
+    // The camera never frames less than 160 graph units (so a lone node is not blown up). A graph
+    // that settles smaller than that sits in the middle of the stage with its nodes on top of
+    // each other, which is how the graph looked crowded.
+    const seeds = Array.from({ length: 48 }, (_, i) => ({
+      id: `c${String(i).padStart(2, '0')}`,
+      type: i < 44 ? 'curiosity' : 'note',
+      anchor: i < 8 ? 'person|morgan' : null,
+    }));
+    const chain = seeds.slice(1, 30).map((n, i) => ({ from: n.id, to: seeds[i]?.id ?? 'c00' }));
+    const start = initialPositions(['person|morgan'], seeds, chain);
+    const state = createLayoutState(() => 0);
+    handleLayoutMessage(state, {
+      type: 'set',
+      nodes: [...start].map(([id, p], i) => ({ id, ...p, size: 4 + (i % 8) * 2 })),
+      edges: [
+        ...chain.map((l) => ({ s: l.from, t: l.to, w: 0.6 })),
+        ...seeds
+          .filter((n) => n.anchor !== null)
+          .map((n) => ({ s: n.id, t: 'person|morgan', w: 0.5 })),
+      ],
+    });
+    const out = handleLayoutMessage(state, {
+      type: 'settle',
+      maxIterations: settleIterations(49),
+      budgetMs: 1e9,
+    });
+    const points: Point[] = [];
+    for (let i = 0; i < (out?.ids.length ?? 0); i++)
+      points.push({ x: out?.xy[i * 2] ?? Number.NaN, y: out?.xy[i * 2 + 1] ?? Number.NaN });
+    const box = boundingBox(points);
+    if (box === null) throw new Error('no positions');
+    const span = boxSpan(box);
+    expect(span).toBeGreaterThan(160);
+    expect(span).toBeLessThan(1000);
+    // Every node keeps a neighbour-free circle of at least 4 % of the graph's width.
+    for (const [i, p] of points.entries()) {
+      const nearest = Math.min(...points.filter((_, j) => j !== i).map((q) => dist(p, q)));
+      expect(nearest / span).toBeGreaterThan(0.04);
+    }
+  });
+
   it('reports a lone node as settled without moving it', () => {
     const state = createLayoutState(() => 0);
     handleLayoutMessage(state, {
