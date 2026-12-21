@@ -172,6 +172,22 @@ describe('backup headline', () => {
     expect(backupHeadline(st([]), HNOW).detail).toContain('this server only');
   });
 
+  it('keeps a failed scheduled backup visible after a later backup by hand', () => {
+    const s = {
+      ...st([target('homelab', true, '2026-12-20T11:59:50.000Z')], '2026-12-20T11:59:50.000Z'),
+      jobs: [{ name: 'backup', lastRunAt: '2026-12-20T09:00:00.000Z', outcome: 'failed' }],
+    };
+    const h = backupHeadline(s, HNOW);
+    expect(h.tone).toBe('warn');
+    expect(h.title).toBe('Backed up just now');
+    expect(h.detail).toContain('The scheduled backup 3 h ago failed');
+    const fine = {
+      ...s,
+      jobs: [{ name: 'backup', lastRunAt: '2026-12-20T09:00:00.000Z', outcome: 'ok' }],
+    };
+    expect(backupHeadline(fine, HNOW).tone).toBe('ok');
+  });
+
   it('reads failures from activity types', () => {
     expect(backupEntryFailed('backup_failed')).toBe(true);
     expect(backupEntryFailed('backup_done')).toBe(false);

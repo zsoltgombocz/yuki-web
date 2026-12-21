@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RequestOutcome, RequestsPanel, useAdminRequest } from '../components/admin-requests';
+import { RequestsPanel, useAdminRequest } from '../components/admin-requests';
 import { Markdown } from '../components/markdown';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { IconRefresh, IconUpdate } from '../components/icons';
@@ -15,7 +15,7 @@ import {
 import { getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
-import { createdSchema } from '../lib/persona';
+import { createdSchema, type AdminRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import {
   healthSchema,
@@ -28,6 +28,18 @@ import {
 } from '../lib/releases';
 import { statusSchema } from '../lib/schemas';
 import { usePersonaName } from '../lib/persona-name';
+
+/** How often the release list is re-read while it still names the release before an update. */
+export const LIST_CATCH_UP_MS = 5_000;
+
+/** Whether, after an update finished, the release list still names another release than the running one. */
+export function listBehind(
+  finished: boolean,
+  running: string | undefined,
+  listed: string | undefined,
+): boolean {
+  return finished && running !== undefined && listed !== undefined && running !== listed;
+}
 
 /** One release newer than the installed one: version, date, pinned web, notes, update button. */
 export function ReleaseItem({
@@ -83,6 +95,28 @@ export function ReleaseItem({
         </details>
       )}
     </article>
+  );
+}
+
+/** The outcome of "Check for updates" in one quiet line (the full request is under Requests). */
+export function RefreshLine({ request }: { request: AdminRequest }) {
+  const ok = request.status === 'applied';
+  const text =
+    request.result?.message ??
+    request.resultError?.message ??
+    (request.status === 'expired' ? 'the server did not take the request' : request.status);
+  return (
+    <p
+      role="status"
+      className={`mt-2 flex items-start gap-1.5 text-[12px] ${ok ? 'text-muted' : 'text-bad-fg'}`}
+    >
+      <span aria-hidden="true" className={ok ? 'text-ok-fg' : undefined}>
+        {ok ? '✓' : '!'}
+      </span>
+      <span className="min-w-0 break-words">
+        {ok ? `Checked: ${text}` : `The check failed: ${text}`}
+      </span>
+    </p>
   );
 }
 
@@ -189,9 +223,7 @@ function InstalledCard({ list }: { list: Releases }) {
         </div>
       )}
       {refreshId !== null && refresh.data !== undefined && refreshDone && (
-        <div className="mt-3">
-          <RequestOutcome request={refresh.data} />
-        </div>
+        <RefreshLine request={refresh.data} />
       )}
       <p className="mt-3 text-[11.5px] text-muted">
         The server fetches the list itself (hourly, and when you check), never through this page.
@@ -205,12 +237,22 @@ export function UpdatePage() {
   const auth = useAuth();
   const name = usePersonaName();
   const qc = useQueryClient();
+  const [tracked, setTracked] = useState<string | null>(() => trackedUpdate());
+  const [finished, setFinished] = useState(false);
+  const running = useQuery({
+    queryKey: ['status'],
+    queryFn: ({ signal }) => getJson('/api/v1/status', statusSchema, {}, signal),
+  });
   const list = useQuery({
     queryKey: releaseKeys.list,
     queryFn: ({ signal }) => getJson('/admin/releases', releasesSchema, {}, signal),
+    // The server stamps the newly installed version on its list within a minute of an update:
+    // re-read it until it names the release that is running now.
+    refetchInterval: (q) =>
+      listBehind(finished, running.data?.version, q.state.data?.installed?.core)
+        ? LIST_CATCH_UP_MS
+        : false,
   });
-  const [tracked, setTracked] = useState<string | null>(() => trackedUpdate());
-  const [finished, setFinished] = useState(false);
   const [target, setTarget] = useState<Release | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 

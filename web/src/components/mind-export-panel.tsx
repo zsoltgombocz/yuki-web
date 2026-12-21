@@ -126,12 +126,30 @@ export function MindExportPanel({ epochStart }: { epochStart: string | null }) {
   );
 }
 
+/** The export panel's width in pixels (28rem). */
+const PANEL_PX = 448;
+
+/**
+ * Which edge of the button the panel hangs from: its right edge when the panel fits to the left
+ * of it, otherwise its left edge (a button at the start of a wrapped toolbar row would push the
+ * panel under the sidebar).
+ */
+export function panelAlign(
+  button: { left: number; right: number },
+  viewport: number,
+): 'left' | 'right' {
+  if (button.right - PANEL_PX >= 16) return 'right';
+  return button.left + PANEL_PX <= viewport - 16 ? 'left' : 'right';
+}
+
 /**
  * The Mind page's "Export" toolbar button with the panel under it. The panel stays mounted while
  * closed, so a running download goes on; a click outside or Escape closes it.
  */
 export function MindExportButton({ epochStart }: { epochStart: string | null }) {
   const [open, setOpen] = useState(false);
+  /** Which edge of the button the panel hangs from: the side with room for it. */
+  const [align, setAlign] = useState<'left' | 'right'>('right');
   const box = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(() => {
@@ -151,13 +169,15 @@ export function MindExportButton({ epochStart }: { epochStart: string | null }) 
     };
   }, [open]);
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={`relative ${open ? 'z-50' : ''}`}>
       <button
         type="button"
         className="y-btn"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
+          const rect = box.current?.getBoundingClientRect();
+          if (rect !== undefined) setAlign(panelAlign(rect, window.innerWidth));
           setOpen((o) => !o);
         }}
       >
@@ -169,7 +189,7 @@ export function MindExportButton({ epochStart }: { epochStart: string | null }) 
         role="dialog"
         aria-label="Export her mind"
         hidden={!open}
-        className="y-menu right-0 w-[min(28rem,calc(100vw-2rem))] p-4"
+        className={`y-menu ${align === 'right' ? 'right-0' : 'left-0'} w-[min(28rem,calc(100vw-2rem))] p-4`}
       >
         <h2 className="y-card-title mb-3">Export her mind</h2>
         <MindExportPanel epochStart={epochStart} />

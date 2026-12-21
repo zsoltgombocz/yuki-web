@@ -85,7 +85,10 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
             <p className="text-right text-[12px] text-muted">
               {b.snapshot !== undefined && (
                 <>
-                  snapshot <span className="font-mono">{b.snapshot}</span>
+                  snapshot{' '}
+                  <span className="font-mono" title={b.snapshot}>
+                    {b.snapshot.slice(0, 8)}
+                  </span>
                 </>
               )}
               {b.snapshot !== undefined && b.files !== undefined && ' · '}
@@ -97,7 +100,10 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
         <Step label="Restore test" step={r} now={now}>
           {r?.snapshot !== undefined && (
             <p className="text-right text-[12px] text-muted">
-              from snapshot <span className="font-mono">{r.snapshot}</span>
+              from snapshot{' '}
+              <span className="font-mono" title={r.snapshot}>
+                {r.snapshot.slice(0, 8)}
+              </span>
             </p>
           )}
         </Step>
@@ -159,60 +165,66 @@ export function BackupStatusView({ status, now }: { status: BackupStatus; now: n
   return (
     <div className="flex flex-col gap-4">
       <BackupHeadlineView status={status} now={now} />
-      {status.targets.length === 0 ? (
-        <section className="y-card p-4">
-          <h3 className="y-card-title">Off-site targets</h3>
-          <p className="mt-1 text-[13px] text-muted">
-            No restic targets are configured: backups are kept on this server only (the local
-            database copy and export). Add a target in the core&apos;s configuration to keep copies
-            elsewhere.
-          </p>
-        </section>
-      ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {status.targets.map((t, i) => (
-            <TargetCard key={i} target={t} now={now} />
-          ))}
-        </div>
-      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section className="y-card p-4">
-          <h3 className="y-card-title">On this server</h3>
-          <div className="mt-2 flex flex-col divide-y divide-line text-[13px]">
-            <div className="flex items-center justify-between gap-3 py-1.5">
-              <span className="text-muted">Last backup</span>
-              <When iso={status.lastRunAt} now={now} />
-            </div>
-            <div className="flex items-center justify-between gap-3 py-1.5">
-              <span className="text-muted">Local copy</span>
-              {status.local === null ? (
-                <span className="text-muted">none yet</span>
-              ) : (
-                <span>
-                  database copy and export ({formatInt(status.local.exportFiles)} export files)
-                </span>
-              )}
-            </div>
+        {status.targets.length === 0 ? (
+          <section className="y-card p-4">
+            <h3 className="y-card-title">Off-site targets</h3>
+            <p className="mt-1 text-[13px] text-muted">
+              No restic targets are configured: backups are kept on this server only (the local
+              database copy and export). Add a target in the core&apos;s configuration to keep
+              copies elsewhere.
+            </p>
+          </section>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {status.targets.map((t, i) => (
+              <TargetCard key={i} target={t} now={now} />
+            ))}
           </div>
-        </section>
-        <section className="y-card p-4">
-          <h3 className="y-card-title">Scheduled jobs</h3>
-          {status.jobs.length === 0 ? (
-            <p className="mt-1 text-[13px] text-muted">The core reports no backup jobs.</p>
-          ) : (
+        )}
+        <div className="flex flex-col gap-4">
+          <section className="y-card p-4">
+            <h3 className="y-card-title">On this server</h3>
             <div className="mt-2 flex flex-col divide-y divide-line text-[13px]">
-              {status.jobs.map((j, i) => (
-                <div key={i} className="flex items-center justify-between gap-3 py-1.5">
-                  <span className="text-muted">{backupJobLabel(j.name)}</span>
-                  <span className="flex items-center gap-2">
-                    <When iso={j.lastRunAt} now={now} />
-                    {j.outcome !== null && <StatusBadge word={j.outcome} />}
+              <div className="flex items-center justify-between gap-3 py-1.5">
+                <span className="text-muted">Last backup</span>
+                <When iso={status.lastRunAt} now={now} />
+              </div>
+              <div className="flex items-center justify-between gap-3 py-1.5">
+                <span className="text-muted">Local copy</span>
+                {status.local === null ? (
+                  <span className="text-muted">none yet</span>
+                ) : (
+                  <span>
+                    database copy and export ({formatInt(status.local.exportFiles)} export files)
                   </span>
-                </div>
-              ))}
+                )}
+              </div>
             </div>
-          )}
-        </section>
+          </section>
+          <section className="y-card p-4">
+            <h3 className="y-card-title">Scheduled jobs</h3>
+            <p className="mt-0.5 text-[12px] text-muted">
+              Their last scheduled runs (a backup started by hand is not one). By default the
+              repository check runs weekly and the restore test on the 1st of the month.
+            </p>
+            {status.jobs.length === 0 ? (
+              <p className="mt-1 text-[13px] text-muted">The core reports no backup jobs.</p>
+            ) : (
+              <div className="mt-2 flex flex-col divide-y divide-line text-[13px]">
+                {status.jobs.map((j, i) => (
+                  <div key={i} className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-muted">{backupJobLabel(j.name)}</span>
+                    <span className="flex items-center gap-2">
+                      <When iso={j.lastRunAt} now={now} />
+                      {j.outcome !== null && <StatusBadge word={j.outcome} />}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

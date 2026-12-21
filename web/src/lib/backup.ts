@@ -187,6 +187,22 @@ export function backupHeadline(status: BackupStatus, now: number): BackupHeadlin
       }.`,
     };
   }
+  // A backup started by hand does not touch the scheduled job's record: a scheduled run that
+  // failed stays visible even when a later backup by hand succeeded.
+  const scheduled = status.jobs.find((j) => j.name === 'backup');
+  if (
+    scheduled?.lastRunAt != null &&
+    scheduled.outcome !== null &&
+    scheduled.outcome !== 'ok' &&
+    scheduled.outcome !== 'local only'
+  )
+    return {
+      tone: 'warn',
+      title: `Backed up ${when}`,
+      detail: `The scheduled backup ${formatRelative(scheduled.lastRunAt, now)} ${
+        scheduled.outcome === 'partial' ? 'partly failed' : 'failed'
+      }; a later backup succeeded. The history below says why it failed.`,
+    };
   if (Number.isFinite(last) && now - last > BACKUP_OLD_DAYS * 86_400_000)
     return {
       tone: 'warn',

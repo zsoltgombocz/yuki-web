@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExportStatus } from '../src/components/download';
-import { MindExportPanel } from '../src/components/mind-export-panel';
+import { MindExportPanel, panelAlign } from '../src/components/mind-export-panel';
 import { ApiError } from '../src/lib/api';
 import {
   MIND_EXPORT_NEEDS_CORE,
@@ -113,5 +113,17 @@ describe('MindExportPanel', () => {
     expect(html).toContain('This epoch');
     expect(html).toContain('itch over time');
     expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>7 days/);
+  });
+});
+
+describe('the export panel placement', () => {
+  it('hangs from the right edge when it fits to the left of the button', () => {
+    expect(panelAlign({ left: 1400, right: 1500 }, 1600)).toBe('right');
+  });
+  it('hangs from the left edge when the button starts a wrapped row', () => {
+    expect(panelAlign({ left: 288, right: 367 }, 1260)).toBe('left');
+  });
+  it('falls back to the right edge on a screen too narrow for either', () => {
+    expect(panelAlign({ left: 100, right: 180 }, 400)).toBe('right');
   });
 });

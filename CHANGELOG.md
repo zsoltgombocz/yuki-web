@@ -7,6 +7,13 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Fixed
+
+- Update: after an update finishes, the page re-reads the release list until it names the release now running, so it no longer offers the release just installed.
+- Update: the result of "Check for updates" is one quiet line instead of a large banner.
+- Mind: the Export panel opens on the side of its button that has room, above the graph, instead of under the sidebar.
+- Backup: the target cards sit in the left column and the server and scheduled-job cards in the right, without gaps. Snapshot ids are shortened (the full id is shown on hover). The headline no longer says everything is fine when the last scheduled backup failed and only a later backup started by hand succeeded.
+
 ## [0.10.0] - 2026-12-21
 
 Works with yuki-core 0.8.0 or later (contract `^2.10.0`); the mind export needs yuki-core 0.12.0 (contract 2.14.0).
