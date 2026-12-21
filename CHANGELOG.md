@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Added
 
 - Memory: a **Merges** tab lists the near-duplicate memories the weekly pass proposes to merge, open ones first (a filter shows the decided ones): kind, similarity, who may see them, and both memories side by side ("keep" and "merge into it") with the differing words marked. **Merge** merges them (undoable from the kept memory's history) and **Keep both** declines it so the pair is not proposed again; the outcome is followed to its end and the list refreshes. The open count shows on the tab and on the Memory item in the sidebar. Needs yuki-core with contract 2.19.0; an older core shows a note to update.
@@ -518,7 +520,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.0...v0.10.1
