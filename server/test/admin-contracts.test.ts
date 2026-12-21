@@ -84,7 +84,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.14.0', () => {
+  it('copies contract 2.15.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -115,7 +115,7 @@ describe('admin contract mirror', () => {
       'activity-log-stats.schema.json',
       'mind-export.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.14.0');
+      expect(load(f)['x-contract-version']).toBe('2.15.0');
   });
 
   it('mirrors the promise actions, their params and result codes', () => {

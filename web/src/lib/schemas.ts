@@ -402,6 +402,35 @@ export const statusSchema = z.object({
       research: z.object({ nodeId: z.string(), title: z.string() }).nullable(),
     })
     .optional(),
+  /**
+   * The mind loop right now (contract 2.15.0; absent on an older core): the hourly web slot and
+   * which way the last 24 hours of thoughts turned.
+   */
+  mind: z
+    .object({
+      webSlot: z
+        .object({
+          free: z.boolean(),
+          reason: z.string(),
+          used: z
+            .object({
+              by: z.string(),
+              kind: z.string(),
+              node: z.string().optional(),
+              title: z.string().optional(),
+              at: z.string(),
+              status: z.string(),
+            })
+            .optional(),
+          usedToday: z.number(),
+          perDay: z.number(),
+          nextAt: nullableString,
+          queued: z.object({ id: z.string(), title: z.string() }).nullable(),
+        })
+        .nullable(),
+      facing: z.object({ outward: z.number(), inward: z.number(), unknown: z.number() }),
+    })
+    .optional(),
 });
 export type Status = z.infer<typeof statusSchema>;
 

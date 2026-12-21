@@ -26,6 +26,7 @@ import {
 } from '../components/mind-view';
 import { Select } from '../components/kit/controls';
 import { MindExportButton } from '../components/mind-export-panel';
+import { MindPulse } from '../components/mind-pulse';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
@@ -171,7 +172,8 @@ function LivePill({
  */
 export function MindPage() {
   const name = usePersonaName();
-  const epochStart = useStatus().data?.persona?.epoch?.startedAt ?? null;
+  const status = useStatus();
+  const epochStart = status.data?.persona?.epoch?.startedAt ?? null;
   const qc = useQueryClient();
   const graphQuery = useQuery({
     queryKey: mindKeys.graph,
@@ -614,6 +616,7 @@ export function MindPage() {
           </span>
           <MindExportButton epochStart={epochStart} />
         </div>
+        <MindPulse mind={status.data?.mind} now={tick} />
 
         {tab === 'list' ? (
           <div className="mind-stage rounded-2xl border border-white/5 p-2">
