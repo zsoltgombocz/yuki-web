@@ -45,8 +45,11 @@ import {
   COST_ORIGINS,
   costOriginRowSchema,
   costSummarySchema,
+  CONTENT_FILTER_ACTIONS,
+  CONTENT_FILTER_LAYERS,
   runnerJobSchema,
   statusSchema,
+  traceSchema,
 } from '../src/lib/schemas';
 
 /*
@@ -82,7 +85,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.25.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
+  it('copies contract 2.26.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -105,7 +108,7 @@ describe('read contract mirror', () => {
       'mind-node-detail.schema.json',
       'mind-event.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.25.0');
+      expect(load(f)['x-contract-version']).toBe('2.26.0');
   });
 
   it('knows the habit and spark node types and files mind_revert with exactly { eventId }', () => {
@@ -360,5 +363,28 @@ describe('status: the scheduler and the runner queue', () => {
     expect(now.required).toEqual(expect.arrayContaining(['scheduler', 'queue']));
     expect(zodNow.shape.queue.safeParse(undefined).success).toBe(true);
     expect(zodNow.shape.scheduler.safeParse(undefined).success).toBe(true);
+  });
+});
+
+describe('trace: the content filter hits', () => {
+  it('reads contentFilter with the contract keys, layers and actions, optional for older cores', () => {
+    for (const f of ['trace.schema.json', 'run-detail.schema.json', 'export.schema.json'])
+      expect(load(f)['x-contract-version']).toBe('2.26.0');
+    const doc = load('trace.schema.json');
+    const field = prop(doc, 'contentFilter');
+    expect(field.type).toBe('array');
+    const hit = field.items ?? {};
+    const zodHit = traceSchema.shape.contentFilter.unwrap().element;
+    expect(keysOf(hit)).toEqual(zodKeys(zodHit));
+    expect(hit.required?.slice().sort()).toEqual(zodKeys(zodHit));
+    expect(prop(hit, 'layer').enum).toEqual([...CONTENT_FILTER_LAYERS]);
+    expect(prop(hit, 'action').enum).toEqual([...CONTENT_FILTER_ACTIONS]);
+    expect(doc.required ?? []).not.toContain('contentFilter');
+    expect(traceSchema.shape.contentFilter.safeParse(undefined).success).toBe(true);
+    expect(
+      traceSchema.shape.contentFilter.parse([
+        { layer: 'blocklist', category: 'slur', action: 'rewritten' },
+      ]),
+    ).toEqual([{ layer: 'blocklist', category: 'slur', action: 'rewritten' }]);
   });
 });

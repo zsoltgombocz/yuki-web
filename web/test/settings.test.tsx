@@ -590,3 +590,174 @@ describe('the config request outcome', () => {
     );
   });
 });
+
+describe('the DM policy and the content filter profiles', () => {
+  /** The two blocks as the core's schema sends them (zod's JSON Schema, input side). */
+  const SNOWFLAKE = { type: 'string', pattern: '^\\d{5,25}$' };
+  const LINES = {
+    minItems: 1,
+    maxItems: 20,
+    type: 'array',
+    items: { type: 'string', minLength: 1, maxLength: 300 },
+  };
+  const PROFILES_DEFAULT = {
+    discord_dm: { topics: false, platform_rules: [], on_hit: 'rewrite' },
+    discord_channel: { topics: true, platform_rules: [], on_hit: 'rewrite' },
+  };
+  const schema = {
+    type: 'object',
+    properties: {
+      discord: {
+        type: 'object',
+        properties: {
+          token_env: { type: 'string' },
+          dm: {
+            default: {},
+            type: 'object',
+            properties: {
+              allowed: {
+                default: 'owner_only',
+                type: 'string',
+                enum: ['owner_only', 'allowlist', 'everyone'],
+              },
+              allowlist: { default: [], type: 'array', items: SNOWFLAKE },
+              redirect_channel_id: SNOWFLAKE,
+              redirect_lines: { default: ['Find me on the server instead.'], ...LINES },
+            },
+            additionalProperties: false,
+          },
+        },
+        required: ['token_env'],
+        additionalProperties: false,
+      },
+      content_filter: {
+        default: {},
+        type: 'object',
+        properties: {
+          blocklist_file: { type: 'string', minLength: 1 },
+          deflections: { default: ["Let's talk about something else."], ...LINES },
+          profiles: {
+            default: PROFILES_DEFAULT,
+            type: 'object',
+            propertyNames: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,40}$' },
+            additionalProperties: {
+              type: 'object',
+              properties: {
+                topics: { default: true, type: 'boolean' },
+                platform_rules: { default: [], type: 'array', items: { type: 'string' } },
+                on_hit: {
+                  default: 'rewrite',
+                  type: 'string',
+                  enum: ['rewrite', 'deflect', 'hold', 'log'],
+                },
+              },
+              additionalProperties: false,
+            },
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+    required: ['discord'],
+    additionalProperties: false,
+  };
+  const config = {
+    discord: {
+      token_env: 'DISCORD_TOKEN',
+      dm: { allowed: 'allowlist', allowlist: ['20020020'], redirect_lines: ['See you there!'] },
+    },
+    content_filter: {
+      profiles: { video: { topics: true, platform_rules: ['minors'], on_hit: 'hold' } },
+    },
+  };
+  const view: ConfigView = configViewSchema.parse({
+    file: '/etc/yuki/config.yaml',
+    text: '',
+    base: 'c'.repeat(64),
+    config,
+    problems: [],
+    deprecations: ['discord.allowed_users'],
+    schema,
+    descriptions: {},
+    readOnly: READ_ONLY,
+    env: [],
+  });
+  const fields = flattenSchema(view);
+  const f = (key: string): ConfigField => {
+    const found = fields.find((x) => x.key === key);
+    if (found === undefined) throw new Error(`no field ${key}`);
+    return found;
+  };
+
+  it('walks into discord.dm and keeps the lists and the profiles map as JSON fields', () => {
+    expect(fields.map((x) => [x.key, x.kind])).toEqual([
+      ['discord.token_env', 'string'],
+      ['discord.dm.allowed', 'enum'],
+      ['discord.dm.allowlist', 'json'],
+      ['discord.dm.redirect_channel_id', 'string'],
+      ['discord.dm.redirect_lines', 'json'],
+      ['content_filter.blocklist_file', 'string'],
+      ['content_filter.deflections', 'json'],
+      ['content_filter.profiles', 'json'],
+    ]);
+    expect(f('discord.dm.allowed')).toMatchObject({
+      options: ['owner_only', 'allowlist', 'everyone'],
+      defaultValue: 'owner_only',
+      section: 'discord',
+    });
+    expect(f('discord.dm.redirect_channel_id').optional).toBe(true);
+    expect(f('content_filter.blocklist_file').optional).toBe(true);
+    expect(f('content_filter.profiles')).toMatchObject({
+      section: 'content_filter',
+      defaultValue: PROFILES_DEFAULT,
+    });
+  });
+
+  it('edits the DM policy and never sends the profiles map from the form', () => {
+    const r = buildChanges(
+      fields,
+      { 'discord.dm.allowed': 'everyone', 'discord.dm.redirect_channel_id': '30030030' },
+      config,
+    );
+    expect(r.changes).toEqual([
+      { path: ['discord', 'dm', 'allowed'], value: 'everyone' },
+      { path: ['discord', 'dm', 'redirect_channel_id'], value: '30030030' },
+    ]);
+    expect(r.problems).toEqual([]);
+  });
+
+  it('shows the profiles read-only with their value, pointing to the YAML tab', () => {
+    const html = renderToStaticMarkup(
+      <FieldRow
+        field={f('content_filter.profiles')}
+        view={view}
+        config={config}
+        draft={{}}
+        onChange={() => undefined}
+        onRevert={() => undefined}
+        locked={false}
+      />,
+    );
+    expect(html).toContain('Edit these in the YAML tab.');
+    expect(html).toContain('platform_rules');
+    expect(html).toContain('hold');
+    const form = renderToStaticMarkup(
+      <SettingsForm
+        view={view}
+        config={config}
+        fields={fields}
+        draft={{}}
+        onChange={() => undefined}
+        onRevert={() => undefined}
+        locked={false}
+      />,
+    );
+    expect(form).toContain('content_filter');
+    expect(form).toContain('owner_only');
+    expect(
+      renderToStaticMarkup(
+        <ConfigProblems view={{ problems: [], deprecations: view.deprecations }} />,
+      ),
+    ).toContain('discord.allowed_users');
+  });
+});

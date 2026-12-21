@@ -204,8 +204,8 @@ function PersonaOverride({
           const { [name]: _dropped, ...rest } = edits;
           setEdits(rest);
         }}
-        onAdd={(name) => {
-          setEdits({ ...edits, [name]: '' });
+        onAdd={(name, content) => {
+          setEdits({ ...edits, [name]: content });
           setSelected(name);
         }}
         editorClassName="min-h-[40vh]"

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatDuration, formatInt, formatUsd } from '../lib/format';
+import { contentFilterHitLabel } from '../lib/runs';
 import type { Trace } from '../lib/schemas';
 import { ArgsBlock, JsonBlock, TextBlock } from './text';
 import { Badge, KeyValues, Meter, outcomeTone } from './ui';
@@ -322,6 +323,7 @@ export function TraceView({ trace }: { trace: Trace }) {
 
       {(trace.repetition !== undefined ||
         trace.guard !== undefined ||
+        (trace.contentFilter?.length ?? 0) > 0 ||
         (trace.toolLeaks?.length ?? 0) > 0 ||
         (trace.promiseWithoutAction?.length ?? 0) > 0) && (
         <Section id="trace-guards" title="Guards">
@@ -337,6 +339,20 @@ export function TraceView({ trace }: { trace: Trace }) {
                       </Badge>{' '}
                       {trace.guard.reason ?? ''}
                     </span>,
+                  ],
+                ]}
+              />
+            )}
+            {trace.contentFilter !== undefined && trace.contentFilter.length > 0 && (
+              <KeyValues
+                items={[
+                  [
+                    'Content filter',
+                    <ul key="cf" className="flex flex-col gap-0.5">
+                      {trace.contentFilter.map((h, i) => (
+                        <li key={`cf-${i}`}>{contentFilterHitLabel(h)}</li>
+                      ))}
+                    </ul>,
                   ],
                 ]}
               />

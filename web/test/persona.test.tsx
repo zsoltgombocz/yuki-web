@@ -1,4 +1,6 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PersonaFilesEditor } from '../src/components/persona-files-editor';
 import { rollbackChanges } from '../src/components/persona-history';
 import { sideBySide, unifiedDiff } from '../src/lib/diff';
 import {
@@ -6,6 +8,8 @@ import {
   draftChanges,
   fileNameProblem,
   formatBytes,
+  newPersonaFileContent,
+  personaFileHint,
   type LivePersona,
 } from '../src/lib/persona';
 import { isDraftDirty, personaDraft } from '../src/lib/persona-draft';
@@ -58,6 +62,50 @@ describe('file names', () => {
   it('refuses an existing name', () => {
     expect(fileNameProblem('a.md', ['a.md'])).toMatch(/already exists/);
   });
+  it('accepts blocklist.yaml as a top-level persona file', () => {
+    expect(fileNameProblem('blocklist.yaml', ['character.md', 'formats.yaml'])).toBeNull();
+  });
+});
+
+describe('persona file hints and templates', () => {
+  it('explains blocklist.yaml and formats.yaml, and nothing for other files', () => {
+    expect(personaFileHint('blocklist.yaml')).toMatch(/category: \[terms\]/);
+    expect(personaFileHint('blocklist.yaml')).toMatch(/word\* matches the start of a word/);
+    expect(personaFileHint('formats.yaml')).toMatch(/Video formats/);
+    expect(personaFileHint('character.md')).toBeNull();
+  });
+
+  it('starts a new blocklist.yaml from a neutral example and other files empty', () => {
+    expect(newPersonaFileContent('blocklist.yaml')).toBe(
+      '# category: [terms]; word* matches word starts\nslur: []\nprofanity: []\n',
+    );
+    expect(newPersonaFileContent('notes.md')).toBe('');
+  });
+
+  it('shows the hint above the editor of a known file', () => {
+    const files: Record<string, string> = {
+      'blocklist.yaml': 'slur: []\n',
+      'character.md': '# Yuki\n',
+    };
+    const render = (current: string): string =>
+      renderToStaticMarkup(
+        <PersonaFilesEditor
+          names={Object.keys(files)}
+          current={current}
+          onSelect={() => undefined}
+          liveContent={(n) => files[n] ?? null}
+          contentOf={(n) => files[n] ?? ''}
+          isChanged={() => false}
+          isEdited={() => false}
+          onChange={() => undefined}
+          onRevert={() => undefined}
+          onAdd={() => undefined}
+        />,
+      );
+    expect(render('blocklist.yaml')).toContain('Words that never go out');
+    expect(render('character.md')).not.toContain('Words that never go out');
+  });
+
   it('formats sizes', () => {
     expect(formatBytes(10)).toBe('10 B');
     expect(formatBytes(2048)).toBe('2.0 KiB');

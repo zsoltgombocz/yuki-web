@@ -397,6 +397,7 @@ const trace = (): Trace => ({
   },
   repetition: { similarity: 0.5, threshold: 0.9, regenerated: true, rephraseOf: evil() },
   guard: { decision: evil(), reason: evil() },
+  contentFilter: [{ layer: evil(), category: evil(), action: evil() }],
   delivery: {
     status: evil(),
     text: evil(),
@@ -916,6 +917,7 @@ const RENDERERS: [string, () => ReactElement][] = [
         trace: {
           ...t,
           guard: { decision: evil(), reason: evil() },
+          contentFilter: [{ layer: evil(), category: evil(), action: evil() }],
           closing: { status: evil(), leaving: true, activity: evil(), error: evil() },
           repetition: { similarity: 0.95, threshold: 0.9, regenerated: true },
           promiseWithoutAction: [

@@ -40,11 +40,14 @@ const TYPE_LABEL: Record<string, string> = {
   // Current cores no longer interrupt jobs for conversations; entries an earlier core wrote stay
   // readable.
   job_preempted: 'job interrupted',
+  // The output content filter caught a text (front, layer, rule and action; never the words).
+  content_filter: 'content filter',
 };
 
 /**
- * An activity entry's type for a badge: the runner's entries in words (`job_dropped` → `job
- * dropped`), every other type as the core writes it.
+ * An activity entry's type for a badge: the runner's and the content filter's entries in words
+ * (`job_dropped` → `job dropped`, `content_filter` → `content filter`), every other type as the
+ * core writes it.
  */
 export function activityTypeLabel(type: string): string {
   return TYPE_LABEL[type] ?? type;

@@ -422,6 +422,22 @@ export interface RunCheck {
   reason: string;
 }
 
+/** One content filter hit as a trace records it (never the matched words). */
+export interface ContentFilterHit {
+  layer: string;
+  category: string;
+  action: string;
+}
+
+/**
+ * A content filter hit in plain words: `blocklist · slur → rewritten`, `topic check · politics →
+ * held`. Unknown layers and actions a newer core adds are shown as words.
+ */
+export function contentFilterHitLabel(hit: ContentFilterHit): string {
+  const layer = hit.layer === 'topic' ? 'topic check' : wordLabel(hit.layer);
+  return `${layer} · ${wordLabel(hit.category)} → ${wordLabel(hit.action)}`;
+}
+
 /** The checks the trace recorded, in a fixed order. Checks the trace does not mention are left out. */
 export function runChecks(trace: Trace | undefined): RunCheck[] {
   if (trace === undefined) return [];
@@ -434,6 +450,18 @@ export function runChecks(trace: Trace | undefined): RunCheck[] {
       fired: !passed,
       tone: passed ? 'ok' : 'warn',
       reason: passed ? '' : (trace.guard.reason ?? 'The visibility guard stepped in.'),
+    });
+  }
+  if (trace.contentFilter !== undefined && trace.contentFilter.length > 0) {
+    const hits = trace.contentFilter;
+    // Held means nothing went out; every other action still sent a (changed) text.
+    const held = hits.some((h) => h.action === 'held');
+    out.push({
+      key: 'content-filter',
+      label: 'content filter',
+      fired: true,
+      tone: held ? 'bad' : 'warn',
+      reason: `${hits.map(contentFilterHitLabel).join(' · ')}.`,
     });
   }
   if (trace.closing !== undefined) {

@@ -1,5 +1,12 @@
 import { useId, useState, type SyntheticEvent } from 'react';
-import { fileNameProblem, formatBytes, PERSONA_MAX_FILE_BYTES, utf8Bytes } from '../lib/persona';
+import {
+  fileNameProblem,
+  formatBytes,
+  newPersonaFileContent,
+  PERSONA_MAX_FILE_BYTES,
+  personaFileHint,
+  utf8Bytes,
+} from '../lib/persona';
 import { Segmented } from './kit/controls';
 import { Markdown } from './markdown';
 import { Badge, EmptyState } from './ui';
@@ -38,8 +45,11 @@ export function PersonaFilesEditor({
   isEdited: (name: string) => boolean;
   onChange: (name: string, content: string) => void;
   onRevert: (name: string) => void;
-  /** Adds an empty file (the name is already checked). */
-  onAdd: (name: string) => void;
+  /**
+   * Adds a file (the name is already checked) with its starting content: a template for a file
+   * with a known role such as `blocklist.yaml`, else empty.
+   */
+  onAdd: (name: string, content: string) => void;
   /** The accessible name of the file list. */
   label?: string;
   editorClassName?: string;
@@ -56,7 +66,7 @@ export function PersonaFilesEditor({
     const problem = fileNameProblem(name, names);
     setNewNameError(problem);
     if (problem !== null) return;
-    onAdd(name);
+    onAdd(name, newPersonaFileContent(name));
     setNewName('');
   };
 
@@ -168,6 +178,9 @@ export function PersonaFilesEditor({
               </span>
             )}
           </div>
+          {personaFileHint(current) !== null && (
+            <p className="text-xs text-muted">{personaFileHint(current)}</p>
+          )}
           {view === 'preview' && current.endsWith('.md') ? (
             <div
               className={`${editorClassName} w-full overflow-y-auto rounded-lg border border-line bg-raised p-4 text-[13.5px] leading-relaxed`}

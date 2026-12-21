@@ -216,6 +216,14 @@ export const traceSchema = z.object({
     })
     .optional(),
   guard: z.object({ decision: z.string(), reason: z.string().optional() }).optional(),
+  /**
+   * The output content filter's hits on this reply (contract 2.26.0; absent on an older core or
+   * when nothing was hit). Never the matched words, only the layer, category and action. Layer
+   * and action are read as strings so a value a newer core adds still parses.
+   */
+  contentFilter: z
+    .array(z.object({ layer: z.string(), category: z.string(), action: z.string() }))
+    .optional(),
   delivery: z
     .object({
       status: z.string(),
@@ -227,6 +235,11 @@ export const traceSchema = z.object({
     .optional(),
 });
 export type Trace = z.infer<typeof traceSchema>;
+
+/** The content filter's layers (contract 2.26.0): the owner's blocklist, or the topic check. */
+export const CONTENT_FILTER_LAYERS = ['blocklist', 'topic'] as const;
+/** What a content filter hit did to the text (contract 2.26.0). */
+export const CONTENT_FILTER_ACTIONS = ['rewritten', 'deflected', 'held', 'logged'] as const;
 
 export const ACTIVITY_CATEGORIES = [
   'heartbeat',

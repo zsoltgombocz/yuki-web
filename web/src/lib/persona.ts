@@ -28,6 +28,32 @@ export function fileNameProblem(name: string, existing: readonly string[]): stri
   return null;
 }
 
+/**
+ * Short help for persona files whose role is not obvious from the name. Files not listed here
+ * get none.
+ */
+const PERSONA_FILE_HINTS: Readonly<Record<string, string>> = {
+  'blocklist.yaml':
+    'Words that never go out in any reply, script or message. Shape: category: [terms]; word* matches the start of a word. Always checked, never shown to her in a prompt; records keep only the category.',
+  'formats.yaml':
+    'Video formats a production picks from when she writes a script: name, description, structure, typical length, do and don’t lines, and an optional target_mix hint.',
+};
+
+/** The help line of a persona file, or null when it has none. */
+export function personaFileHint(name: string): string | null {
+  return PERSONA_FILE_HINTS[name] ?? null;
+}
+
+/** The starting content of a new persona file with a known role (neutral examples only). */
+const PERSONA_FILE_TEMPLATES: Readonly<Record<string, string>> = {
+  'blocklist.yaml': '# category: [terms]; word* matches word starts\nslur: []\nprofanity: []\n',
+};
+
+/** What a new persona file starts with: a template for known files, else empty. */
+export function newPersonaFileContent(name: string): string {
+  return PERSONA_FILE_TEMPLATES[name] ?? '';
+}
+
 /** `1.2 KiB`. */
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;

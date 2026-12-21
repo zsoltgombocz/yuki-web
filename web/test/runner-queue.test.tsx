@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { ActivityList } from '../src/components/activity';
 import { activityTypeLabel } from '../src/lib/activity-feed';
 import { runnerClassLabel, runnerKindLabel } from '../src/lib/overview';
 import { statusSchema, type RunnerJob, type Status } from '../src/lib/schemas';
@@ -9,7 +10,7 @@ import { RightNow, RunnerQueue } from '../src/pages/overview';
 const NOW = Date.parse('2026-12-21T12:00:00.000Z');
 
 const status = (now: Status['now']): Status => ({
-  contractVersion: '2.25.0',
+  contractVersion: '2.26.0',
   version: '0.16.0',
   startedAt: '2026-12-21T08:00:00.000Z',
   uptimeSeconds: 100,
@@ -129,5 +130,31 @@ describe('the runner in the activity log', () => {
     expect(activityTypeLabel('job_preempted')).toBe('job interrupted');
     expect(activityTypeLabel('job_dropped')).toBe('job dropped');
     expect(activityTypeLabel('outreach_decision')).toBe('outreach_decision');
+  });
+
+  it('labels the content filter entries in words', () => {
+    expect(activityTypeLabel('content_filter')).toBe('content filter');
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <ActivityList
+          items={[
+            {
+              id: 1,
+              time: '2026-12-21T12:00:00.000Z',
+              category: 'decision',
+              type: 'content_filter',
+              lane: 'discord:dm:1',
+              runId: '01RUN',
+              text: '🧭 content filter · discord DM with Morgan · front discord_dm · layer blocklist · rule slur · action rewritten · run 01RUN',
+              link: null,
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain('content filter');
+    expect(html).toContain(
+      '🧭 content filter · discord DM with Morgan · front discord_dm · layer blocklist · rule slur · action rewritten · run 01RUN',
+    );
   });
 });

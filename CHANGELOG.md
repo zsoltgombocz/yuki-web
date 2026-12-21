@@ -7,6 +7,14 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- The output content filter: a run's checks and the trace's Guards show each content filter hit beside the visibility and repetition guards, in plain words ("blocklist · slur → rewritten", "topic check · politics → held"; a held reply is marked as not sent), never the matched words; the activity log names `content_filter` entries "content filter". The Persona editor shows a short help line for `blocklist.yaml` (`category: [terms]`, `word*` for word starts) and `formats.yaml`, and a new `blocklist.yaml` starts from a neutral example with empty categories. Settings shows the new `discord.dm` policy (`allowed` as a choice, the redirect channel as text, the allowlist and redirect lines as JSON) and the per-kind `content_filter.profiles` and `deflections` as JSON to edit in the YAML tab. Needs yuki-core with contract 2.26.0; an older core shows no filter hits.
+
+### Changed
+
+- Contracts 2.26.0 (range stays ^2.10.0).
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

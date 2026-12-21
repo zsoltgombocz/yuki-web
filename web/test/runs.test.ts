@@ -4,6 +4,7 @@ import {
   dmPartner,
   firstLine,
   kindInfo,
+  contentFilterHitLabel,
   laneLabel,
   personLabel,
   RUN_SECTIONS,
@@ -17,6 +18,9 @@ import {
   whyItRan,
 } from '../src/lib/runs';
 import type { RunDetail, Trace, TurnSummary } from '../src/lib/schemas';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TraceView } from '../src/components/trace-view';
 
 const people = new Map([['discord:1', 'Morgan']]);
 
@@ -307,6 +311,48 @@ describe('run steps and checks', () => {
     ]);
     expect(checks.find((c) => c.key === 'repetition')?.reason).toMatch(/rephrased/);
     expect(checks.filter((c) => !c.fired).every((c) => c.reason === '')).toBe(true);
+  });
+
+  it('shows content filter hits in plain words, never the matched text', () => {
+    const checks = runChecks(
+      trace({
+        guard: { decision: 'passed' },
+        contentFilter: [
+          { layer: 'blocklist', category: 'slur', action: 'rewritten' },
+          { layer: 'topic', category: 'politics', action: 'deflected' },
+        ],
+      }),
+    );
+    expect(checks.map((c) => [c.key, c.fired, c.tone])).toEqual([
+      ['guard', false, 'ok'],
+      ['content-filter', true, 'warn'],
+    ]);
+    expect(checks[1]?.reason).toBe(
+      'blocklist · slur → rewritten · topic check · politics → deflected.',
+    );
+    expect(
+      contentFilterHitLabel({ layer: 'blocklist', category: 'slur', action: 'rewritten' }),
+    ).toBe('blocklist · slur → rewritten');
+    // A held text never went out: the check is shown as bad.
+    const held = runChecks(
+      trace({ contentFilter: [{ layer: 'blocklist', category: 'profanity', action: 'held' }] }),
+    );
+    expect(held[0]?.tone).toBe('bad');
+    // An empty list or an older core without the field adds no check.
+    expect(runChecks(trace({ contentFilter: [] }))).toEqual([]);
+    expect(runChecks(trace())).toEqual([]);
+  });
+
+  it('shows the content filter hits in the trace view as text', () => {
+    const html = renderToStaticMarkup(
+      createElement(TraceView, {
+        trace: trace({
+          contentFilter: [{ layer: 'topic', category: 'avoid_topic', action: 'held' }],
+        }),
+      }),
+    );
+    expect(html).toContain('Content filter');
+    expect(html).toContain('topic check · avoid topic → held');
   });
 
   it('has no checks without a trace', () => {

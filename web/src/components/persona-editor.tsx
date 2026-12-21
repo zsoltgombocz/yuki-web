@@ -343,8 +343,8 @@ export function PersonaEditor({
           onRevert={(name) => {
             personaDraft.revertFile(name);
           }}
-          onAdd={(name) => {
-            personaDraft.setFile(name, '');
+          onAdd={(name, content) => {
+            personaDraft.setFile(name, content);
             setSelected(name);
             setMode('edit');
           }}

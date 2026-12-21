@@ -181,6 +181,12 @@ forward and Esc close it), `/people?person=<id>` and `/people/<id>`, `/memory?me
 (opens the run that wrote or answered the message). The trace's rationale is the model's own explanation and is labelled as
 unverified.
 
+A run's **checks** and the trace's **Guards** show, beside the visibility guard and the
+repetition guard, what the output content filter did to the reply (contract 2.26.0): each hit in
+plain words, such as "blocklist · slur → rewritten" or "topic check · politics → held" (held means
+nothing went out). Only the layer, the category and the action are recorded, never the matched
+words. The activity log names its `content_filter` entries "content filter".
+
 **Heartbeats** reads what each hour went to (promise, roam / research, inner, rest) and the
 outreach decisions (wrote, chose not to, refused by a rule; to whom, the kind and her own reason)
 from the state of the core's `heartbeat` job (`GET /api/v1/jobs`). That state is read entry by
@@ -224,7 +230,10 @@ API (`GET /api/v1/persona`): its own uid has no access to the persona directory,
 1. **Edit** a file in the plain text editor (Markdown files have a preview), or add a new one. The
    file list marks files as edited, new or too large; the draft stays in memory while you move
    around the console, and leaving or reloading the page with unsaved changes asks first. Nothing
-   is written yet. A card beside the editor shows the live persona's name, its clean start, the
+   is written yet. `blocklist.yaml` (words that never go out in any reply, script or message:
+   `category: [terms]`, `word*` for word starts; always checked and never part of a prompt) and
+   `formats.yaml` (the video formats) show a short help line above the editor, and a new
+   `blocklist.yaml` starts from a neutral example with empty categories. A card beside the editor shows the live persona's name, its clean start, the
    number of files, when a change was last applied, and the saved versions and rollbacks.
 2. **Review & apply** shows the diff per changed or new file, side by side (live and your edit) or
    inline, with line numbers, and checks the size limits. Files are never deleted by an edit.
@@ -313,8 +322,11 @@ meaning (from the example config's comments), the keys the web may not change, a
 environment variables are set (names only, never a value). The **Form** tab is generated from the
 schema: a card per top-level section, and per key its meaning, current value, default, bounds and a
 control by type (switch, choice, number, text; a `cron` key shows a short reading such as "every
-day at 03:30"). Lists and maps (backup targets, channels, model roles by name) are shown as JSON
-and edited in the YAML tab. Read-only keys (`paths.*`, `web.*`, the API's host, port and token,
+day at 03:30"). Lists and maps (backup targets, channels, model roles by name, the content
+filter's `profiles` and `deflections`, the DM `allowlist` and `redirect_lines`) are shown as JSON
+and edited in the YAML tab; `discord.dm.allowed` is a choice and `discord.dm.redirect_channel_id`
+a text field. Old keys the file still uses, such as `discord.allowed_users`, are listed above the
+form. Read-only keys (`paths.*`, `web.*`, the API's host, port and token,
 `owner.person_id`, and every `*_env` key) are disabled with "change on the server"; a `*_env` key
 shows its variable with a set or missing badge. A search box finds keys by path or meaning and a
 filter shows only edited keys or keys that differ from their default.
@@ -779,7 +791,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.25.0)
+contracts/       the yuki-core contract documents this version is built against (2.26.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

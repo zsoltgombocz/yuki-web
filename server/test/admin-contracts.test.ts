@@ -105,7 +105,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.25.0', () => {
+  it('copies contract 2.26.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -150,7 +150,7 @@ describe('admin contract mirror', () => {
       'production-new-params.schema.json',
       'mind-revert-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.25.0');
+      expect(load(f)['x-contract-version']).toBe('2.26.0');
   });
 
   it('mirrors the mind_revert action, its params and result codes', () => {
