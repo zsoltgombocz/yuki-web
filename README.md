@@ -52,7 +52,8 @@ ways below) within **30 minutes**. The setup page:
 3. shows 10 recovery codes **once**. Store them: each works once in place of an authenticator code
    when you confirm an admin action (persona apply or rollback).
 
-The link works once. Forgot the password or lost the phone? `sudo yukictl web reset-password`
+The link works once. To change the password, use the Account page (current password and an
+authenticator code). Forgot the password or lost the phone? `sudo yukictl web reset-password`
 prints a new link; using it replaces the password and the authenticator and ends every session.
 
 ### Configuration
@@ -133,7 +134,7 @@ address without a TLS proxy in front.
 ## Using it
 
 The sidebar groups the pages (Live, Memory & people, Operations, Persona) and collapses to icons;
-badges mark stale promises, a failed backup and an available update. A thin alert strip appears
+badges mark stale promises, merge proposals to review, a failed backup and an available update. A thin alert strip appears
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
 heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page, search the runs or the
 activity log, or search everything (people, runs, messages, memories, promises and her mind,
@@ -145,8 +146,8 @@ the full menu.
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
 config apply and rollback, voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
 (or "Use a recovery code"), then a status line that follows the request to its end ("Waiting for
-the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert and backup
-requests, which need no code, show the same status line.
+the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert, merge,
+backup and doctor requests, which need no code, show the same status line.
 
 | Page             | What it shows                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -313,6 +314,19 @@ the daemon does not come back, root restores the previous file and the result sa
 touched and its note, compares one with the live file and rolls back to it (`config_rollback`,
 authenticator code). While a config request waits for root, another one is refused as busy.
 
+## Doctor
+
+The Doctor page (Operations) runs the same checks as `sudo yukictl doctor` on the server. **Run
+checks** files a `doctor_run` request (params `{}`) through `POST /admin/doctor/run`; root runs the
+checks and answers when they finish (a few seconds, up to a minute) with every check, its outcome
+and its detail (never a secret). The page shows the summary ("12 passed, 1 failed, 2 warning(s)")
+and the checks grouped: failed first, then warnings, then the passed ones (collapsed). When the
+page opens it shows the latest finished run with its time, so it is useful without running again;
+the "Doctor requests" section lists the runs filed from the web. It needs no authenticator code
+(the doctor only reads), but the session, the CSRF token and a same-origin request, and it is
+audited; while a run waits for root, another one is refused as busy. It needs yuki-core with
+contract 2.19.0; an older core refuses the request.
+
 ## Promises
 
 The Promises page lists the persona's open promises (`GET /api/v1/promises`) in three groups:
@@ -362,6 +376,20 @@ one for the same memory is refused as busy. Root answers `unknown_memory` (no su
 revision) or `memory_failed` (the memory store refused it); a lesson only ever grows, so a version
 that would drop one of its statements is refused with "Lessons only grow: this version would drop
 a statement."
+
+The **Merges** tab (`/memory?tab=merges`) lists the near-duplicates the weekly pass found
+(`GET /api/v1/merges`, contract 2.19.0), open ones first, with a filter for the decided ones
+(merged, kept both, stale). Each proposal shows its kind, how similar the two are, who may see
+them, and both memories side by side: **Keep** (the one that stays) and **Merge into it** (the one
+merged in and archived), with the words that differ marked. **Merge** files a `merge_apply`
+request and **Keep both** a `merge_reject` request (params `{ id }`) through
+`POST /admin/merges/apply` and `/admin/merges/reject`; a rejected pair is not proposed again. A
+merge is a new revision of the kept memory, so it can be undone from its history; neither needs an
+authenticator code, but both need the session, the CSRF token and a same-origin request, and are
+audited. While a request for a proposal waits for root, another one for it is refused as busy.
+Root answers `unknown_merge` (no open proposal with that id) or `merge_failed`; the outcome stays
+above the list and the list is read again. The tab and the Memory item in the sidebar show the
+open count. On an older core the tab says to update yuki-core.
 
 People, Memory, the global search, the counts on Runs and Activity, the person filter on Activity,
 the names on runs and the fuller "right now" on the Overview need yuki-core 0.11.0 (contract
@@ -506,8 +534,15 @@ Without `YUKI_ADMIN_DIR` the voicelab endpoints answer 503 `admin_not_configured
 
 The Account page has a card each for the password, the authenticator and the recovery codes (what
 each is for and how it changes), the sessions (this browser first; end any other one, or log out
-everywhere) and the login audit. The web page cannot change the password: use the reset command
-below.
+everywhere) and the login audit.
+
+**Change password** takes the current password, the new one twice (at least 12 characters, not the
+current one) and a code from the authenticator (or a recovery code), with `POST /auth/password`
+(session, CSRF token and same-origin, like every write). The code is used up like a step-up and
+attempts share its limit (5 per minute). The new password replaces the old one at once, every other
+session is signed out and this browser stays signed in; the change and every failure are in the
+audit (`password_changed`), the passwords and the code never are. A lost password still needs
+`sudo yukictl web reset-password` on the server.
 
 **Change authenticator** moves the authenticator to a new device without the server:
 
@@ -608,7 +643,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.13.0)
+contracts/       the yuki-core contract documents this version is built against (2.19.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

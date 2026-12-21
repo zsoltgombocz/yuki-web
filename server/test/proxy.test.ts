@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.17.0');
+    expect(openapi.info.version).toBe('2.19.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -68,6 +68,8 @@ describe('proxy allowlist', () => {
     expect(matchProxyRoute('/api/v1/memories/a.b')).toBeNull();
     expect(matchProxyRoute('/api/v1/memories/a/revisions')).toBeNull();
     expect(matchProxyRoute('/api/v1/search/x')).toBeNull();
+    expect(matchProxyRoute('/api/v1/merges')?.template).toBe('/api/v1/merges');
+    expect(matchProxyRoute('/api/v1/merges/m1')).toBeNull();
   });
 
   it('404 for anything not allowlisted, 405 for non-GET', async () => {
@@ -213,6 +215,7 @@ describe('proxy forwarding', () => {
     '/api/v1/search?q=tide&limit=5',
     '/api/v1/turns/stats?kind=chat&since=2026-12-01T00:00:00.000Z',
     '/api/v1/activity-log/stats?person=Morgan&category=memory',
+    '/api/v1/merges?status=all&limit=100',
   ])('proxies %s with its query and passes the 404 of an older core through', async (path) => {
     h.setUpstream(() => Response.json({ ok: true }));
     const r = await req(h.port, 'GET', path, { headers: { cookie } });

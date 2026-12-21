@@ -18,7 +18,9 @@ export type AuditEvent =
   | 'step_up_failure'
   | 'admin_request'
   | 'totp_change'
-  | 'totp_change_failure';
+  | 'totp_change_failure'
+  | 'password_changed'
+  | 'password_change_failure';
 
 /** One audit line. */
 export interface AuditEntry {
@@ -31,8 +33,8 @@ export interface AuditEntry {
 }
 
 /**
- * The audit in web.db: logins, failures, lockouts, logouts, setup, step-ups, admin requests and
- * authenticator changes.
+ * The audit in web.db: logins, failures, lockouts, logouts, setup, step-ups, admin requests,
+ * authenticator changes and password changes.
  */
 export interface AuditStore {
   record(entry: Omit<AuditEntry, 'id'>): void;
@@ -57,6 +59,8 @@ const eventSchema = z.enum([
   'admin_request',
   'totp_change',
   'totp_change_failure',
+  'password_changed',
+  'password_change_failure',
 ]);
 
 const rowSchema = z.object({

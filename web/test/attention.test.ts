@@ -227,7 +227,7 @@ describe('navigation', () => {
       ['Memory & people', ['Promises', 'People', 'Memory']],
       [
         'Operations',
-        ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Settings', 'Export'],
+        ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Settings', 'Doctor', 'Export'],
       ],
       ['Persona', ['Persona', 'Voicelab']],
     ]);

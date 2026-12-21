@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRef, type KeyboardEvent } from 'react';
 import { PersonChip } from '../components/kit/chips';
 import { SearchBox, Select } from '../components/kit/controls';
 import { DataTable, LoadOlder, TableMessage, type Column } from '../components/kit/data-table';
@@ -6,6 +7,7 @@ import { DetailDrawer } from '../components/kit/drawer';
 import { RelTime } from '../components/kit/rel-time';
 import { StatusBadge } from '../components/kit/status-badge';
 import { MemoryDetailView, memoryStatusTone } from '../components/memory-view';
+import { MergesPanel } from '../components/merge-proposals';
 import { ErrorState } from '../components/ui';
 import { getJson } from '../lib/api';
 import { isRouteUnsupported, PEOPLE_MEMORY_MIN_CORE } from '../lib/core-support';
@@ -25,10 +27,18 @@ import {
 } from '../lib/memories';
 import { usePagedList } from '../lib/paged';
 import { usePersonaName } from '../lib/persona-name';
-import { useNow, usePeopleList } from '../lib/shell-data';
+import { useNow, useOpenMerges, usePeopleList } from '../lib/shell-data';
 import { NeedsNewerCore } from './people';
 
 const KEYS = ['q', 'kind', 'person', 'status'] as const;
+const TAB_KEYS = ['tab'] as const;
+
+/** The Memory page's tabs: the memories themselves, and the merge proposals to review. */
+type MemoryTab = 'memories' | 'merges';
+const TABS: readonly { id: MemoryTab; label: string }[] = [
+  { id: 'memories', label: 'Memories' },
+  { id: 'merges', label: 'Merges' },
+];
 
 /**
  * The columns of the full table, and the compact set beside an open drawer: kind, status and the
@@ -175,26 +185,38 @@ function MemoryPanel({ id, now }: { id: string; now: number }) {
 /**
  * Memory: what Yuki remembers, searchable (best match first) and filtered by kind, person and
  * status. A row opens the memory in the drawer (its own URL: `?memory=`) with its full text and
- * its history, where an older version can be restored.
+ * its history, where an older version can be restored. The Merges tab (`?tab=merges`) lists the
+ * weekly near-duplicate proposals to merge or keep apart.
  */
 export function MemoryPage() {
   const name = usePersonaName();
   const now = useNow();
   const drawer = useDrawer('memory');
-  const { filters, setFilters } = useUrlFilters(KEYS);
-  const people = usePeopleList();
-  const list = usePagedList('/api/v1/memories', memoryItemSchema, {
-    ...toApiParams(filters, KEYS),
-    limit: 50,
-  });
-  const unsupported = list.isError && isRouteUnsupported(list.error);
+  const { filters: tabFilter, setFilters: setTabFilter } = useUrlFilters(TAB_KEYS);
+  const tab: MemoryTab = tabFilter.tab === 'merges' ? 'merges' : 'memories';
+  const openMerges = useOpenMerges();
+  const openCount = openMerges.data?.items.filter((m) => m.status === 'open').length ?? 0;
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const compact = drawer.openId !== null;
-  const personOptions = [
-    { value: '', label: 'Anyone' },
-    ...(people.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
-  ];
-  if (filters.person !== '' && !personOptions.some((o) => o.value === filters.person))
-    personOptions.push({ value: filters.person, label: filters.person });
+
+  const select = (id: MemoryTab): void => {
+    setTabFilter({ tab: id === 'memories' ? '' : id });
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next =
+      e.key === 'ArrowRight' || e.key === 'End'
+        ? Math.min(i + 1, TABS.length - 1)
+        : e.key === 'ArrowLeft' || e.key === 'Home'
+          ? Math.max(i - 1, 0)
+          : null;
+    if (next === null) return;
+    e.preventDefault();
+    const t = TABS[next];
+    if (t === undefined) return;
+    select(t.id);
+    tabRefs.current[next]?.focus();
+  };
 
   return (
     <div
@@ -204,99 +226,186 @@ export function MemoryPage() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">Memory</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            {filters.q !== ''
-              ? 'Best matches first'
-              : `What ${name} remembers, the latest change first`}
-            {list.items.length > 0 &&
-              ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown`}
+            {tab === 'merges'
+              ? `Memories ${name} holds twice, nearly word for word: merge them or keep both`
+              : `What ${name} remembers, searchable, with every change`}
           </p>
         </div>
-        {unsupported ? (
-          <NeedsNewerCore what="The Memory page" />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <SearchBox
-                label="Search memories"
-                placeholder="Search memories…"
-                value={filters.q}
-                className="w-72"
-                onChange={(q) => {
-                  setFilters({ q });
-                }}
-              />
-              <Select
-                label="Kind"
-                value={filters.kind}
-                options={[
-                  { value: '', label: 'Any kind' },
-                  ...MEMORY_KINDS.map((k) => ({ value: k, label: memoryKindLabel(k) })),
-                ]}
-                onChange={(kind) => {
-                  setFilters({ kind });
-                }}
-              />
-              <Select
-                label="Person"
-                value={filters.person}
-                options={personOptions}
-                onChange={(person) => {
-                  setFilters({ person });
-                }}
-              />
-              <Select
-                label="Status"
-                value={filters.status}
-                options={[
-                  { value: '', label: 'Any status' },
-                  ...MEMORY_STATUSES.map((s) => ({ value: s, label: s })),
-                ]}
-                onChange={(status) => {
-                  setFilters({ status });
-                }}
-              />
-            </div>
-            <div className="y-card overflow-hidden">
-              <DataTable
-                rows={list.items}
-                columns={columns(now, compact)}
-                rowKey={(m) => m.id}
-                rowLabel={(m) => `${memoryKindLabel(m.kind)}: ${m.title ?? m.content.slice(0, 80)}`}
-                onOpen={(m) => {
-                  drawer.open(m.id);
-                }}
-                selectedKey={drawer.openId}
-                now={now}
-                state={{
-                  loading: list.isPending,
-                  error: list.error,
-                  onRetry: () => void list.refetch(),
-                }}
-                empty={
-                  <TableMessage
-                    icon="empty"
-                    title="No memories match"
-                    text="Try another search or fewer filters."
-                  />
-                }
-                caption="Memories"
-              />
-              <LoadOlder
-                hasMore={list.hasNextPage}
-                loading={list.isFetchingNextPage}
-                onLoad={() => void list.fetchNextPage()}
-                shown={list.items.length}
-                noun="memories"
-              />
-            </div>
-          </>
-        )}
+        <div
+          role="tablist"
+          aria-label="Memory"
+          onKeyDown={onKey}
+          className="flex gap-1 border-b border-line"
+        >
+          {TABS.map((t, i) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`memory-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`memory-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => {
+                select(t.id);
+              }}
+              className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${
+                tab === t.id
+                  ? 'border-brand text-fg'
+                  : 'border-transparent text-muted hover:text-fg'
+              }`}
+            >
+              {t.label}
+              {t.id === 'merges' && openCount > 0 && (
+                <span
+                  className="y-pill"
+                  data-tone="new"
+                  title={`${String(openCount)} open merge ${openCount === 1 ? 'proposal' : 'proposals'}`}
+                >
+                  {openCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div
+          role="tabpanel"
+          id={`memory-panel-${tab}`}
+          aria-labelledby={`memory-tab-${tab}`}
+          className="min-w-0"
+        >
+          {tab === 'merges' ? (
+            <MergesPanel now={now} onOpenMemory={drawer.open} />
+          ) : (
+            <MemoriesPanel
+              now={now}
+              compact={compact}
+              onOpen={drawer.open}
+              openId={drawer.openId}
+            />
+          )}
+        </div>
       </div>
       {drawer.openId !== null && (
         <DetailDrawer label={`Memory ${drawer.openId}`} onClose={drawer.close}>
           <MemoryPanel id={drawer.openId} now={now} />
         </DetailDrawer>
       )}
+    </div>
+  );
+}
+
+/** The Memories tab: search, filters and the table. */
+function MemoriesPanel({
+  now,
+  compact,
+  onOpen,
+  openId,
+}: {
+  now: number;
+  compact: boolean;
+  onOpen: (id: string) => void;
+  openId: string | null;
+}) {
+  const { filters, setFilters } = useUrlFilters(KEYS);
+  const people = usePeopleList();
+  const list = usePagedList('/api/v1/memories', memoryItemSchema, {
+    ...toApiParams(filters, KEYS),
+    limit: 50,
+  });
+  const unsupported = list.isError && isRouteUnsupported(list.error);
+  const personOptions = [
+    { value: '', label: 'Anyone' },
+    ...(people.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
+  ];
+  if (filters.person !== '' && !personOptions.some((o) => o.value === filters.person))
+    personOptions.push({ value: filters.person, label: filters.person });
+
+  if (unsupported) return <NeedsNewerCore what="The Memory page" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-[12.5px] text-muted">
+        {filters.q !== '' ? 'Best matches first' : 'The latest change first'}
+        {list.items.length > 0 &&
+          ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown`}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox
+          label="Search memories"
+          placeholder="Search memories…"
+          value={filters.q}
+          className="w-72"
+          onChange={(q) => {
+            setFilters({ q });
+          }}
+        />
+        <Select
+          label="Kind"
+          value={filters.kind}
+          options={[
+            { value: '', label: 'Any kind' },
+            ...MEMORY_KINDS.map((k) => ({ value: k, label: memoryKindLabel(k) })),
+          ]}
+          onChange={(kind) => {
+            setFilters({ kind });
+          }}
+        />
+        <Select
+          label="Person"
+          value={filters.person}
+          options={personOptions}
+          onChange={(person) => {
+            setFilters({ person });
+          }}
+        />
+        <Select
+          label="Status"
+          value={filters.status}
+          options={[
+            { value: '', label: 'Any status' },
+            ...MEMORY_STATUSES.map((s) => ({ value: s, label: s })),
+          ]}
+          onChange={(status) => {
+            setFilters({ status });
+          }}
+        />
+      </div>
+      <div className="y-card overflow-hidden">
+        <DataTable
+          rows={list.items}
+          columns={columns(now, compact)}
+          rowKey={(m) => m.id}
+          rowLabel={(m) => `${memoryKindLabel(m.kind)}: ${m.title ?? m.content.slice(0, 80)}`}
+          onOpen={(m) => {
+            onOpen(m.id);
+          }}
+          selectedKey={openId}
+          now={now}
+          state={{
+            loading: list.isPending,
+            error: list.error,
+            onRetry: () => void list.refetch(),
+          }}
+          empty={
+            <TableMessage
+              icon="empty"
+              title="No memories match"
+              text="Try another search or fewer filters."
+            />
+          }
+          caption="Memories"
+        />
+        <LoadOlder
+          hasMore={list.hasNextPage}
+          loading={list.isFetchingNextPage}
+          onLoad={() => void list.fetchNextPage()}
+          shown={list.items.length}
+          noun="memories"
+        />
+      </div>
     </div>
   );
 }

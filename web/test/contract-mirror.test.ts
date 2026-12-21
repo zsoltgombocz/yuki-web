@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { personDetailSchema } from '../src/lib/people';
 import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
+import { MERGE_STATUSES, mergeListSchema, mergeProposalSchema } from '../src/lib/merges';
 import { configHistorySchema, configViewSchema } from '../src/lib/settings';
 import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
 import {
@@ -43,7 +44,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.17.0 with the closed promise and mind export documents', () => {
+  it('copies contract 2.19.0 with the closed promise and mind export documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -53,8 +54,24 @@ describe('read contract mirror', () => {
       'mind-export.schema.json',
       'config-view.schema.json',
       'config-history.schema.json',
+      'merge-list.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.17.0');
+      expect(load(f)['x-contract-version']).toBe('2.19.0');
+  });
+
+  it('reads every key of a merge proposal and the doctor checks of a result', () => {
+    const list = load('merge-list.schema.json');
+    expect(keysOf(list)).toEqual(zodKeys(mergeListSchema));
+    const item = prop(list, 'items').items;
+    expect(item).toBeDefined();
+    expect(keysOf(item ?? {})).toEqual(zodKeys(mergeProposalSchema));
+    expect(prop(item, 'status').enum).toEqual([...MERGE_STATUSES]);
+    const result = load('admin-result.schema.json');
+    const check = prop(result, 'checks').items ?? {};
+    expect(keysOf(check)).toEqual(zodKeys(adminResultSchema.shape.checks.unwrap().element));
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toEqual(
+      expect.arrayContaining(['merge_apply', 'merge_reject', 'doctor_run']),
+    );
   });
 
   it('reads every key of the config view and the config history', () => {

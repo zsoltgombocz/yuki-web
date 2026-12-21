@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApiError, getJson } from './api';
 import { backupKeys, backupStatusSchema } from './backup';
 import { browserClock, type Clock } from './clock';
+import { mergeListQuery } from './merges';
 import { isMindUnsupported, mindGraphSchema, mindKeys } from './mind';
 import { peopleKeys, personListSchema } from './people';
 import { openPromiseListSchema, promiseKeys } from './promises';
@@ -42,6 +43,11 @@ export function usePromiseList() {
     refetchInterval: SHELL_REFRESH_MS,
     retry,
   });
+}
+
+/** The open merge proposals (contract 2.19.0), shared with the Memory page's Merges tab. */
+export function useOpenMerges() {
+  return useQuery({ ...mergeListQuery('open'), refetchInterval: SHELL_REFRESH_MS });
 }
 
 /** Root's release list (`GET /admin/releases`), the one the Update page reads. */

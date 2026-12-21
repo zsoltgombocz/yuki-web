@@ -14,7 +14,13 @@ import {
 } from '../lib/nav';
 import { usePersonaDirty } from '../lib/persona-draft';
 import { PersonaNameProvider, usePersonaName, useStatus } from '../lib/persona-name';
-import { useBackupStatus, useNow, usePromiseList, useReleaseList } from '../lib/shell-data';
+import {
+  useBackupStatus,
+  useNow,
+  useOpenMerges,
+  usePromiseList,
+  useReleaseList,
+} from '../lib/shell-data';
 import { useTheme } from '../lib/theme';
 import { AlertStrip } from './alert-strip';
 import { CommandPalette } from './command-palette';
@@ -37,6 +43,7 @@ import {
   IconRuns,
   IconSearch,
   IconSettings,
+  IconWrench,
   IconSidebar,
   IconSun,
   IconUpdate,
@@ -61,6 +68,7 @@ const ICONS: Record<NavIcon, (p: IconProps) => ReactNode> = {
   backup: IconBackup,
   update: IconUpdate,
   settings: IconSettings,
+  doctor: IconWrench,
   export: IconExport,
   persona: IconPersona,
   voicelab: IconVoicelab,
@@ -503,6 +511,7 @@ function useAttention() {
   const backup = useBackupStatus();
   const promises = usePromiseList();
   const releases = useReleaseList();
+  const merges = useOpenMerges();
   const now = useNow(60_000);
   const input = {
     status: status.data,
@@ -510,6 +519,7 @@ function useAttention() {
     backup: backup.data,
     promises: promises.data?.items,
     releases: releases.data,
+    merges: merges.data?.items,
     now,
   };
   return { strip: alertStripItems(attentionItems(input)), badges: navBadges(input) };

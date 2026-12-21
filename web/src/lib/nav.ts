@@ -19,6 +19,7 @@ export type NavIcon =
   | 'backup'
   | 'update'
   | 'settings'
+  | 'doctor'
   | 'export'
   | 'persona'
   | 'voicelab';
@@ -66,6 +67,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: '/backup', label: 'Backup', icon: 'backup' },
       { to: '/update', label: 'Update', icon: 'update' },
       { to: '/settings', label: 'Settings', icon: 'settings' },
+      { to: '/doctor', label: 'Doctor', icon: 'doctor' },
       { to: '/export', label: 'Export', icon: 'export' },
     ],
   },

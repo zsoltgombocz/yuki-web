@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getJson } from '../lib/api';
 import { epochCountsLine } from '../lib/epoch';
@@ -12,6 +12,7 @@ import {
 } from '../lib/persona';
 import { usePersonaName } from '../lib/persona-name';
 import { personaKeys } from '../lib/persona-queries';
+import { DoctorChecks } from './doctor-checks';
 import { RequestStatusBanner, SendingBanner } from './request-status';
 import { Badge, Card, EmptyState, ErrorState, type Tone } from './ui';
 
@@ -44,6 +45,9 @@ const ACTION_LABEL: Record<string, string> = {
   memory_revert: 'Memory reverted',
   config_apply: 'Config change',
   config_rollback: 'Config rollback',
+  merge_apply: 'Memories merged',
+  merge_reject: 'Merge declined',
+  doctor_run: 'Doctor run',
 };
 
 /** A readable name for an admin action. */
@@ -95,9 +99,13 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                       ? 'Waiting for the server to update the promise (usually within seconds).'
                       : request.action === 'memory_revert'
                         ? 'Waiting for the server to revert the memory (usually within seconds).'
-                        : request.action.startsWith('config_')
-                          ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
-                          : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                        : request.action === 'merge_apply' || request.action === 'merge_reject'
+                          ? 'Waiting for the server to update the memories (usually within seconds).'
+                          : request.action === 'doctor_run'
+                            ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
+                            : request.action.startsWith('config_')
+                              ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
+                              : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && request.status !== 'pending' && (
@@ -109,6 +117,9 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
           {r.voicelab !== undefined && <VoicelabDetails result={r} />}
           {r.epoch !== undefined && <EpochDetails result={r} />}
           {r.action.startsWith('config_') && <ConfigDetails result={r} />}
+          {r.action === 'doctor_run' && r.checks !== undefined && (
+            <DoctorChecks checks={r.checks} />
+          )}
           {r.status === 'applied' &&
             r.action !== 'update' &&
             r.action !== 'refresh_releases' &&
@@ -117,6 +128,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('backup_') &&
             !r.action.startsWith('promise_') &&
             r.action !== 'memory_revert' &&
+            !r.action.startsWith('merge_') &&
+            r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
               <>
                 {r.changed !== undefined && r.changed.length > 0 && (
@@ -359,9 +372,9 @@ export function UpdateDetails({ result }: { result: AdminResult }) {
   );
 }
 
-/** Polls one request until it has a final result (or its result file is unreadable). */
-export function useAdminRequest(id: string | null) {
-  return useQuery({
+/** The query of one request, polling until it has a final result (or an unreadable one). */
+export function adminRequestQuery(id: string | null) {
+  return queryOptions({
     queryKey: ['admin', 'request', id],
     enabled: id !== null,
     queryFn: ({ signal }) =>
@@ -369,6 +382,11 @@ export function useAdminRequest(id: string | null) {
     refetchInterval: (q) =>
       q.state.data === undefined || isOpenRequest(q.state.data) ? POLL_MS : false,
   });
+}
+
+/** Polls one request until it has a final result (or its result file is unreadable). */
+export function useAdminRequest(id: string | null) {
+  return useQuery(adminRequestQuery(id));
 }
 
 /** A live view of one request, polling until it is done. */

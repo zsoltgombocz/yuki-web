@@ -97,6 +97,9 @@ const DONE_LABEL: Record<string, string> = {
   memory_revert: 'Reverted',
   config_apply: 'Applied',
   config_rollback: 'Rolled back',
+  merge_apply: 'Merged',
+  merge_reject: 'Kept both',
+  doctor_run: 'Checks done',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -116,6 +119,9 @@ const WAITING_LABEL: Record<string, string> = {
   memory_revert: 'reverting the memory',
   config_apply: 'applying the config and restarting',
   config_rollback: 'restoring the config and restarting',
+  merge_apply: 'merging the memories',
+  merge_reject: 'keeping both memories',
+  doctor_run: 'running the checks',
 };
 
 /** What the owner reads when the memory store refuses to drop a statement of a lesson. */

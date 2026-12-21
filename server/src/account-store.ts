@@ -39,6 +39,8 @@ export interface AccountStore {
     recoveryCodeHashes: readonly string[];
     now: number;
   }): void;
+  /** Replaces the password hash (a password change); the TOTP secret and recovery codes stay. */
+  setPasswordHash(passwordHash: string, now: number): void;
   /** Records the outcome of a login attempt. */
   setLoginState(state: { failedStreak: number; lockedUntil: number | null; now: number }): void;
   /** Stores the last accepted TOTP step. */
@@ -98,6 +100,12 @@ export function createAccountStore(deps: { db: Db }): AccountStore {
         const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
         for (const h of recoveryCodeHashes) ins.run(h);
       })();
+    },
+    setPasswordHash(passwordHash, now) {
+      db.prepare('UPDATE account SET password_hash = ?, updated_at = ? WHERE id = 1').run(
+        passwordHash,
+        now,
+      );
     },
     setLoginState({ failedStreak, lockedUntil, now }) {
       db.prepare(

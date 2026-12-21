@@ -12,7 +12,10 @@ import {
   configApplyParamsSchema,
   configHistorySchema,
   configRollbackParamsSchema,
+  doctorRunParamsSchema,
   EPOCH_ID_MAX,
+  MERGE_ID,
+  mergeActionParamsSchema,
   PERSONA_FILE_NAME,
   PERSONA_HISTORY_ID,
   PERSONA_MAX_FILE_BYTES,
@@ -90,7 +93,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.17.0', () => {
+  it('copies contract 2.19.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -124,8 +127,51 @@ describe('admin contract mirror', () => {
       'config-rollback-params.schema.json',
       'config-history.schema.json',
       'config-view.schema.json',
+      'merge-list.schema.json',
+      'merge-action-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.17.0');
+      expect(load(f)['x-contract-version']).toBe('2.19.0');
+  });
+
+  it('mirrors the merge actions, their params and result codes', () => {
+    for (const a of ['merge_apply', 'merge_reject']) {
+      expect(prop(load('admin-request.schema.json'), 'action').enum).toContain(a);
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    }
+    for (const c of ['unknown_merge', 'merge_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('merge-action-params.schema.json');
+    expectSameShape(params, mergeActionParamsSchema);
+    expect(prop(params, 'id').pattern).toBe(MERGE_ID.source);
+    expect(mergeActionParamsSchema.safeParse({ id: 'mp_1' }).success).toBe(true);
+    expect(mergeActionParamsSchema.safeParse({ id: 'm/1' }).success).toBe(false);
+    expect(mergeActionParamsSchema.safeParse({ id: 'm1', totpCode: '123456' }).success).toBe(false);
+  });
+
+  it('mirrors the doctor_run action and its checks', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('doctor_run');
+    expect(adminRequestSchema.shape.action.safeParse('doctor_run').success).toBe(true);
+    expect(doctorRunParamsSchema.safeParse({}).success).toBe(true);
+    expect(doctorRunParamsSchema.safeParse({ x: 1 }).success).toBe(false);
+    const checks = prop(load('admin-result.schema.json'), 'checks').items ?? {};
+    expectSameShape(checks, adminResultSchema.shape.checks.unwrap().element);
+    const ok = adminResultSchema.safeParse({
+      id: uuid,
+      action: 'doctor_run',
+      status: 'applied',
+      code: 'ok',
+      message: '2 passed, 1 failed, 1 warning(s)',
+      processedAt: '2026-12-21T10:00:00.000Z',
+      checks: [
+        { name: 'daemon', ok: true },
+        { name: 'backup', ok: true, warn: true, detail: 'last backup 3 days ago' },
+        { name: 'api', ok: false, detail: 'connection refused' },
+      ],
+      doctor: { passed: 2, failed: ['api'] },
+    });
+    expect(ok.success).toBe(true);
   });
 
   it('mirrors the config actions, their params, the history and the result fields', () => {

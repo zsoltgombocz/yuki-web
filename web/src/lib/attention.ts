@@ -34,6 +34,8 @@ export interface AttentionInput {
   backup: BackupStatus | undefined;
   promises: readonly OpenPromise[] | undefined;
   releases: Releases | undefined;
+  /** The open merge proposals (absent on an older core). */
+  merges?: readonly { status: string }[] | undefined;
   now: number;
 }
 
@@ -217,6 +219,13 @@ export function navBadges(input: AttentionInput): Record<string, NavBadge> {
     };
   if (backupFailed(input.backup))
     out['/backup'] = { tone: 'bad', text: '!', title: 'Backup failed' };
+  const merges = input.merges?.filter((m) => m.status === 'open').length ?? 0;
+  if (merges > 0)
+    out['/memory'] = {
+      tone: 'new',
+      text: String(merges),
+      title: `${String(merges)} merge ${merges === 1 ? 'proposal' : 'proposals'} to review`,
+    };
   if (input.releases !== undefined && recommendedRelease(input.releases) !== null)
     out['/update'] = { tone: 'new', text: 'new', title: 'Update available' };
   return out;

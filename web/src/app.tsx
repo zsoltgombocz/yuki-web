@@ -7,6 +7,7 @@ import { AccountPage } from './pages/account';
 import { ActivityPage } from './pages/activity';
 import { BackupPage } from './pages/backup';
 import { CostsPage } from './pages/costs';
+import { DoctorPage } from './pages/doctor';
 import { ExportPage } from './pages/export';
 import { HeartbeatsPage } from './pages/heartbeats';
 import { JobsPage } from './pages/jobs';
@@ -91,6 +92,7 @@ export function App() {
         <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="doctor" element={<DoctorPage />} />
         <Route path="voicelab" element={<VoicelabPage />} />
         <Route path="voicelab/runs/:id" element={<VoicelabRunPage />} />
         <Route path="account" element={<AccountPage />} />

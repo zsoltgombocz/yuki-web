@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.17.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.19.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -9,7 +9,9 @@ import { z } from 'zod';
  * `backup_run` action (its params are exactly `{}`; the contract has no schema file for them), and
  * `promise-action-params.schema.json` (`promise_close` / `promise_drop`) and
  * `memory-revert-params.schema.json` (`memory_revert`), and `config-apply-params.schema.json`,
- * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor). A test
+ * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor), and
+ * `merge-action-params.schema.json` (`merge_apply` / `merge_reject`) and the `doctor_run` action
+ * (its params are exactly `{}`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -33,6 +35,8 @@ export const VOICELAB_LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
 export const PROMISE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A memory id as `memory_revert` takes it. */
 export const MEMORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A merge proposal id as `merge_apply` / `merge_reject` take it. */
+export const MERGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
 export const CONFIG_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 /** Most changes in one `config_apply`. */
@@ -112,6 +116,9 @@ export const adminActionSchema = z.enum([
   'memory_revert',
   'config_apply',
   'config_rollback',
+  'merge_apply',
+  'merge_reject',
+  'doctor_run',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -154,6 +161,8 @@ export const adminResultCodeSchema = z.enum([
   'invalid_config',
   'read_only_key',
   'secret_value',
+  'unknown_merge',
+  'merge_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -176,10 +185,21 @@ export const adminResultSchema = z.strictObject({
   to: z.string().optional(),
   /** update: the installer steps that ran. */
   steps: z.array(z.strictObject({ name: z.string(), ok: z.boolean() })).optional(),
-  /** update: the doctor run after installing (before any rollback). */
+  /** update: the doctor run after installing (before any rollback); doctor_run: its summary. */
   doctor: z.strictObject({ passed: z.number().int(), failed: z.array(z.string()) }).optional(),
   /** update / config_apply / config_rollback: the previous release or config was restored. */
   rolledBack: z.boolean().optional(),
+  /** doctor_run: every check root ran, with its detail (never a secret). */
+  checks: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        ok: z.boolean(),
+        warn: z.boolean().optional(),
+        detail: z.string().optional(),
+      }),
+    )
+    .optional(),
   /** config_apply / config_rollback: the keys that changed (no values). */
   paths: z.array(z.string()).optional(),
   /** config_apply / config_rollback: old keys the new file still uses. */
@@ -380,3 +400,22 @@ export const configHistorySchema = z.strictObject({
   ),
 });
 export type ConfigHistory = z.infer<typeof configHistorySchema>;
+
+/**
+ * `merge_apply` / `merge_reject` params: the merge proposal's id. Applying merges the proposal's
+ * source memory into its target (the target gets a new revision, the source is archived), so it
+ * can be undone from the memory's history; rejecting marks the pair so it is not proposed again.
+ * Root answers `unknown_merge` when no open proposal has that id and `merge_failed` when the
+ * memory store refuses it. Neither restarts the daemon.
+ */
+export const mergeActionParamsSchema = z.strictObject({
+  id: z.string().regex(MERGE_ID),
+});
+export type MergeActionParams = z.infer<typeof mergeActionParamsSchema>;
+
+/**
+ * `doctor_run` params: exactly an empty object. Root runs the same checks as
+ * `sudo yukictl doctor` and answers when they finish, with every check in `checks`.
+ */
+export const doctorRunParamsSchema = z.strictObject({});
+export type DoctorRunParams = z.infer<typeof doctorRunParamsSchema>;

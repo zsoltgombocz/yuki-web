@@ -4,9 +4,12 @@ import { z } from 'zod';
 import {
   ADMIN_MAX_PARAMS_BYTES,
   ADMIN_REQUEST_ID,
+  adminActionSchema,
   backupRunParamsSchema,
   configApplyParamsSchema,
   configRollbackParamsSchema,
+  doctorRunParamsSchema,
+  mergeActionParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
@@ -71,6 +74,20 @@ const CONFIG_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const CONFIG_NOT_CONFIGURED_MESSAGE =
   'Editing the config from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A merge request without a result older than this no longer blocks another for the same proposal. */
+const MERGE_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The merge endpoints' answer when the admin directory is not configured. */
+export const MERGES_NOT_CONFIGURED_MESSAGE =
+  'Merging memories from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
+/** A `doctor_run` request without a result older than this no longer blocks a new one (root expires it). */
+const DOCTOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The doctor endpoint's answer when the admin directory is not configured. */
+export const DOCTOR_NOT_CONFIGURED_MESSAGE =
+  'Running the doctor from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** The release endpoints' answer when the admin directory is not configured. */
 export const ADMIN_NOT_CONFIGURED_MESSAGE =
   'Updates are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
@@ -112,7 +129,9 @@ export interface AdminRoutesDeps {
  * step-up: a backup changes nothing that is live), closing and dropping a promise (no step-up:
  * a dropped promise is archived, not deleted), reverting a memory to an older revision (no
  * step-up: the revert is a new revision, so nothing is lost), the config editor's apply and
- * rollback requests (TOTP step-up; every one restarts the daemon) and its history, and the
+ * rollback requests (TOTP step-up; every one restarts the daemon) and its history, applying or
+ * rejecting a merge proposal (no step-up: an applied merge is a new revision of the kept memory
+ * and can be reverted from its history), running the doctor (no step-up: it only reads), and the
  * request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
@@ -140,7 +159,11 @@ const configApplyBody = z.object({
   totpCode,
 });
 const configRollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpCode });
-const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
+const listQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  /** Only this action's requests (newest first). */
+  action: adminActionSchema.optional(),
+});
 
 /** Status of a request as the UI shows it. */
 export type RequestStatus = 'pending' | AdminResult['status'];
@@ -728,6 +751,130 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The proposal id of a stored merge request (its params are JSON text). */
+  const mergeIdOf = (params: string): string | null => {
+    try {
+      const parsed = mergeActionParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name a proposal.
+      return null;
+    }
+  };
+
+  /** Whether an apply or reject of this merge proposal is still waiting for root. */
+  const mergeWaiting = async (id: string): Promise<boolean> => {
+    for (const action of ['merge_apply', 'merge_reject'] as const) {
+      for (const r of requests.listByAction(action, 20)) {
+        const created = Date.parse(r.createdAt);
+        if (!Number.isFinite(created) || clock.now() - created > MERGE_BUSY_MAX_AGE_MS) continue;
+        if (mergeIdOf(r.params) !== id) continue;
+        if (files === null) return true;
+        const result = await files.readResult(r.id);
+        if (result.ok && result.value === null) return true;
+      }
+    }
+    return false;
+  };
+
+  const merges = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    const action =
+      route === 'POST /admin/merges/apply'
+        ? 'merge_apply'
+        : route === 'POST /admin/merges/reject'
+          ? 'merge_reject'
+          : null;
+    if (action === null) return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', MERGES_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = mergeActionParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, action, '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A merge request takes exactly { id }.');
+      return true;
+    }
+    if (await mergeWaiting(parsed.data.id)) {
+      auditRefused(meta, action, `(busy) ${parsed.data.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A request for this merge proposal is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // An applied merge is a new revision of the kept memory (the merged one is archived, not
+    // deleted), so it can be reverted from the memory's history; a rejected one only stops the
+    // pair from being proposed again. So no step-up (like a memory revert); the session, CSRF
+    // token and same-origin checks still apply.
+    insertRequest(res, meta, action, parsed.data, parsed.data.id);
+    return true;
+  };
+
+  /** Whether a doctor run is still waiting for root. */
+  const doctorWaiting = async (): Promise<boolean> => {
+    for (const r of requests.listByAction('doctor_run', 5)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > DOCTOR_BUSY_MAX_AGE_MS) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && (result.value === null || result.value.status === 'running')) return true;
+    }
+    return false;
+  };
+
+  const doctor = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/doctor/run') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', DOCTOR_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = doctorRunParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'doctor_run', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A doctor run takes no parameters.');
+      return true;
+    }
+    if (await doctorWaiting()) {
+      auditRefused(meta, 'doctor_run', '(busy)');
+      sendError(
+        res,
+        409,
+        'busy',
+        'A doctor run is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // The doctor only reads (files, services, the API), so no step-up; the session, CSRF token
+    // and same-origin checks still apply.
+    insertRequest(res, meta, 'doctor_run', parsed.data, '');
+    return true;
+  };
+
   /** Whether a config apply or rollback is still waiting for root (root restarts the daemon). */
   const configWaiting = async (): Promise<boolean> => {
     const pending = [
@@ -1095,6 +1242,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await promises(req, res, route, meta)) return;
       if (await memories(req, res, route, meta)) return;
       if (await config(req, res, route, meta)) return;
+      if (await merges(req, res, route, meta)) return;
+      if (await doctor(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
         const q = listQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -1102,7 +1251,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
           sendError(res, 400, 'bad_request', 'invalid query');
           return;
         }
-        const items = await Promise.all(requests.list(q.data.limit).map(view));
+        const rows =
+          q.data.action === undefined
+            ? requests.list(q.data.limit)
+            : requests.listByAction(q.data.action, q.data.limit);
+        const items = await Promise.all(rows.map(view));
         sendJson(res, 200, { items });
         return;
       }
@@ -1137,6 +1290,9 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/promises/close' ||
         p === '/admin/promises/drop' ||
         p === '/admin/memories/revert' ||
+        p === '/admin/merges/apply' ||
+        p === '/admin/merges/reject' ||
+        p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||
         p === '/admin/config/history' ||

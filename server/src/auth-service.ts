@@ -60,6 +60,18 @@ export type TotpChangeError =
   /** The code from the new device does not match. */
   | { code: 'bad_totp' };
 
+/** Why a password change failed. */
+export type PasswordChangeError =
+  | { code: 'rate_limited'; retryAfterSeconds: number }
+  | { code: 'no_account' }
+  /** The new password breaks the rule (length). */
+  | { code: 'weak_password' }
+  /** The new password is the current one. */
+  | { code: 'same_password' }
+  | { code: 'wrong_password' }
+  /** The code (or recovery code) is wrong or was already used. */
+  | { code: 'bad_code' };
+
 /** A started authenticator change: show the new secret, then confirm with a code from the new device. */
 export interface TotpChangeStart {
   enrolmentId: string;
@@ -126,6 +138,16 @@ export interface AuthService {
     input: { enrolmentId: string; code: string; sessionId: string; keepToken: string },
     meta: ClientMeta,
   ): Result<{ recoveryCodes: string[]; sessionsEnded: number }, TotpChangeError>;
+  /**
+   * Changes the password: checks the new password against the setup rule, then the current
+   * password, then a current code (or a recovery code, replay-protected like a step-up), stores
+   * the new hash and ends every other session (the one with `keepToken` stays). Attempts share
+   * the step-up rate limit; the passwords and the code are never recorded.
+   */
+  passwordChange(
+    input: { currentPassword: string; newPassword: string; code: string; keepToken: string },
+    meta: ClientMeta,
+  ): Promise<Result<{ sessionsEnded: number }, PasswordChangeError>>;
 }
 
 /** Dependencies of {@link createAuthService}. */
@@ -443,6 +465,53 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       );
       logger.info('authenticator replaced', { sessionsEnded });
       return ok({ recoveryCodes, sessionsEnded });
+    },
+
+    async passwordChange(input, meta) {
+      const limited = deps.stepUpLimiter.hit(meta.client);
+      if (!limited.allowed) {
+        record('rate_limited', meta, 'password change');
+        return err({ code: 'rate_limited', retryAfterSeconds: limited.retryAfterSeconds });
+      }
+      const account = accounts.get();
+      if (account === null) return err({ code: 'no_account' });
+      // The rule first: a refused new password neither tries the current one nor uses up a code.
+      if (
+        input.newPassword.length < MIN_PASSWORD_LENGTH ||
+        input.newPassword.length > MAX_PASSWORD_LENGTH
+      ) {
+        record('password_change_failure', meta, 'new password too short or too long');
+        return err({ code: 'weak_password' });
+      }
+      if (input.newPassword === input.currentPassword) {
+        record('password_change_failure', meta, 'new password is the current one');
+        return err({ code: 'same_password' });
+      }
+      const good =
+        input.currentPassword.length > 0 &&
+        input.currentPassword.length <= MAX_PASSWORD_LENGTH &&
+        (await verifyPassword(input.currentPassword, account.passwordHash));
+      if (!good) {
+        record('password_change_failure', meta, 'wrong password');
+        return err({ code: 'wrong_password' });
+      }
+      // Checked after the password, so a wrong password does not use up a good code.
+      const used = useCode(input.code, clock.now());
+      if (!used.ok) {
+        record('password_change_failure', meta, used.failure);
+        return err({ code: 'bad_code' });
+      }
+      const passwordHash = await hashPassword(input.newPassword);
+      const now = clock.now();
+      accounts.setPasswordHash(passwordHash, now);
+      const sessionsEnded = sessions.revokeOthers(input.keepToken);
+      record(
+        'password_changed',
+        meta,
+        `confirmed with ${used.detail}, ${sessionsEnded} other sessions ended`,
+      );
+      logger.info('password changed', { sessionsEnded });
+      return ok({ sessionsEnded });
     },
   };
 }

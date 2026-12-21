@@ -85,6 +85,17 @@ export const adminResultSchema = z.object({
   steps: z.array(z.object({ name: z.string(), ok: z.boolean() })).optional(),
   doctor: z.object({ passed: z.number(), failed: z.array(z.string()) }).optional(),
   rolledBack: z.boolean().optional(),
+  /** doctor_run: every check root ran, with its detail. */
+  checks: z
+    .array(
+      z.object({
+        name: z.string(),
+        ok: z.boolean(),
+        warn: z.boolean().optional(),
+        detail: z.string().optional(),
+      }),
+    )
+    .optional(),
   /** config_apply / config_rollback: the keys that changed (never values). */
   paths: z.array(z.string()).optional(),
   /** config_apply / config_rollback: old keys the new file still uses. */

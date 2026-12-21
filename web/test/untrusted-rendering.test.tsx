@@ -1617,7 +1617,7 @@ describe('untrusted content is rendered inert', () => {
     expect(html).toContain('sudo yukictl web reset-password');
     expect(html).toContain('Change authenticator');
     expect(html).toContain('Recovery codes');
-    expect(html).toContain('This page cannot change the password.');
+    expect(html).toContain('Change it below with the current password');
   });
 
   it('shows the inner-life tile with its cap, share and tone', () => {

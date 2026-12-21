@@ -2,7 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { AdminRoutes } from './admin-routes.js';
 import type { AuditStore } from './audit-store.js';
-import type { AuthService, ClientMeta, SetupError, TotpChangeError } from './auth-service.js';
+import type {
+  AuthService,
+  ClientMeta,
+  PasswordChangeError,
+  SetupError,
+  TotpChangeError,
+} from './auth-service.js';
 import type { Clock } from './clock.js';
 import { incompatibleMessage, type ContractMonitor } from './contract-check.js';
 import {
@@ -18,6 +24,7 @@ import {
   sessionCookie,
 } from './http-util.js';
 import type { Logger } from './logger.js';
+import { MIN_PASSWORD_LENGTH } from './passwords.js';
 import type { ApiProxy } from './proxy.js';
 import { applySecurityHeaders } from './security-headers.js';
 import { SESSION_ABSOLUTE_MS, type SessionStore, type ValidSession } from './session-store.js';
@@ -59,6 +66,11 @@ const totpChangeBeginBody = z.object({
 const totpChangeCompleteBody = z.object({
   enrolmentId: z.string().min(1).max(100),
   code: z.string().min(1).max(20),
+});
+const passwordChangeBody = z.object({
+  currentPassword: z.string().max(1024),
+  newPassword: z.string().max(1024),
+  totpCode: z.string().min(1).max(40),
 });
 const auditQuery = z.object({
   before: z.coerce.number().int().positive().optional(),
@@ -105,6 +117,41 @@ function setupErrorResponse(res: ServerResponse, e: SetupError): void {
         500,
         'token_file',
         'The setup token file could not be removed; setup was refused. Check the data directory permissions.',
+      );
+      return;
+  }
+}
+
+function passwordChangeErrorResponse(res: ServerResponse, e: PasswordChangeError): void {
+  switch (e.code) {
+    case 'rate_limited':
+      sendError(res, 429, 'rate_limited', 'Too many attempts. Wait a minute and try again.', {
+        'Retry-After': String(e.retryAfterSeconds),
+      });
+      return;
+    case 'no_account':
+      sendError(res, 409, 'no_account', 'No owner account.');
+      return;
+    case 'weak_password':
+      sendError(
+        res,
+        400,
+        'weak_password',
+        `The new password must be at least ${String(MIN_PASSWORD_LENGTH)} characters long.`,
+      );
+      return;
+    case 'same_password':
+      sendError(res, 400, 'same_password', 'The new password is the same as the current one.');
+      return;
+    case 'wrong_password':
+      sendError(res, 403, 'wrong_password', 'The current password is wrong.');
+      return;
+    case 'bad_code':
+      sendError(
+        res,
+        403,
+        'step_up_failed',
+        'That code is wrong or was already used. Wait for the next code from your authenticator app.',
       );
       return;
   }
@@ -371,6 +418,30 @@ export function createApp(deps: AppDeps): RequestHandler {
         else sendJson(res, 200, r.value);
         return;
       }
+      case 'POST /auth/password': {
+        const s = requireSession(req, res);
+        if (s === null || !checkWrite(req, res, s.session)) {
+          req.resume();
+          return;
+        }
+        const body = await readJsonBody(req, passwordChangeBody);
+        if (!body.ok) {
+          sendError(res, body.error.status, 'bad_request', body.error.message);
+          return;
+        }
+        const r = await auth.passwordChange(
+          {
+            currentPassword: body.value.currentPassword,
+            newPassword: body.value.newPassword,
+            code: body.value.totpCode,
+            keepToken: s.token,
+          },
+          meta(req),
+        );
+        if (!r.ok) passwordChangeErrorResponse(res, r.error);
+        else sendJson(res, 200, r.value);
+        return;
+      }
       case 'POST /auth/setup/begin': {
         if (!checkWrite(req, res, null)) return;
         const body = await readJsonBody(req, setupBeginBody);
@@ -416,6 +487,7 @@ export function createApp(deps: AppDeps): RequestHandler {
           '/auth/setup/complete',
           '/auth/totp/change/begin',
           '/auth/totp/change/complete',
+          '/auth/password',
         ];
         if (known.includes(url.pathname))
           sendError(res, 405, 'method_not_allowed', 'method not allowed');

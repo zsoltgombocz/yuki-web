@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { AuditTable, SessionsTable } from '../components/account-view';
 import { ChangeAuthenticatorDialog } from '../components/change-authenticator';
+import { ChangePasswordCard } from '../components/change-password';
 import { IconKey, IconLock, IconShield } from '../components/icons';
 import { LoadMore } from '../components/infinite';
 import { TableMessage } from '../components/kit/data-table';
@@ -66,12 +67,12 @@ export function AccountSecurityCards({
         sub="Signs you in, together with the authenticator"
       >
         <p className="text-[13px] text-muted">
-          Forgot it, or want a new one? Run{' '}
+          Want a new one? Change it below with the current password and an authenticator code.
+          Forgot it? Run{' '}
           <code className="rounded bg-control px-1 py-0.5 font-mono text-[12px] text-fg">
             {RESET_COMMAND}
           </code>{' '}
           on the server: it sets a new password and a new authenticator and signs every session out.
-          This page cannot change the password.
         </p>
       </AccountCard>
       <AccountCard
@@ -107,7 +108,7 @@ export function AccountSecurityCards({
 }
 
 /**
- * Account: the password, the authenticator (changed through the shared step-up dialog), the
+ * Account: the password (changed with the current one and a code), the authenticator (changed through the shared step-up dialog), the
  * recovery codes, the signed-in sessions (end any other one), the login audit, and logging out
  * here or everywhere.
  */
@@ -171,6 +172,13 @@ export function AccountPage() {
       <AccountSecurityCards
         onChangeAuthenticator={() => {
           setChanging(true);
+        }}
+      />
+
+      <ChangePasswordCard
+        onChanged={() => {
+          void qc.invalidateQueries({ queryKey: ['sessions'] });
+          void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
         }}
       />
 
