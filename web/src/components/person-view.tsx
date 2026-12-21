@@ -2,20 +2,22 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { memoryKindLabel, memoryPagePath } from '../lib/memories';
 import { outreachInfo, type MemoryItem, type PersonDetail } from '../lib/people';
+import { sortThreads, threadTiming } from '../lib/person-page';
 import { kindInfo, runHeadline, type People } from '../lib/runs';
-import { relativeTime } from '../lib/time';
+import { exactTime, relativeTime } from '../lib/time';
 import { formatUsd } from '../lib/format';
 import { Avatar, NodeChip } from './kit/chips';
 import { KindIcon } from './kit/kind-icon';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
+import { PersonPagesCard } from './person-page-card';
 import { PromiseItem, type Filed } from './promise-item';
 
 /*
- * One person as Yuki knows them: who they are to her (outreach, last DM, last heard), what is
- * open between them (threads, promises with Close and Drop, curiosities), what she keeps about
- * them (facts, the newest 50), the mind nodes about them and the latest runs with them. Every
- * name and text is rendered as React text.
+ * One person as Yuki knows them: who they are to her (outreach, last DM, last heard), her own
+ * page about them, what is open between them (threads with running activities first, promises
+ * with Close and Drop, curiosities), what she keeps about them (facts, the newest 50), the mind
+ * nodes about them and the latest runs with them. Every name and text is rendered as React text.
  */
 
 function Section({
@@ -42,6 +44,7 @@ function Section({
 
 /** A memory as a compact row linking to the Memory drawer. */
 function MemoryLine({ m, now }: { m: MemoryItem; now: number }) {
+  const timing = threadTiming(m, now);
   return (
     <li>
       <Link
@@ -54,6 +57,14 @@ function MemoryLine({ m, now }: { m: MemoryItem; now: number }) {
             <span className="block font-medium">{m.title}</span>
           )}
           <span className="line-clamp-2 break-words text-muted">{m.content}</span>
+          {timing !== null && (
+            <span
+              className={`mt-0.5 block text-[11.5px] ${timing.state === 'running' ? 'font-medium text-brand-fg' : 'text-subtle'}`}
+              title={exactTime(timing.endsAt)}
+            >
+              {timing.label}
+            </span>
+          )}
         </span>
         <span className="shrink-0 text-[11.5px] text-subtle tabular-nums">
           {relativeTime(m.updatedAt, now)}
@@ -113,9 +124,11 @@ export function PersonDetailView({
     <div className="flex flex-col gap-5">
       <PersonHeader detail={detail} now={now} />
 
+      <PersonPagesCard pages={detail.pages} now={now} />
+
       <Section title="Open threads" count={detail.threads.length} empty="Nothing open with them.">
         <ul className="-mx-2 flex flex-col">
-          {detail.threads.map((m) => (
+          {sortThreads(detail.threads, now).map((m) => (
             <MemoryLine key={m.id} m={m} now={now} />
           ))}
         </ul>

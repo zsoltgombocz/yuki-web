@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { analysisSchema } from '../src/lib/analysis';
 import { backupStatusSchema } from '../src/lib/backup';
-import { personDetailSchema } from '../src/lib/people';
+import { MEMORY_KINDS } from '../src/lib/memories';
+import { memoryItemSchema, personDetailSchema } from '../src/lib/people';
 import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
 import { MERGE_STATUSES, mergeListSchema, mergeProposalSchema } from '../src/lib/merges';
 import { configHistorySchema, configViewSchema } from '../src/lib/settings';
@@ -46,7 +47,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.20.0 with the closed promise, mind export and analysis documents', () => {
+  it('copies contract 2.21.0 with the closed promise, mind export and analysis documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -60,7 +61,7 @@ describe('read contract mirror', () => {
       'analysis.schema.json',
       'backup-status.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.20.0');
+      expect(load(f)['x-contract-version']).toBe('2.21.0');
   });
 
   it('reads every key of the analysis and of its days', () => {
@@ -165,6 +166,42 @@ describe('read contract mirror', () => {
       expect(budget.required).not.toContain('innerLife');
     }
     expect(zodKeys(statusSchema)).toContain('budget');
+  });
+
+  it('reads her pages about a person and the end of a time-bound thread, optional for older cores', () => {
+    const doc = load('person-detail.schema.json');
+    expect(keysOf(doc)).toEqual(zodKeys(personDetailSchema));
+    const page = prop(doc, 'pages').items ?? {};
+    expect(keysOf(page)).toEqual(zodKeys(memoryItemSchema));
+    expect(keysOf(prop(doc, 'threads').items ?? {})).toEqual(zodKeys(memoryItemSchema));
+    const item = load('memory-item.schema.json');
+    expect(keysOf(item)).toEqual(zodKeys(memoryItemSchema));
+    expect(item.required).toContain('endsAt');
+    // The kinds the Memory filter offers are the kinds the contract names.
+    const kinds = (prop(item, 'kind') as Node & { description?: string }).description ?? '';
+    const named = kinds
+      .replace(/^One of /, '')
+      .replace(/\.$/, '')
+      .split(', ');
+    expect([...MEMORY_KINDS].sort()).toEqual([...named].sort());
+    expect(named).toContain('person_page');
+    // An older core sends neither pages nor endsAt: still a valid person.
+    const old = {
+      id: 'm1',
+      kind: 'thread',
+      personId: null,
+      personName: null,
+      title: null,
+      section: null,
+      content: 'x',
+      status: 'open',
+      visibility: { kind: 'public' },
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+      revisions: 0,
+    };
+    expect(memoryItemSchema.safeParse(old).success).toBe(true);
+    expect(personDetailSchema.shape.pages.safeParse(undefined).success).toBe(true);
   });
 
   it('reads the run of a person’s promise', () => {

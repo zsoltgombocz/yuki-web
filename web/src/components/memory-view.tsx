@@ -14,6 +14,7 @@ import {
   type RevisionStep,
 } from '../lib/memories';
 import { peopleKeys } from '../lib/people';
+import { threadTiming } from '../lib/person-page';
 import { createdSchema, isOpenRequest, type AdminRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { exactTime, relativeTime } from '../lib/time';
@@ -226,6 +227,7 @@ function Revision({
 export function MemoryDetailView({ detail, now }: { detail: MemoryDetail; now: number }) {
   const m = detail.memory;
   const steps = revisionSteps(detail);
+  const timing = threadTiming(m, now);
   const [filed, setFiled] = useState<FiledRevert | null>(null);
   const filedRequest = useAdminRequest(filed?.requestId ?? null);
   const busy =
@@ -252,6 +254,14 @@ export function MemoryDetailView({ detail, now }: { detail: MemoryDetail; now: n
         )}
         {m.section !== null && m.section.trim() !== '' && (
           <p className="text-[12px] text-subtle">Section: {m.section}</p>
+        )}
+        {timing !== null && (
+          <p
+            className={`text-[12px] ${timing.state === 'running' ? 'font-medium text-brand-fg' : 'text-muted'}`}
+            title={exactTime(timing.endsAt)}
+          >
+            {timing.label}
+          </p>
         )}
         <p className="text-[12px] text-muted">
           Updated <span title={exactTime(m.updatedAt)}>{relativeTime(m.updatedAt, now)}</span> ·

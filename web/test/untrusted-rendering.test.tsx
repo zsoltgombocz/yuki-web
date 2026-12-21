@@ -77,6 +77,7 @@ import type { AdminRequest } from '../src/lib/persona';
 import type { BackupStatus, BackupTarget } from '../src/lib/backup';
 import type { ClosedPromise, OpenPromise } from '../src/lib/promises';
 import { PersonaNameContext } from '../src/lib/persona-name';
+import { PersonPagesCard } from '../src/components/person-page-card';
 import { CleanStartColumns, CleanStartExplanation } from '../src/components/persona-epoch';
 import type {
   ActivityEntry,
@@ -1433,6 +1434,39 @@ const RENDERERS: [string, () => ReactElement][] = [
   [
     'ExportStatus (server message)',
     () => <ExportStatus state={{ kind: 'failed', message: evil() }} onCancel={noop} />,
+  ],
+  [
+    'PersonPagesCard (her pages about a person)',
+    () => (
+      <PersonPagesCard
+        now={Date.parse('2026-12-20T12:00:00Z')}
+        pages={[
+          { kind: 'public' as const },
+          { kind: 'private' as const, audience: ['discord:1'] },
+        ].map((visibility, i) => ({
+          id: `pp${String(i)}`,
+          kind: 'person_page',
+          personId: 'discord:1',
+          personName: evil(),
+          title: evil(),
+          section: null,
+          content: [
+            `Who they are to me: ${evil()}`,
+            `${evil()}: ${evil()}`,
+            'Running jokes:',
+            `- ${evil()}`,
+            `- ${evil()}`,
+            evil(),
+          ].join('\n'),
+          status: 'open',
+          visibility,
+          createdAt: '2026-12-10T10:00:00.000Z',
+          updatedAt: '2026-12-19T10:00:00.000Z',
+          revisions: 2,
+          endsAt: null,
+        }))}
+      />
+    ),
   ],
   // (end of renderers)
 ];

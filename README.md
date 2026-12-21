@@ -161,7 +161,7 @@ backup and doctor requests, which need no code, show the same status line.
 | Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
 | Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped              |
-| People           | Everyone she knows, grouped; a person's threads, promises, curiosities, facts, mind nodes and runs               |
+| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs   |
 | Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
 | Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
 | Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export             |
@@ -363,8 +363,12 @@ page says so and the warning stays hidden; everything else keeps working.
 **People** lists everyone the persona knows (`GET /api/v1/people`) in groups: you, talked this
 week, earlier, never in a DM; each with outreach (on, reduced, off), the last DM, what is open
 (threads, promises, curiosities, facts) and how many mind nodes are about them. A row opens the
-person in the drawer: last DM and last heard, open threads, promises with Close and Drop (the same
-requests as the Promises page), curiosities, the newest 50 facts, the mind nodes about them (they
+person in the drawer: last DM and last heard, **her page about them** (her own words, one page
+per compartment, the private one first: who they are to her, shared topics, running jokes, ongoing
+stories, things she wants to ask, how they like to talk; **History** opens the page's revisions,
+where what left it and why is kept; contract 2.21.0), open threads (a time-bound activity shows
+"doing this now · until 21:30" or "ended 21:30", running ones first), promises with Close and Drop
+(the same requests as the Promises page), curiosities, the newest 50 facts, the mind nodes about them (they
 open the Mind page with the node selected) and the recent runs (they open the run drawer).
 
 **Memory** searches what she remembers (`GET /api/v1/memories`; with a search text the best match
@@ -671,7 +675,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.20.0)
+contracts/       the yuki-core contract documents this version is built against (2.21.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

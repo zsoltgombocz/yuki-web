@@ -30,6 +30,7 @@ export const MEMORY_KINDS = [
   'lore',
   'consent',
   'self',
+  'person_page',
 ] as const;
 
 /** The statuses the core filters by. */
@@ -49,6 +50,7 @@ const KIND_LABEL: Record<string, string> = {
   lore: 'Lore',
   consent: 'Consent',
   self: 'Self',
+  person_page: 'Person page',
 };
 
 /** A readable name for a memory kind. */

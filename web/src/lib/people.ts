@@ -4,7 +4,7 @@ import { turnSummarySchema, visibilitySchema } from './schemas';
 
 /*
  * The People page: yuki-core's `GET /api/v1/people` and `GET /api/v1/people/{id}` (contract
- * 2.13.0). Names, facts and threads are written by people and the model: the page renders them as
+ * 2.13.0; her pages about the person and thread end times since 2.21.0). Names, facts and threads are written by people and the model: the page renders them as
  * text only.
  */
 
@@ -46,6 +46,11 @@ export const memoryItemSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   revisions: z.number(),
+  /**
+   * A thread that is a time-bound activity (a movie, an exam): its estimated end. Contract 2.21.0;
+   * an older core sends nothing.
+   */
+  endsAt: z.string().nullable().optional(),
 });
 export type MemoryItem = z.infer<typeof memoryItemSchema>;
 
@@ -61,6 +66,11 @@ export const personMindNodeSchema = z.object({
 /** `GET /api/v1/people/{id}`. */
 export const personDetailSchema = z.object({
   person: personSummarySchema,
+  /**
+   * Her pages about the person in her own words, one per compartment (public and their private
+   * one). Contract 2.21.0; an older core sends nothing.
+   */
+  pages: z.array(memoryItemSchema).optional(),
   threads: z.array(memoryItemSchema),
   promises: z.array(openPromiseSchema),
   curiosities: z.array(memoryItemSchema),

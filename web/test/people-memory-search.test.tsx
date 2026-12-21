@@ -708,7 +708,22 @@ describe('untrusted text in the new views', () => {
   it('renders a person page as text', () => {
     const detail: PersonDetail = {
       person: person({ name: XSS, id: 'discord:1' }),
-      threads: [memory({ id: 't1', kind: 'thread', title: XSS, content: XSS2 })],
+      pages: [
+        memory({
+          id: 'pp1',
+          kind: 'person_page',
+          content: `Who they are to me: ${XSS}\nRunning jokes:\n- ${XSS2}\n${XSS}: ${XSS2}`,
+        }),
+      ],
+      threads: [
+        memory({
+          id: 't1',
+          kind: 'thread',
+          title: XSS,
+          content: XSS2,
+          endsAt: '2026-12-20T14:00:00.000Z',
+        }),
+      ],
       promises: [
         {
           id: 'p1',
@@ -766,6 +781,8 @@ describe('untrusted text in the new views', () => {
     expect(html).toContain('Close');
     expect(html).toContain('href="/mind?node=n1"');
     expect(html).toContain('href="/memory?memory=t1"');
+    expect(html).toContain('href="/memory?memory=pp1"');
+    expect(html).toContain('doing this now');
   });
 
   it('renders a memory and its history as text', () => {
