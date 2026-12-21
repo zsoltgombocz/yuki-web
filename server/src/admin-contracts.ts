@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.20.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.22.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -11,7 +11,7 @@ import { z } from 'zod';
  * `memory-revert-params.schema.json` (`memory_revert`), and `config-apply-params.schema.json`,
  * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor), and
  * `merge-action-params.schema.json` (`merge_apply` / `merge_reject`) and the `doctor_run` action
- * (its params are exactly `{}`). A test
+ * (its params are exactly `{}`), and `idea-decide-params.schema.json` (`idea_decide`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -37,6 +37,8 @@ export const PROMISE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const MEMORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A merge proposal id as `merge_apply` / `merge_reject` take it. */
 export const MERGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A video idea's node id as `idea_decide` takes it. */
+export const IDEA_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
 export const CONFIG_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 /** Most changes in one `config_apply`. */
@@ -119,6 +121,7 @@ export const adminActionSchema = z.enum([
   'merge_apply',
   'merge_reject',
   'doctor_run',
+  'idea_decide',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -163,6 +166,8 @@ export const adminResultCodeSchema = z.enum([
   'secret_value',
   'unknown_merge',
   'merge_failed',
+  'unknown_idea',
+  'idea_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -419,3 +424,18 @@ export type MergeActionParams = z.infer<typeof mergeActionParamsSchema>;
  */
 export const doctorRunParamsSchema = z.strictObject({});
 export type DoctorRunParams = z.infer<typeof doctorRunParamsSchema>;
+
+/** What the owner decides about one of her video ideas. */
+export const IDEA_DECISIONS = ['accept', 'defer', 'decline'] as const;
+
+/**
+ * `idea_decide` params: the idea's node id and the owner's decision. Accepting makes the idea one
+ * of her projects (nothing is produced automatically), deferring keeps it open for later, and
+ * declining closes it. Root answers `unknown_idea` when no open idea has that id and
+ * `idea_failed` when the mind store refuses it. It does not restart the daemon.
+ */
+export const ideaDecideParamsSchema = z.strictObject({
+  id: z.string().regex(IDEA_ID),
+  decision: z.enum(IDEA_DECISIONS),
+});
+export type IdeaDecideParams = z.infer<typeof ideaDecideParamsSchema>;

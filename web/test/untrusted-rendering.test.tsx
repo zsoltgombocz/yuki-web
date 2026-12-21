@@ -47,6 +47,7 @@ import {
   ThoughtList,
 } from '../src/components/mind-view';
 import type { MindEvent, MindNode, MindNodeDetail, Thought } from '../src/lib/mind';
+import { IdeaCard, TimelineEntry } from '../src/components/mind-timeline';
 import { browserClock } from '../src/lib/clock';
 import { ChangeSummary } from '../src/components/persona-editor';
 import { ActivityList } from '../src/components/activity';
@@ -1467,6 +1468,97 @@ const RENDERERS: [string, () => ReactElement][] = [
         }))}
       />
     ),
+  ],
+  [
+    'TimelineEntry (a major change of her mind)',
+    () => (
+      <ol>
+        {[{ kind: 'public' as const }, { kind: 'private' as const, audience: ['discord:1'] }].map(
+          (visibility, i) => (
+            <TimelineEntry
+              key={i}
+              item={{
+                eventId: i,
+                ts: '2026-12-21T09:30:00.000Z',
+                nodeId: i === 0 ? `n${String(i)}` : null,
+                nodeType: evil(),
+                nodeTitle: evil(),
+                kind: evil(),
+                what: evil(),
+                why: evil(),
+                runId: evil(),
+                visibility,
+              }}
+              people={new Map([['discord:1', evil()]])}
+              onSelectNode={noop}
+            />
+          ),
+        )}
+      </ol>
+    ),
+  ],
+  [
+    'IdeaCard (her video idea)',
+    () => (
+      <ul>
+        <IdeaCard
+          idea={{
+            nodeId: evil(),
+            title: evil(),
+            goal: evil(),
+            pitch: evil(),
+            status: 'proposed',
+            proposedAt: '2026-12-20T18:00:00.000Z',
+            decidedAt: '2026-12-21T08:00:00.000Z',
+            projectStatus: evil(),
+            notes: 3,
+            visibility: { kind: 'private', audience: ['discord:1'] },
+          }}
+          people={new Map([['discord:1', evil()]])}
+          busy={false}
+          sending={null}
+          onDecide={noop}
+          onSelectNode={noop}
+        />
+      </ul>
+    ),
+  ],
+  [
+    'MindNodeDetailView (opinion statements)',
+    () => {
+      const d = mindDetail();
+      d.node = mindNode({
+        type: 'opinion',
+        data: {
+          statements: [
+            { at: '2026-12-01T10:00:00.000Z', statement: evil(), confidence: 0.4 },
+            {
+              at: '2026-12-21T09:30:00.000Z',
+              statement: evil(),
+              confidence: 0.8,
+              reason: evil(),
+              runId: evil(),
+            },
+          ],
+        },
+      });
+      return <MindNodeDetailView detail={d} people={new Map()} titles={new Map()} now={0} />;
+    },
+  ],
+  [
+    'MindNodeDetailView (project goal and notes)',
+    () => {
+      const d = mindDetail();
+      d.node = mindNode({
+        type: 'project',
+        data: {
+          goal: evil(),
+          notes: [{ at: '2026-12-12T00:00:00.000Z', text: evil() }],
+          video: { pitch: evil() },
+        },
+      });
+      return <MindNodeDetailView detail={d} people={new Map()} titles={new Map()} now={0} />;
+    },
   ],
   // (end of renderers)
 ];

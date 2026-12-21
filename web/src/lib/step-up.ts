@@ -100,6 +100,7 @@ const DONE_LABEL: Record<string, string> = {
   merge_apply: 'Merged',
   merge_reject: 'Kept both',
   doctor_run: 'Checks done',
+  idea_decide: 'Decided',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -122,6 +123,7 @@ const WAITING_LABEL: Record<string, string> = {
   merge_apply: 'merging the memories',
   merge_reject: 'keeping both memories',
   doctor_run: 'running the checks',
+  idea_decide: 'recording the decision',
 };
 
 /** What the owner reads when the memory store refuses to drop a statement of a lesson. */

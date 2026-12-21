@@ -156,7 +156,7 @@ backup and doctor requests, which need no code, show the same status line.
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Her mind as a live graph; stream of consciousness; replay of its history; node details; list; export a range     |
+| Mind             | Her mind as a live graph; stream of consciousness; replay; node details; list; timeline; video ideas; export     |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
 | Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
@@ -428,7 +428,9 @@ labelled public or private to the people it belongs to.
   origin, research runs and (for a curiosity) its answer, the score over time with dots where
   research ran ("No history yet" with a single value), every change with what changed and the
   reason, links, the thoughts about it, and the runs that worked on it with their cost (linked to
-  the run page).
+  the run page). An opinion's panel lists what she has said over time (each statement with its
+  confidence, date, reason and run, newest first); a project's shows its goal and dated progress
+  notes ("Video project" when it came from a video idea).
 - **Live**: the page follows `GET /api/v1/mind/stream` from the graph's last event (resuming with
   `Last-Event-ID` after a dropped connection). New nodes and links appear in place, a touched
   node glows for a few seconds, and a new thought floats beside its node ("thinking now") for
@@ -443,6 +445,20 @@ labelled public or private to the people it belongs to.
 - **Filters**: type (the legend chips), compartment (public or private with a named person), last
   touched, and a search (press `/` to jump to it). The **List** tab is a dense sortable table of
   the same nodes.
+- **Timeline**: the major changes of her mind, newest first (`GET /api/v1/mind/timeline`,
+  contract 2.22.0): new opinions and projects, opinions that changed a lot, finished or dropped
+  projects, video ideas and your decisions, and research outcomes. Each entry shows the local
+  time, what happened, why (muted), the node (click it to open its details beside the graph) and
+  who may see it; **Load more** reads older entries.
+- **Ideas**: her video ideas, open ones first (`GET /api/v1/mind/ideas`, contract 2.22.0), each
+  with its title, pitch, goal, status, when it was proposed and decided, and the status of the
+  project behind it. A proposed or deferred idea offers **Accept**, **Defer** and **Decline**;
+  each files an `idea_decide` request (params `{ id, decision }`) through
+  `POST /admin/ideas/decide`, without an authenticator code but with the session, the CSRF token
+  and a same-origin request, and audited. While a decision about an idea waits for root, another
+  one for it is refused as busy; root answers `unknown_idea` or `idea_failed`, and the outcome
+  stays above the list. Nothing is produced automatically: accepting makes the idea one of her
+  projects. On an older core both tabs say they need yuki-core with contract 2.22.0.
 - **Export**: the toolbar's Export button opens a small panel to download what her mind did
   between two local days for analysis (`GET /api/v1/mind/export`, through the proxy like the
   Export page): the graph at the start and at the end, every node's history and itch over time,
@@ -675,7 +691,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.21.0)
+contracts/       the yuki-core contract documents this version is built against (2.22.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

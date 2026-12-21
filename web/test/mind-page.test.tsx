@@ -191,6 +191,66 @@ describe('Mind page look', () => {
     expect(html).toContain('<circle');
   });
 
+  it('offers the Timeline and Ideas views next to the graph and the list', () => {
+    const html = renderPage((qc) => {
+      qc.setQueryData(mindKeys.graph, graph({ nodes: [curiosity()] }));
+    });
+    for (const tab of ['Graph', 'List', 'Timeline', 'Ideas'])
+      expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}</button>`));
+    expect(html).not.toContain('soon');
+  });
+
+  it('shows an opinion’s statements and a project’s goal and notes in the details panel', () => {
+    const detail = (node: MindNode) =>
+      renderToStaticMarkup(
+        <MemoryRouter>
+          <MindNodeDetailView
+            detail={{ node, events: [], edges: [], thoughts: [], runs: [] }}
+            people={new Map()}
+            titles={new Map()}
+            now={Date.parse('2026-12-21T10:00:00.000Z')}
+          />
+        </MemoryRouter>,
+      );
+    const opinion = detail(
+      curiosity({
+        type: 'opinion',
+        score: 0.8,
+        data: {
+          statements: [
+            { at: '2026-12-01T10:00:00.000Z', statement: 'Aquariums are fine', confidence: 0.4 },
+            {
+              at: '2026-12-21T09:00:00.000Z',
+              statement: 'Tide pools beat aquariums',
+              confidence: 0.8,
+              reason: 'Three sources on rock pools',
+            },
+          ],
+        },
+      }),
+    );
+    expect(opinion).toContain('What she has said (2)');
+    expect(opinion.indexOf('Tide pools beat aquariums')).toBeLessThan(
+      opinion.indexOf('Aquariums are fine'),
+    );
+    expect(opinion).toContain('Three sources on rock pools');
+    expect(opinion).toContain('confidence');
+    const project = detail(
+      curiosity({
+        type: 'project',
+        status: 'active',
+        data: {
+          goal: 'Film one rock pool',
+          notes: [{ at: '2026-12-12T00:00:00.000Z', text: 'Checked the tide times' }],
+          video: { pitch: 'Ten minutes, one pool' },
+        },
+      }),
+    );
+    expect(project).toContain('Video project');
+    expect(project).toContain('Film one rock pool');
+    expect(project).toContain('Checked the tide times');
+  });
+
   it('explains every mark on the graph in a key behind the legend', () => {
     const key = renderToStaticMarkup(<MindKey />);
     for (const text of [

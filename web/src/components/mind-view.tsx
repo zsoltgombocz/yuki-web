@@ -26,6 +26,7 @@ import {
   type TypeGlyph as Glyph,
   type Visibility,
 } from '../lib/mind';
+import { opinionStatements, projectInfo } from '../lib/mind-timeline';
 import { IconClose, IconLock } from './icons';
 import { TextBlock } from './text';
 
@@ -647,6 +648,8 @@ export function MindNodeDetailView({
     onSelectNode?.(id);
   };
   const score = n.score === null ? null : Math.max(0, Math.min(1, n.score));
+  const statements = opinionStatements(n);
+  const project = projectInfo(n);
   return (
     <div className="flex flex-col gap-5 text-sm text-[#c4c8d8]">
       <div className="flex flex-col gap-3">
@@ -733,6 +736,67 @@ export function MindNodeDetailView({
           </>
         )}
       </dl>
+
+      {statements.length > 0 && (
+        <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+          <SectionTitle>What she has said ({statements.length})</SectionTitle>
+          <ol className="flex flex-col gap-2.5 text-[13px]">
+            {statements.map((st, i) => (
+              <li key={`${st.at}-${String(i)}`} className="flex flex-col gap-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={`min-w-0 flex-1 break-words whitespace-pre-wrap ${
+                      i === 0 ? 'text-[#e6e8f0]' : 'text-[#c4c8d8]'
+                    }`}
+                  >
+                    {st.statement}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-[#8a90a6] tabular-nums">
+                    {formatScore(st.confidence)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#8a90a6]">
+                  <time dateTime={st.at} className="tabular-nums">
+                    {shortDateTime(st.at)}
+                  </time>
+                  {typeof st.runId === 'string' && <RunLink runId={st.runId} />}
+                </div>
+                {typeof st.reason === 'string' && st.reason !== '' && (
+                  <p className="text-xs break-words whitespace-pre-wrap text-[#8a90a6] italic">
+                    {st.reason}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {project !== null && (project.goal !== null || project.notes.length > 0) && (
+        <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
+          <SectionTitle>{project.video ? 'Video project' : 'Project'}</SectionTitle>
+          {project.goal !== null && (
+            <p className="text-[13px] break-words whitespace-pre-wrap text-[#e6e8f0]">
+              <span className="mr-1.5 text-[#8a90a6]">Goal</span>
+              {project.goal}
+            </p>
+          )}
+          {project.notes.length > 0 && (
+            <ol className="flex flex-col gap-1.5 text-xs">
+              {project.notes.map((note, i) => (
+                <li key={`${note.at}-${String(i)}`} className="flex gap-2">
+                  <time dateTime={note.at} className="w-24 shrink-0 text-[#8a90a6] tabular-nums">
+                    {shortDateTime(note.at)}
+                  </time>
+                  <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+                    {note.text}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
         <SectionTitle>{style.scoreLabel} over time</SectionTitle>

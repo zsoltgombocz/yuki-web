@@ -27,6 +27,7 @@ import {
 import { Select } from '../components/kit/controls';
 import { MindExportButton } from '../components/mind-export-panel';
 import { MindPulse } from '../components/mind-pulse';
+import { MindIdeasPanel, MindTimelinePanel } from '../components/mind-timeline';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
@@ -71,6 +72,14 @@ const clock = browserClock;
 const FLOAT_MS = 10_000;
 /** Replay speeds, in events per second. */
 const SPEEDS = [2, 8, 32, 128] as const;
+/** The views of the Mind page. */
+type MindTab = 'graph' | 'list' | 'timeline' | 'ideas';
+const MIND_TABS: readonly { value: MindTab; label: string }[] = [
+  { value: 'graph', label: 'Graph' },
+  { value: 'list', label: 'List' },
+  { value: 'timeline', label: 'Timeline' },
+  { value: 'ideas', label: 'Ideas' },
+];
 const EMPTY_HIGHLIGHTS: Highlights = { nodes: new Map(), edges: new Map() };
 /** Room the replay bar takes at the bottom of the stage. */
 const REPLAY_BAR_PX = 96;
@@ -168,7 +177,8 @@ function LivePill({
 /**
  * Mind: her curiosities, opinions, projects, habits, sparks and notes as a living graph, updated
  * live from the core's mind stream, with her stream of consciousness beside it, a replay of the
- * whole event log, a details panel per node and a plain list for debugging.
+ * whole event log, a details panel per node, a plain list for debugging, the timeline of major
+ * changes with their why, and her video ideas to accept, defer or decline.
  */
 export function MindPage() {
   const name = usePersonaName();
@@ -195,7 +205,7 @@ export function MindPage() {
   }
   const streamFrom = loaded?.lastEventId ?? null;
 
-  const [tab, setTab] = useState<'graph' | 'list'>('graph');
+  const [tab, setTab] = useState<MindTab>('graph');
   const [filters, setFilters] = useState<MindFilters>(NO_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showThoughts, setShowThoughts] = useState(false);
@@ -504,6 +514,12 @@ export function MindPage() {
     retry: 1,
   });
 
+  /** Opens a node's details beside the graph (from the list, the timeline or an idea). */
+  const openNode = (id: string): void => {
+    setSelectedId(id);
+    setTab('graph');
+  };
+
   const toggleType = (t: string): void => {
     setFilters((f) => ({
       ...f,
@@ -552,65 +568,58 @@ export function MindPage() {
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="y-segmented" role="tablist" aria-label="View">
-            {(['graph', 'list'] as const).map((t) => (
+            {MIND_TABS.map((t) => (
               <button
-                key={t}
+                key={t.value}
                 type="button"
                 role="tab"
-                aria-selected={tab === t}
+                aria-selected={tab === t.value}
                 onClick={() => {
-                  setTab(t);
+                  setTab(t.value);
                 }}
                 className="y-segment"
               >
-                {t === 'graph' ? 'Graph' : 'List'}
+                {t.label}
               </button>
             ))}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              disabled
-              className="y-segment disabled:cursor-not-allowed disabled:text-subtle disabled:hover:text-subtle"
-            >
-              Timeline
-              <span className="rounded-full border border-current px-1.5 text-[10px] leading-4">
-                soon
-              </span>
-            </button>
           </div>
-          <Select
-            label="Compartment"
-            value={compartmentValue(filters.compartment)}
-            options={compartments}
-            onChange={(v) => {
-              const c = compartments.find((o) => o.value === v);
-              if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
-            }}
-          />
-          <Select<TouchedWithin>
-            label="Last touched"
-            value={filters.touchedWithin}
-            options={TOUCHED}
-            onChange={(v) => {
-              setFilters((f) => ({ ...f, touchedWithin: v }));
-            }}
-          />
-          <label className="relative flex items-center">
-            <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-muted" />
-            <input
-              ref={search}
-              type="search"
-              placeholder="Search her mind…"
-              aria-label="Search titles"
-              value={filters.search}
-              onChange={(e) => {
-                setFilters((f) => ({ ...f, search: e.target.value }));
-              }}
-              className="y-control y-search w-60"
-            />
-            <kbd className="y-kbd absolute right-2">/</kbd>
-          </label>
+          {/* The filters shape the graph and the list; the timeline and the ideas are lists of their own. */}
+          {(tab === 'graph' || tab === 'list') && (
+            <>
+              <Select
+                label="Compartment"
+                value={compartmentValue(filters.compartment)}
+                options={compartments}
+                onChange={(v) => {
+                  const c = compartments.find((o) => o.value === v);
+                  if (c !== undefined) setFilters((f) => ({ ...f, compartment: c.compartment }));
+                }}
+              />
+              <Select<TouchedWithin>
+                label="Last touched"
+                value={filters.touchedWithin}
+                options={TOUCHED}
+                onChange={(v) => {
+                  setFilters((f) => ({ ...f, touchedWithin: v }));
+                }}
+              />
+              <label className="relative flex items-center">
+                <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-muted" />
+                <input
+                  ref={search}
+                  type="search"
+                  placeholder="Search her mind…"
+                  aria-label="Search titles"
+                  value={filters.search}
+                  onChange={(e) => {
+                    setFilters((f) => ({ ...f, search: e.target.value }));
+                  }}
+                  className="y-control y-search w-60"
+                />
+                <kbd className="y-kbd absolute right-2">/</kbd>
+              </label>
+            </>
+          )}
           <span className="ml-auto text-xs text-muted tabular-nums">
             {mindCounter(view.nodes.length, total, today)}
           </span>
@@ -618,7 +627,11 @@ export function MindPage() {
         </div>
         <MindPulse mind={status.data?.mind} now={tick} />
 
-        {tab === 'list' ? (
+        {tab === 'timeline' ? (
+          <MindTimelinePanel people={model.people} onSelectNode={openNode} />
+        ) : tab === 'ideas' ? (
+          <MindIdeasPanel people={model.people} onSelectNode={openNode} />
+        ) : tab === 'list' ? (
           <div className="mind-stage rounded-2xl border border-white/5 p-2">
             <MindNodeTable
               nodes={listNodes}
@@ -628,10 +641,7 @@ export function MindPage() {
               onSort={(key) => {
                 setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
               }}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setTab('graph');
-              }}
+              onSelect={openNode}
             />
           </div>
         ) : (

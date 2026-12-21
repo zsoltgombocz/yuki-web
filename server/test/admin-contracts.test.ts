@@ -14,6 +14,9 @@ import {
   configRollbackParamsSchema,
   doctorRunParamsSchema,
   EPOCH_ID_MAX,
+  IDEA_DECISIONS,
+  IDEA_ID,
+  ideaDecideParamsSchema,
   MERGE_ID,
   mergeActionParamsSchema,
   PERSONA_FILE_NAME,
@@ -93,7 +96,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.21.0', () => {
+  it('copies contract 2.22.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -129,8 +132,30 @@ describe('admin contract mirror', () => {
       'config-view.schema.json',
       'merge-list.schema.json',
       'merge-action-params.schema.json',
+      'idea-decide-params.schema.json',
+      'mind-timeline.schema.json',
+      'mind-ideas.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.21.0');
+      expect(load(f)['x-contract-version']).toBe('2.22.0');
+  });
+
+  it('mirrors the idea_decide action, its params and result codes', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('idea_decide');
+    expect(adminRequestSchema.shape.action.safeParse('idea_decide').success).toBe(true);
+    for (const c of ['unknown_idea', 'idea_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('idea-decide-params.schema.json');
+    expectSameShape(params, ideaDecideParamsSchema);
+    expect(prop(params, 'id').pattern).toBe(IDEA_ID.source);
+    expect(prop(params, 'decision').enum).toEqual([...IDEA_DECISIONS]);
+    expect(ideaDecideParamsSchema.safeParse({ id: 'n_1', decision: 'defer' }).success).toBe(true);
+    expect(ideaDecideParamsSchema.safeParse({ id: 'n/1', decision: 'defer' }).success).toBe(false);
+    expect(ideaDecideParamsSchema.safeParse({ id: 'n1', decision: 'produce' }).success).toBe(false);
+    expect(
+      ideaDecideParamsSchema.safeParse({ id: 'n1', decision: 'accept', totpCode: '1' }).success,
+    ).toBe(false);
   });
 
   it('mirrors the merge actions, their params and result codes', () => {

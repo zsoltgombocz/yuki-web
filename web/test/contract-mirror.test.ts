@@ -7,6 +7,13 @@ import { MEMORY_KINDS } from '../src/lib/memories';
 import { memoryItemSchema, personDetailSchema } from '../src/lib/people';
 import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
 import { MERGE_STATUSES, mergeListSchema, mergeProposalSchema } from '../src/lib/merges';
+import {
+  IDEA_STATUSES,
+  mindIdeaSchema,
+  mindIdeasSchema,
+  mindTimelineItemSchema,
+  mindTimelinePageSchema,
+} from '../src/lib/mind-timeline';
 import { configHistorySchema, configViewSchema } from '../src/lib/settings';
 import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
 import {
@@ -47,7 +54,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.21.0 with the closed promise, mind export and analysis documents', () => {
+  it('copies contract 2.22.0 with the closed promise, mind export, analysis, timeline and ideas documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -60,8 +67,25 @@ describe('read contract mirror', () => {
       'merge-list.schema.json',
       'analysis.schema.json',
       'backup-status.schema.json',
+      'mind-timeline.schema.json',
+      'mind-ideas.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.21.0');
+      expect(load(f)['x-contract-version']).toBe('2.22.0');
+  });
+
+  it('reads every key of the mind timeline and the video ideas', () => {
+    const timeline = load('mind-timeline.schema.json');
+    expect(keysOf(timeline)).toEqual(zodKeys(mindTimelinePageSchema));
+    expect(keysOf(prop(timeline, 'items').items ?? {})).toEqual(zodKeys(mindTimelineItemSchema));
+    const ideas = load('mind-ideas.schema.json');
+    expect(keysOf(ideas)).toEqual(zodKeys(mindIdeasSchema));
+    const idea = prop(ideas, 'items').items;
+    expect(keysOf(idea ?? {})).toEqual(zodKeys(mindIdeaSchema));
+    expect(prop(idea, 'status').enum).toEqual([...IDEA_STATUSES]);
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('idea_decide');
+    expect(prop(load('admin-result.schema.json'), 'code').enum).toEqual(
+      expect.arrayContaining(['unknown_idea', 'idea_failed']),
+    );
   });
 
   it('reads every key of the analysis and of its days', () => {

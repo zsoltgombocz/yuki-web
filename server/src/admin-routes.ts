@@ -9,6 +9,7 @@ import {
   configApplyParamsSchema,
   configRollbackParamsSchema,
   doctorRunParamsSchema,
+  ideaDecideParamsSchema,
   mergeActionParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
@@ -81,6 +82,13 @@ const MERGE_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const MERGES_NOT_CONFIGURED_MESSAGE =
   'Merging memories from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** An idea decision without a result older than this no longer blocks another for the same idea. */
+const IDEA_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The idea endpoint's answer when the admin directory is not configured. */
+export const IDEAS_NOT_CONFIGURED_MESSAGE =
+  'Deciding video ideas from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** A `doctor_run` request without a result older than this no longer blocks a new one (root expires it). */
 const DOCTOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -131,8 +139,9 @@ export interface AdminRoutesDeps {
  * step-up: the revert is a new revision, so nothing is lost), the config editor's apply and
  * rollback requests (TOTP step-up; every one restarts the daemon) and its history, applying or
  * rejecting a merge proposal (no step-up: an applied merge is a new revision of the kept memory
- * and can be reverted from its history), running the doctor (no step-up: it only reads), and the
- * request status. The
+ * and can be reverted from its history), deciding one of her video ideas (no step-up: nothing is
+ * produced automatically, and a deferred idea stays open), running the doctor (no step-up: it
+ * only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -824,6 +833,81 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The idea id of a stored `idea_decide` request (its params are JSON text). */
+  const ideaIdOf = (params: string): string | null => {
+    try {
+      const parsed = ideaDecideParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name an idea.
+      return null;
+    }
+  };
+
+  /** Whether a decision about this idea is still waiting for root. */
+  const ideaWaiting = async (id: string): Promise<boolean> => {
+    for (const r of requests.listByAction('idea_decide', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > IDEA_BUSY_MAX_AGE_MS) continue;
+      if (ideaIdOf(r.params) !== id) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  const ideas = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/ideas/decide') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', IDEAS_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = ideaDecideParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'idea_decide', '(invalid_params)');
+      sendError(
+        res,
+        400,
+        'invalid_params',
+        'An idea decision takes exactly { id, decision: accept | defer | decline }.',
+      );
+      return true;
+    }
+    if (await ideaWaiting(parsed.data.id)) {
+      auditRefused(meta, 'idea_decide', `(busy) ${parsed.data.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A decision about this idea is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // Deciding an idea produces nothing by itself (an accepted idea becomes one of her projects,
+    // a deferred one stays open), so no step-up, like a merge; the session, CSRF token and
+    // same-origin checks still apply.
+    insertRequest(
+      res,
+      meta,
+      'idea_decide',
+      parsed.data,
+      `${parsed.data.decision} ${parsed.data.id}`,
+    );
+    return true;
+  };
+
   /** Whether a doctor run is still waiting for root. */
   const doctorWaiting = async (): Promise<boolean> => {
     for (const r of requests.listByAction('doctor_run', 5)) {
@@ -1243,6 +1327,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await memories(req, res, route, meta)) return;
       if (await config(req, res, route, meta)) return;
       if (await merges(req, res, route, meta)) return;
+      if (await ideas(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
@@ -1292,6 +1377,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/memories/revert' ||
         p === '/admin/merges/apply' ||
         p === '/admin/merges/reject' ||
+        p === '/admin/ideas/decide' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||

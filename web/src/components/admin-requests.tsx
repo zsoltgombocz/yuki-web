@@ -48,6 +48,7 @@ const ACTION_LABEL: Record<string, string> = {
   merge_apply: 'Memories merged',
   merge_reject: 'Merge declined',
   doctor_run: 'Doctor run',
+  idea_decide: 'Video idea decided',
 };
 
 /** A readable name for an admin action. */
@@ -101,11 +102,13 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                         ? 'Waiting for the server to revert the memory (usually within seconds).'
                         : request.action === 'merge_apply' || request.action === 'merge_reject'
                           ? 'Waiting for the server to update the memories (usually within seconds).'
-                          : request.action === 'doctor_run'
-                            ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
-                            : request.action.startsWith('config_')
-                              ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
-                              : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                          : request.action === 'idea_decide'
+                            ? 'Waiting for the server to record the decision (usually within seconds).'
+                            : request.action === 'doctor_run'
+                              ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
+                              : request.action.startsWith('config_')
+                                ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
+                                : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && request.status !== 'pending' && (
@@ -129,6 +132,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('promise_') &&
             r.action !== 'memory_revert' &&
             !r.action.startsWith('merge_') &&
+            r.action !== 'idea_decide' &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
               <>
