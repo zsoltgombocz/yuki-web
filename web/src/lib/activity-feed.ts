@@ -34,6 +34,19 @@ export function categoryInfo(category: string): CategoryInfo {
   return CATEGORIES[category] ?? { cat: 'memory', label: category.replace(/_/g, ' ') };
 }
 
+const TYPE_LABEL: Record<string, string> = {
+  job_preempted: 'job interrupted',
+  job_dropped: 'job dropped',
+};
+
+/**
+ * An activity entry's type for a badge: the runner's entries in words (`job_preempted` → `job
+ * interrupted`), every other type as the core writes it.
+ */
+export function activityTypeLabel(type: string): string {
+  return TYPE_LABEL[type] ?? type;
+}
+
 /** A badge for an entry that reports a refusal or a failure, else null. */
 export function activityBadge(
   e: Pick<ActivityEntry, 'category' | 'type' | 'text'>,

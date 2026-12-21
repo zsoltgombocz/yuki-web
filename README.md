@@ -151,7 +151,7 @@ backup and doctor requests, which need no code, show the same status line.
 
 | Page             | What it shows                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (runs in flight, job, research, lanes), what needs you, activity, mind, spend   |
+| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend |
 | Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
@@ -186,12 +186,23 @@ outreach decisions (wrote, chose not to, refused by a rule; to whom, the kind an
 from the state of the core's `heartbeat` job (`GET /api/v1/jobs`). That state is read entry by
 entry and anything unreadable is skipped; a core that keeps no such log shows hours with a
 heartbeat run as "other" and the decisions from the activity log. The week view marks a day when
-one kind took more than half of at least six heartbeats. **Costs** finds the most expensive runs
-and the runs that switched model among the latest 1 000 runs of each kind (chat and proactive,
-heartbeat, nightly, weekly, research, mind) in the range. With yuki-core 0.11.0 (contract 2.13.0)
+one kind took more than half of at least six heartbeats. With the unified scheduler (contract
+2.25.0) there is no hourly heartbeat: the thought tick starts habits and promise steps and the
+outreach decision runs on its own at most every 30 minutes; they are still logged the same way,
+and the page is titled **Schedule** (the route stays `/heartbeats`). **Costs** finds the most
+expensive runs and the runs that switched model among the latest 1 000 runs of each kind (chat and
+proactive, heartbeat, nightly, weekly, research, mind) in the range. With yuki-core 0.11.0 (contract 2.13.0)
 the daily chart can also stack the spend **by origin** (chat, inner life, upkeep; every role and
 model, `?by=origin`), and a tile shows **today's inner life against its cap** with a meter (amber
 over 80 %, red at the cap). An older core sends neither, and both stay hidden.
+
+The Overview's **Right now** also shows the scheduler (unified or hourly heartbeat) and, with
+contract 2.25.0, the runner's queue: the running background job first, then the waiting ones by
+priority, each with its kind in words (outreach decision, promise step, habit, research,
+discovery, project step, production), its class (deadline, project, inner life), how long ago it
+was queued and how often a conversation interrupted it; "nothing queued" when it is empty. An
+older core shows neither. The activity log names the runner's `job_preempted` ("job
+interrupted") and `job_dropped` ("job dropped") entries in words.
 
 **Export** downloads a day or up to 31 local days (`GET /api/v1/export`) through the proxy into
 the browser and saves it as `yuki-export-<days>.json.gz`: it shows "Preparing…", the bytes received
@@ -754,7 +765,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.24.0)
+contracts/       the yuki-core contract documents this version is built against (2.25.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

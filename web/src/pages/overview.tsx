@@ -18,6 +18,9 @@ import {
   jobLabel,
   laneRows,
   overviewHeadline,
+  runnerClassLabel,
+  runnerKindLabel,
+  schedulerInfo,
   turnStats,
   weekSpend,
 } from '../lib/overview';
@@ -28,6 +31,7 @@ import {
   costSummarySchema,
   pageSchema,
   turnSummarySchema,
+  type RunnerJob,
   type Status,
 } from '../lib/schemas';
 import {
@@ -73,7 +77,56 @@ function Card({
 
 const LANE_TONE: Record<string, 'run' | 'warn' | 'quiet'> = { running: 'run', waiting: 'warn' };
 
-function RightNow({ status, now }: { status: Status; now: number }) {
+/**
+ * The runner's queue (contract 2.25.0): the running background job first, then the waiting ones by
+ * priority, each with its kind, priority class and how long ago it was queued. With the hourly
+ * heartbeat there is no queue.
+ */
+export function RunnerQueue({
+  scheduler,
+  queue,
+  now,
+}: {
+  scheduler: 'unified' | 'heartbeat' | undefined;
+  queue: readonly RunnerJob[];
+  now: number;
+}) {
+  if (queue.length === 0)
+    return (
+      <p className="mt-2.5 text-[13px] text-muted">
+        {scheduler === 'heartbeat'
+          ? 'No runner queue: the hourly heartbeat starts her work.'
+          : 'Her own work: nothing queued.'}
+      </p>
+    );
+  return (
+    <div className="mt-2.5">
+      <p className="text-[12px] text-muted">Her own work, in the order it runs</p>
+      <ol className="mt-1 flex flex-col gap-1.5" aria-label="The runner's queue">
+        {queue.map((j) => (
+          <li key={j.key} className="flex flex-wrap items-center gap-2 text-[13px]">
+            <StatusBadge
+              tone={j.state === 'running' ? 'run' : 'quiet'}
+              label={j.state === 'running' ? 'running' : 'waiting'}
+            />
+            <span className="font-medium">{runnerKindLabel(j.kind)}</span>
+            <span className="y-chip" title="Priority: deadline, then project, then inner life">
+              {runnerClassLabel(j.class)}
+            </span>
+            <span className="text-muted">· queued {relativeTime(j.submittedAt, now)}</span>
+            {j.attempts > 0 && (
+              <span className="text-muted" title="Put back after a conversation interrupted it">
+                · restarted {j.attempts}×
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function RightNow({ status, now }: { status: Status; now: number }) {
   const busy = status.lanes.filter((l) => l.state !== 'idle');
   const rows = laneRows(status);
   const live = status.now;
@@ -84,6 +137,11 @@ function RightNow({ status, now }: { status: Status; now: number }) {
         <StatusBadge tone="ok" label="daemon running" />
         <span className="text-muted">up {formatUptime(status.uptimeSeconds)}</span>
         <span className="y-chip">mode: {status.mode}</span>
+        {live?.scheduler !== undefined && (
+          <span className="y-chip" title={schedulerInfo(live.scheduler).title}>
+            scheduler: {schedulerInfo(live.scheduler).label}
+          </span>
+        )}
         <span className="text-muted tabular-nums">
           {status.running} running · {status.queued} queued · {status.pendingProactive} proactive
           pending · {status.outboxPending} in the outbox
@@ -142,6 +200,9 @@ function RightNow({ status, now }: { status: Status; now: number }) {
               ))}
             </ul>
           )}
+      {live?.queue !== undefined && (
+        <RunnerQueue scheduler={live.scheduler} queue={live.queue} now={now} />
+      )}
       {rows.length > 0 && (
         <div className="mt-3 overflow-hidden rounded-lg border border-line">
           <table className="y-table" data-density="dense">

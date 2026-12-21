@@ -1,4 +1,4 @@
-import type { CostItem, Status, TurnSummary } from './schemas';
+import type { CostItem, RunnerJob, Status, TurnSummary } from './schemas';
 import { localDay } from './format';
 import { daysBetween } from './time';
 
@@ -210,4 +210,41 @@ export function laneRows(status: Pick<Status, 'lanes' | 'now'>): LaneRow[] {
 /** A background job's name in words (`mind_tick` → `mind tick`). */
 export function jobLabel(name: string): string {
   return name.replace(/_/g, ' ');
+}
+
+const RUNNER_KIND_LABEL: Record<string, string> = {
+  outreach_check: 'outreach decision',
+  promise_step: 'promise step',
+  habit: 'habit',
+  research: 'research',
+  discovery: 'discovery',
+  project: 'project step',
+  production: 'production',
+};
+
+/** A runner job's kind in words (`outreach_check` → `outreach decision`); unknown kinds lose their underscores. */
+export function runnerKindLabel(kind: string): string {
+  return RUNNER_KIND_LABEL[kind] ?? jobLabel(kind);
+}
+
+const RUNNER_CLASS_LABEL: Record<RunnerJob['class'], string> = {
+  deadline: 'deadline',
+  project: 'project',
+  inner: 'inner life',
+};
+
+/** A runner job's priority class in words. */
+export function runnerClassLabel(c: RunnerJob['class']): string {
+  return RUNNER_CLASS_LABEL[c];
+}
+
+/** What starts her own work, in words, with a longer explanation for a tooltip. */
+export function schedulerInfo(s: 'unified' | 'heartbeat'): { label: string; title: string } {
+  return s === 'unified'
+    ? {
+        label: 'unified',
+        title:
+          'The thought tick starts her own work and one runner runs it, one job at a time by priority',
+      }
+    : { label: 'hourly heartbeat', title: 'The old hourly loop starts her own work' };
 }

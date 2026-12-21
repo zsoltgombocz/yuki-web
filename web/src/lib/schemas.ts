@@ -341,6 +341,19 @@ export const reminderSchema = z.object({
 });
 export type Reminder = z.infer<typeof reminderSchema>;
 
+/** One background job in the runner's queue (contract 2.25.0). */
+export const runnerJobSchema = z.object({
+  key: z.string(),
+  /** `outreach_check`, `promise_step`, `habit`, `research`, `discovery`, `project`, `production`, … */
+  kind: z.string(),
+  class: z.enum(['deadline', 'project', 'inner']),
+  state: z.enum(['waiting', 'running']),
+  submittedAt: z.string(),
+  /** How often it was aborted and put back. */
+  attempts: z.number(),
+});
+export type RunnerJob = z.infer<typeof runnerJobSchema>;
+
 export const statusSchema = z.object({
   contractVersion: z.string(),
   /** The core release (contract 2.7.0). */
@@ -400,6 +413,16 @@ export const statusSchema = z.object({
       ),
       jobRunning: nullableString,
       research: z.object({ nodeId: z.string(), title: z.string() }).nullable(),
+      /**
+       * What starts her own work (contract 2.25.0; absent on an older core): `unified`, the thought
+       * tick and one runner, or `heartbeat`, the old hourly loop.
+       */
+      scheduler: z.enum(['unified', 'heartbeat']).optional(),
+      /**
+       * The runner's background jobs (contract 2.25.0; absent on an older core): the running one
+       * first, then the waiting ones by priority. Empty with the heartbeat scheduler.
+       */
+      queue: z.array(runnerJobSchema).optional(),
     })
     .optional(),
   /**

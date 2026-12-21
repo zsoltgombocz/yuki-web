@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { activityTypeLabel } from '../lib/activity-feed';
 import { formatTime } from '../lib/format';
 import type { ActivityEntry } from '../lib/schemas';
 import { runPath } from './turns';
@@ -30,7 +31,7 @@ export function ActivityList({ items }: { items: ActivityEntry[] }) {
           </time>
           <div className="flex w-56 shrink-0 flex-wrap gap-1">
             <Badge tone={CATEGORY_TONE[e.category] ?? 'neutral'}>{e.category}</Badge>
-            <Badge>{e.type}</Badge>
+            <Badge>{activityTypeLabel(e.type)}</Badge>
           </div>
           <div className="min-w-0 flex-1">
             <p className="break-words whitespace-pre-wrap">{e.text}</p>

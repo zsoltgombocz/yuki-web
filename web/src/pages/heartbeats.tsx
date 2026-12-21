@@ -414,9 +414,11 @@ function runColumns(beats: readonly Beat[], now: number): Column<TurnSummary>[] 
 }
 
 /**
- * Heartbeats: how she spends her hours. Today hour by hour (or the last 7 days), coloured by what
- * each hour went to, with her outreach decisions on top; the balance warning; the decisions with
- * her reasons; and the heartbeat runs. A run opens in the drawer.
+ * Heartbeats: what her own background work went to. Today hour by hour (or the last 7 days),
+ * coloured by what each hour went to, with her outreach decisions on top; the balance warning; the
+ * decisions with her reasons; and the heartbeat runs. A run opens in the drawer. With the unified
+ * scheduler there is no hourly heartbeat (the thought tick starts habits and promise steps, and the
+ * outreach decision runs on its own), so the page is titled Schedule; the route stays.
  */
 export function HeartbeatsPage() {
   const name = usePersonaName();
@@ -462,6 +464,7 @@ export function HeartbeatsPage() {
   const hb = status.data?.heartbeat;
   const dominant = hb?.dominant ?? null;
   const loading = jobs.isPending || weekRuns.isPending;
+  const unified = status.data?.now?.scheduler === 'unified';
   const runHref = (runId: string): string =>
     `/heartbeats${withDrawer(params.toString(), 'run', runId)}`;
 
@@ -484,7 +487,9 @@ export function HeartbeatsPage() {
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight">Heartbeats</h1>
+            <h1 className="text-[22px] font-semibold tracking-tight">
+              {unified ? 'Schedule' : 'Heartbeats'}
+            </h1>
             <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>
           </div>
           <Segmented<View>
@@ -512,7 +517,13 @@ export function HeartbeatsPage() {
         </div>
 
         {view === '24h' ? (
-          <Section title="Today, hour by hour" aside={<MarkerLegend />}>
+          <Section
+            title="Today, hour by hour"
+            {...(unified
+              ? { sub: 'Habits, promise steps and outreach decisions by the hour they ran' }
+              : {})}
+            aside={<MarkerLegend />}
+          >
             {loading ? (
               <div className="y-skeleton h-20 w-full" aria-label="Loading the heartbeats" />
             ) : (
@@ -563,7 +574,7 @@ export function HeartbeatsPage() {
           sub={
             hasLog
               ? `${decisionSummary(parsed.outreach)} · whether ${name} wrote to someone, and why`
-              : `Every heartbeat decides whether ${name} writes to someone`
+              : `Each outreach decision is whether ${name} writes to someone`
           }
           aside={
             <Link to="/activity?category=decision" className="y-link text-[12.5px]">

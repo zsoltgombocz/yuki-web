@@ -39,6 +39,7 @@ import {
   COST_ORIGINS,
   costOriginRowSchema,
   costSummarySchema,
+  runnerJobSchema,
   statusSchema,
 } from '../src/lib/schemas';
 
@@ -72,7 +73,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.24.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
+  it('copies contract 2.25.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -94,7 +95,7 @@ describe('read contract mirror', () => {
       'mind-node-detail.schema.json',
       'mind-event.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.24.0');
+      expect(load(f)['x-contract-version']).toBe('2.25.0');
   });
 
   it('knows the habit and spark node types and files mind_revert with exactly { eventId }', () => {
@@ -314,5 +315,23 @@ describe('read contract mirror', () => {
     const item = prop(doc, 'promises').items;
     expect(keysOf(item ?? {})).toContain('runId');
     expect(zodKeys(personDetailSchema)).toContain('promises');
+  });
+});
+
+describe('status: the scheduler and the runner queue', () => {
+  it('reads now.scheduler and now.queue with the contract keys, optional for older cores', () => {
+    const now = prop(load('status.schema.json'), 'now');
+    const zodNow = statusSchema.shape.now.unwrap();
+    expect(keysOf(now)).toEqual(zodKeys(zodNow));
+    expect(prop(now, 'scheduler').enum).toEqual(zodNow.shape.scheduler.unwrap().options);
+    const job = prop(now, 'queue').items ?? {};
+    expect(keysOf(job)).toEqual(zodKeys(runnerJobSchema));
+    expect(job.required?.slice().sort()).toEqual(zodKeys(runnerJobSchema));
+    expect(prop(job, 'class').enum).toEqual(runnerJobSchema.shape.class.options);
+    expect(prop(job, 'state').enum).toEqual(runnerJobSchema.shape.state.options);
+    // Required in 2.25.0, optional here so an older core still parses.
+    expect(now.required).toEqual(expect.arrayContaining(['scheduler', 'queue']));
+    expect(zodNow.shape.queue.safeParse(undefined).success).toBe(true);
+    expect(zodNow.shape.scheduler.safeParse(undefined).success).toBe(true);
   });
 });
