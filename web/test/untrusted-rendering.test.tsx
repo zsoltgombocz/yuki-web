@@ -40,6 +40,7 @@ import { RecentlyClosed } from '../src/pages/promises';
 import { MindGraph } from '../src/components/mind-graph';
 import {
   MindEmptyExplanation,
+  MindHabitsList,
   MindLegend,
   MindNodeDetailView,
   MindNodeTable,
@@ -1566,6 +1567,109 @@ const RENDERERS: [string, () => ReactElement][] = [
       return <MindNodeDetailView detail={d} people={new Map()} titles={new Map()} now={0} />;
     },
   ],
+  [
+    'MindNodeDetailView of a hostile habit, with Undo',
+    () => {
+      const node = mindNode({
+        id: '01JHABIT',
+        type: 'habit',
+        status: 'active',
+        score: 0.6,
+        data: {
+          builtin: evil(),
+          task: evil(),
+          every_hours: 6,
+          window: [9, 17],
+          tools: [evil(), evil()],
+          why: evil(),
+          runs: [
+            { at: '2026-12-15T10:00:00.000Z', rating: 'enjoyed' },
+            { at: evil(), rating: evil() },
+          ],
+        },
+      });
+      return (
+        <MindNodeDetailView
+          detail={{
+            ...mindDetail(),
+            node,
+            events: [
+              mindEvent({ id: 3, nodeId: '01JHABIT', type: 'created', data: { title: evil() } }),
+              mindEvent({
+                id: 4,
+                nodeId: '01JHABIT',
+                type: 'habit_run',
+                data: { data: { task: evil() }, prev: { data: { task: evil() } } },
+              }),
+              mindEvent({
+                id: 5,
+                nodeId: '01JHABIT',
+                type: 'reverted',
+                data: { reason: `the owner undid event 4 ${evil()}` },
+              }),
+            ],
+          }}
+          people={mindPeople()}
+          titles={mindTitles()}
+          now={Date.parse('2026-12-16T10:00:00.000Z')}
+          undo={{ onUndo: () => undefined, busy: false, status: <p>{evil()}</p> }}
+        />
+      );
+    },
+  ],
+  [
+    'MindNodeDetailView of a hostile spark',
+    () => {
+      const node = mindNode({
+        id: '01JSPARK',
+        type: 'spark',
+        status: evil(),
+        score: 0.9,
+        data: { kind: evil(), outcome: evil() },
+      });
+      return (
+        <MindNodeDetailView
+          detail={{
+            ...mindDetail(),
+            node,
+            edges: [
+              {
+                id: 'e1',
+                from: evil(),
+                to: '01JSPARK',
+                kind: 'triggered_by',
+                uses: 1,
+                visibility: { kind: 'public' },
+                createdAt: '2026-12-15T10:00:00.000Z',
+                lastUsedAt: '2026-12-15T10:00:00.000Z',
+              },
+            ],
+          }}
+          people={mindPeople()}
+          titles={new Map([[evil(), evil()]])}
+          now={Date.parse('2026-12-16T10:00:00.000Z')}
+        />
+      );
+    },
+  ],
+  [
+    'MindHabitsList',
+    () => (
+      <MindHabitsList
+        nodes={[
+          mindNode({
+            type: 'habit',
+            status: 'active',
+            data: { task: evil(), why: evil(), tools: [evil()], runs: [{ at: evil() }] },
+          }),
+          mindNode({ type: 'habit', status: 'dropped', data: { builtin: evil(), task: evil() } }),
+        ]}
+        people={mindPeople()}
+        now={Date.parse('2026-12-16T10:00:00.000Z')}
+        onSelect={() => undefined}
+      />
+    ),
+  ],
   // (end of renderers)
 ];
 
@@ -1574,6 +1678,46 @@ describe('untrusted content is rendered inert', () => {
     for (const _payload of PAYLOADS) {
       expectInert(render(make()));
     }
+  });
+
+  it('shows a hostile habit task and spark text as escaped text, never markup', () => {
+    const SCRIPT = '<script>alert(1)</script>';
+    const habit = mindNode({
+      id: 'h1',
+      type: 'habit',
+      title: SCRIPT,
+      status: 'active',
+      data: { task: `${SCRIPT} task`, why: '<img src=x onerror=alert(1)>', tools: [SCRIPT] },
+    });
+    const spark = mindNode({
+      id: 's1',
+      type: 'spark',
+      title: `${SCRIPT} spark`,
+      body: '<a href="javascript:alert(1)">spark</a>',
+      status: 'open',
+      data: { kind: SCRIPT },
+    });
+    const detail = (node: MindNode): MindNodeDetail => ({
+      node,
+      events: [],
+      edges: [],
+      thoughts: [],
+      runs: [],
+    });
+    const html = render(
+      <>
+        <MindNodeDetailView detail={detail(habit)} people={new Map()} titles={new Map()} now={0} />
+        <MindNodeDetailView detail={detail(spark)} people={new Map()} titles={new Map()} now={0} />
+        <MindHabitsList nodes={[habit]} people={new Map()} onSelect={() => undefined} />
+      </>,
+    );
+    expectInert(html);
+    expect(html).not.toContain('<script');
+    expect(html).not.toMatch(/href="javascript:/i);
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; task');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; spark');
+    expect(html).toContain('&lt;a href=&quot;javascript:alert(1)&quot;&gt;spark&lt;/a&gt;');
   });
 
   it('builds run and person links in the new feed and chips from encoded ids only', () => {

@@ -37,7 +37,10 @@ export const mindTimelineItemSchema = z.object({
   nodeId: z.string().nullable(),
   nodeType: z.string().nullable(),
   nodeTitle: z.string().nullable(),
-  /** created | revised | status | video_idea | video_decision | research (a string for newer cores). */
+  /**
+   * The event type: created | revised | status | video_idea | video_decision | research, and
+   * on contract 2.24.0 also updated | reverted | habit_run | progress (a string for newer cores).
+   */
   kind: z.string(),
   /** What happened, briefly. */
   what: z.string(),
@@ -111,21 +114,37 @@ export function mindIdeasQuery() {
   });
 }
 
-/** A readable name for a timeline entry's kind. */
-export function timelineKindLabel(kind: string): string {
+/**
+ * A readable name for a timeline entry's kind (the event type), with the node's type where it
+ * says more: a status change of a habit is not a project's.
+ */
+export function timelineKindLabel(kind: string, nodeType: string | null = null): string {
   switch (kind) {
     case 'created':
-      return 'new';
+      return nodeType === 'habit' ? 'new habit' : nodeType === 'spark' ? 'spark' : 'new';
     case 'revised':
       return 'changed her mind';
+    case 'updated':
+    case 'score':
+      return nodeType === 'habit' ? 'habit' : 'changed';
     case 'status':
-      return 'project status';
+      return nodeType === 'project'
+        ? 'project status'
+        : nodeType === 'habit'
+          ? 'habit status'
+          : 'status';
     case 'video_idea':
       return 'video idea';
     case 'video_decision':
       return 'your decision';
     case 'research':
       return 'research';
+    case 'reverted':
+      return 'undone';
+    case 'habit_run':
+      return 'habit run';
+    case 'progress':
+      return 'progress';
     default:
       return kind.replaceAll('_', ' ');
   }

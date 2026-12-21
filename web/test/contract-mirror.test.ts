@@ -7,6 +7,8 @@ import { MEMORY_KINDS } from '../src/lib/memories';
 import { memoryItemSchema, personDetailSchema } from '../src/lib/people';
 import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
 import { MERGE_STATUSES, mergeListSchema, mergeProposalSchema } from '../src/lib/merges';
+import { MIND_NODE_TYPES, mindNodeSchema } from '../src/lib/mind';
+import { revertBody } from '../src/lib/mind-habits';
 import {
   IDEA_STATUSES,
   mindIdeaSchema,
@@ -70,7 +72,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.23.0 with the closed promise, mind export, analysis, timeline, ideas and production documents', () => {
+  it('copies contract 2.24.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -88,8 +90,26 @@ describe('read contract mirror', () => {
       'production-list.schema.json',
       'production-detail.schema.json',
       'production-review-params.schema.json',
+      'mind-revert-params.schema.json',
+      'mind-node-detail.schema.json',
+      'mind-event.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.23.0');
+      expect(load(f)['x-contract-version']).toBe('2.24.0');
+  });
+
+  it('knows the habit and spark node types and files mind_revert with exactly { eventId }', () => {
+    const detail = load('mind-node-detail.schema.json');
+    const node = prop(detail, 'node');
+    expect(prop(node, 'type').enum).toEqual([...MIND_NODE_TYPES]);
+    expect(keysOf(node)).toEqual(expect.arrayContaining(zodKeys(mindNodeSchema)));
+    const params = load('mind-revert-params.schema.json');
+    expect(keysOf(params)).toEqual(Object.keys(revertBody(7)).sort());
+    expect(params.required).toEqual(['eventId']);
+    expect(prop(params, 'eventId').type).toBe('integer');
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('mind_revert');
+    expect(prop(load('admin-result.schema.json'), 'code').enum).toEqual(
+      expect.arrayContaining(['unknown_event', 'not_revertible', 'revert_failed']),
+    );
   });
 
   it('reads every key of the production list and detail', () => {

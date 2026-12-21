@@ -50,6 +50,7 @@ const ACTION_LABEL: Record<string, string> = {
   doctor_run: 'Doctor run',
   idea_decide: 'Video idea decided',
   production_review: 'Production reviewed',
+  mind_revert: 'Change of her mind undone',
 };
 
 /** A readable name for an admin action. */
@@ -101,16 +102,18 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                       ? 'Waiting for the server to update the promise (usually within seconds).'
                       : request.action === 'memory_revert'
                         ? 'Waiting for the server to revert the memory (usually within seconds).'
-                        : request.action === 'merge_apply' || request.action === 'merge_reject'
-                          ? 'Waiting for the server to update the memories (usually within seconds).'
-                          : request.action === 'idea_decide' ||
-                              request.action === 'production_review'
-                            ? 'Waiting for the server to record the decision (usually within seconds).'
-                            : request.action === 'doctor_run'
-                              ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
-                              : request.action.startsWith('config_')
-                                ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
-                                : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
+                        : request.action === 'mind_revert'
+                          ? 'Waiting for the server to undo the change (usually within seconds).'
+                          : request.action === 'merge_apply' || request.action === 'merge_reject'
+                            ? 'Waiting for the server to update the memories (usually within seconds).'
+                            : request.action === 'idea_decide' ||
+                                request.action === 'production_review'
+                              ? 'Waiting for the server to record the decision (usually within seconds).'
+                              : request.action === 'doctor_run'
+                                ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
+                                : request.action.startsWith('config_')
+                                  ? `Waiting for the server: root checks the config, installs it and restarts ${name}, then waits until ${name} is back (up to a minute or two).`
+                                  : 'Waiting for the server to process the request (root checks it again and applies it, usually within seconds).'}
         </p>
       )}
       {request.hint !== null && request.status !== 'pending' && (
@@ -136,6 +139,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('merge_') &&
             r.action !== 'idea_decide' &&
             r.action !== 'production_review' &&
+            r.action !== 'mind_revert' &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
               <>

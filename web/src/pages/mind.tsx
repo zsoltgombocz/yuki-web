@@ -18,8 +18,8 @@ import {
 } from '../components/mind-graph';
 import {
   MindEmptyExplanation,
+  MindHabitsList,
   MindLegend,
-  MindNodeDetailView,
   MindNodeTable,
   MindUnsupported,
   ThoughtList,
@@ -27,6 +27,7 @@ import {
 import { Select } from '../components/kit/controls';
 import { MindExportButton } from '../components/mind-export-panel';
 import { MindPulse } from '../components/mind-pulse';
+import { MindNodeDetailWithUndo } from '../components/mind-undo';
 import { MindIdeasPanel, MindTimelinePanel } from '../components/mind-timeline';
 import { ErrorState, PageHeader, Spinner } from '../components/ui';
 import { errorMessage, getJson } from '../lib/api';
@@ -73,10 +74,11 @@ const FLOAT_MS = 10_000;
 /** Replay speeds, in events per second. */
 const SPEEDS = [2, 8, 32, 128] as const;
 /** The views of the Mind page. */
-type MindTab = 'graph' | 'list' | 'timeline' | 'ideas';
+type MindTab = 'graph' | 'list' | 'habits' | 'timeline' | 'ideas';
 const MIND_TABS: readonly { value: MindTab; label: string }[] = [
   { value: 'graph', label: 'Graph' },
   { value: 'list', label: 'List' },
+  { value: 'habits', label: 'Habits' },
   { value: 'timeline', label: 'Timeline' },
   { value: 'ideas', label: 'Ideas' },
 ];
@@ -177,8 +179,9 @@ function LivePill({
 /**
  * Mind: her curiosities, opinions, projects, habits, sparks and notes as a living graph, updated
  * live from the core's mind stream, with her stream of consciousness beside it, a replay of the
- * whole event log, a details panel per node, a plain list for debugging, the timeline of major
- * changes with their why, and her video ideas to accept, defer or decline.
+ * whole event log, a details panel per node (where the owner can undo one change), a plain list
+ * for debugging, her habits by strength, the timeline of major changes with their why, and her
+ * video ideas to accept, defer or decline.
  */
 export function MindPage() {
   const name = usePersonaName();
@@ -627,7 +630,16 @@ export function MindPage() {
         </div>
         <MindPulse mind={status.data?.mind} now={tick} />
 
-        {tab === 'timeline' ? (
+        {tab === 'habits' ? (
+          <div className="mind-stage rounded-2xl border border-white/5 p-2">
+            <MindHabitsList
+              nodes={model.nodes.values()}
+              people={model.people}
+              now={tick}
+              onSelect={openNode}
+            />
+          </div>
+        ) : tab === 'timeline' ? (
           <MindTimelinePanel people={model.people} onSelectNode={openNode} />
         ) : tab === 'ideas' ? (
           <MindIdeasPanel people={model.people} onSelectNode={openNode} />
@@ -836,7 +848,7 @@ export function MindPage() {
                     </button>
                   </div>
                 ) : (
-                  <MindNodeDetailView
+                  <MindNodeDetailWithUndo
                     detail={detailQuery.data}
                     people={model.people}
                     titles={titles}

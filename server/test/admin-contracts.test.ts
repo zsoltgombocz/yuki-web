@@ -16,6 +16,8 @@ import {
   EPOCH_ID_MAX,
   IDEA_DECISIONS,
   IDEA_ID,
+  MIND_EVENT_ID_MAX,
+  mindRevertParamsSchema,
   ideaDecideParamsSchema,
   MERGE_ID,
   mergeActionParamsSchema,
@@ -100,7 +102,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.23.0', () => {
+  it('copies contract 2.24.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -142,8 +144,33 @@ describe('admin contract mirror', () => {
       'production-list.schema.json',
       'production-detail.schema.json',
       'production-review-params.schema.json',
+      'mind-revert-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.23.0');
+      expect(load(f)['x-contract-version']).toBe('2.24.0');
+  });
+
+  it('mirrors the mind_revert action, its params and result codes', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('mind_revert');
+    expect(adminRequestSchema.shape.action.safeParse('mind_revert').success).toBe(true);
+    for (const c of ['unknown_event', 'not_revertible', 'revert_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('mind-revert-params.schema.json');
+    expectSameShape(params, mindRevertParamsSchema);
+    expect(prop(params, 'eventId').type).toBe('integer');
+    expect(prop(params, 'eventId').exclusiveMinimum).toBe(0);
+    expect(prop(params, 'eventId').maximum).toBe(MIND_EVENT_ID_MAX);
+    const ok = (v: unknown): boolean => mindRevertParamsSchema.safeParse(v).success;
+    expect(ok({ eventId: 1 })).toBe(true);
+    expect(ok({ eventId: 9007199254740991 })).toBe(true);
+    expect(ok({ eventId: 0 })).toBe(false);
+    expect(ok({ eventId: -3 })).toBe(false);
+    expect(ok({ eventId: 1.5 })).toBe(false);
+    expect(ok({ eventId: '12' })).toBe(false);
+    expect(ok({ eventId: 9007199254740992 })).toBe(false);
+    expect(ok({})).toBe(false);
+    expect(ok({ eventId: 12, totpCode: '123456' })).toBe(false);
   });
 
   it('mirrors the production_review action, its params and result codes', () => {

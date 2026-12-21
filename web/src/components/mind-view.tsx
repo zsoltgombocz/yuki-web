@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatUsd } from '../lib/format';
 import {
@@ -26,6 +26,21 @@ import {
   type TypeGlyph as Glyph,
   type Visibility,
 } from '../lib/mind';
+import {
+  builtinLabel,
+  canUndoEvent,
+  habitGroups,
+  habitInfo,
+  habitRhythm,
+  HABIT_RUNS_SHOWN,
+  ratingLabel,
+  sparkInfo,
+  sparkKindLabel,
+  sparkOutcomeLabel,
+  undoneEvents,
+  type HabitInfo,
+  type HabitRating,
+} from '../lib/mind-habits';
 import { opinionStatements, projectInfo } from '../lib/mind-timeline';
 import { IconClose, IconLock } from './icons';
 import { TextBlock } from './text';
@@ -100,10 +115,13 @@ export function ScoreBar({
   score,
   color,
   className,
+  track = 'rgb(255 255 255 / 0.1)',
 }: {
   score: number;
   color: string;
   className?: string;
+  /** The colour of the empty part (the default suits the dark stage). */
+  track?: string;
 }) {
   const w = Math.max(0, Math.min(1, score)) * 100;
   return (
@@ -113,7 +131,7 @@ export function ScoreBar({
       className={`h-1 shrink-0 overflow-hidden rounded-full ${className ?? ''}`}
       aria-hidden="true"
     >
-      <rect x="0" y="0" width="100" height="4" rx="2" fill="rgb(255 255 255 / 0.1)" />
+      <rect x="0" y="0" width="100" height="4" rx="2" fill={track} />
       <rect x="0" y="0" width={w.toFixed(1)} height="4" rx="2" fill={color} />
     </svg>
   );
@@ -150,14 +168,19 @@ export function CompartmentBadge({
   );
 }
 
-/** A status pill: amber while open, green when answered, faint when archived or dropped. */
+/**
+ * A status pill: amber while open, green when answered or active, blue while paused, faint when
+ * archived, dropped, ended or faded.
+ */
 export function StatusPill({ status }: { status: string }) {
   const tone =
     status === 'open'
       ? 'bg-amber-400/10 text-amber-300 ring-amber-400/40'
-      : status === 'answered'
+      : status === 'answered' || status === 'active'
         ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/40'
-        : 'bg-white/5 text-[#8a90a6] ring-white/10';
+        : status === 'paused'
+          ? 'bg-sky-400/10 text-sky-300 ring-sky-400/40'
+          : 'bg-white/5 text-[#8a90a6] ring-white/10';
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tone}`}
@@ -272,7 +295,7 @@ export function MindKey() {
       >
         Colour is the type.{' '}
         <strong className="font-medium text-[#e6e8f0]">Bigger and brighter</strong> = itchier
-        (confidence for opinions, strength for habits); untouched nodes dim a little.
+        (confidence for opinions, strength for habits and sparks); untouched nodes dim a little.
       </KeyRow>
       <KeyRow
         mark={
@@ -369,6 +392,12 @@ export function MindKey() {
         }
       >
         White ring with an initial: a person
+      </KeyRow>
+      <KeyRow mark={<path d="M12 4 20 18.5H4z" fill="#4ade80" />}>
+        Green triangle: a habit, a routine of hers (bigger = stronger)
+      </KeyRow>
+      <KeyRow mark={<path d="M12 3 14 10 21 12 14 14 12 21 10 14 3 12 10 10z" fill="#f472b6" />}>
+        Pink star: a spark, something that did not fit the usual
       </KeyRow>
       <li className="pt-0.5 text-[#8a90a6]">
         The three itchiest open curiosities always show their name; other names appear as you zoom
@@ -617,9 +646,96 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
+/** Rating badge colours on the dark stage (literal strings, so the stylesheet has them). */
+const RATING_TONE: Record<HabitRating | 'none', string> = {
+  enjoyed: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/40',
+  learned: 'bg-sky-400/10 text-sky-300 ring-sky-400/40',
+  dull: 'bg-white/5 text-[#8a90a6] ring-white/15',
+  none: 'bg-transparent text-[#5d6378] ring-white/10',
+};
+
+/** A small badge for one habit run: how it felt to her, with its time on hover. */
+export function RunBadge({ at, rating }: { at: string; rating: HabitRating | null }) {
+  return (
+    <span
+      title={shortDateTime(at)}
+      className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ring-1 ring-inset ${
+        RATING_TONE[rating ?? 'none']
+      }`}
+    >
+      {ratingLabel(rating)}
+    </span>
+  );
+}
+
+/** Whether a habit is a built-in (and which) or one of her own. */
+export function HabitOrigin({ info }: { info: Pick<HabitInfo, 'builtin'> }) {
+  return info.builtin !== null ? (
+    <span className="text-[#e6e8f0]">
+      Built in <span className="text-[#8a90a6]">· {builtinLabel(info.builtin)}</span>
+    </span>
+  ) : (
+    <span className="text-[#e6e8f0]">Her own</span>
+  );
+}
+
+/** A habit's task, rhythm, tools, why and last runs. */
+function HabitSection({ info }: { info: HabitInfo }) {
+  const runs = info.runs.slice(0, HABIT_RUNS_SHOWN);
+  return (
+    <section className="flex flex-col gap-2 border-t border-white/5 pt-4" aria-label="Habit">
+      <SectionTitle>Habit</SectionTitle>
+      <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2 text-[13px]">
+        <dt className="text-[#8a90a6]">Kind</dt>
+        <dd>
+          <HabitOrigin info={info} />
+        </dd>
+        <dt className="text-[#8a90a6]">Task</dt>
+        <dd className="break-words whitespace-pre-wrap text-[#e6e8f0]">
+          {info.task === '' ? '–' : info.task}
+        </dd>
+        <dt className="text-[#8a90a6]">Rhythm</dt>
+        <dd className="text-[#e6e8f0]">{habitRhythm(info)}</dd>
+        <dt className="text-[#8a90a6]">Tools</dt>
+        <dd className="flex flex-wrap gap-1">
+          {info.tools.length === 0 ? (
+            <span className="text-[#8a90a6]">none</span>
+          ) : (
+            info.tools.map((t) => (
+              <span
+                key={t}
+                className="rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[11px] break-all text-[#c4c8d8]"
+              >
+                {t}
+              </span>
+            ))
+          )}
+        </dd>
+        {info.why !== '' && (
+          <>
+            <dt className="text-[#8a90a6]">Why</dt>
+            <dd className="break-words whitespace-pre-wrap text-[#c4c8d8] italic">{info.why}</dd>
+          </>
+        )}
+        <dt className="text-[#8a90a6]">Last runs</dt>
+        <dd className="flex flex-wrap gap-1">
+          {runs.length === 0 ? (
+            <span className="text-[#8a90a6]">Not run yet</span>
+          ) : (
+            runs.map((r, i) => (
+              <RunBadge key={`${r.at}-${String(i)}`} at={r.at} rating={r.rating} />
+            ))
+          )}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
 /**
  * The detail of one node: its full text, what it is, its score over time, the changes with
- * their reasons, links, thoughts and runs.
+ * their reasons (each with its event id, and Undo where root can undo it), links, thoughts and
+ * runs.
  */
 export function MindNodeDetailView({
   detail,
@@ -628,6 +744,7 @@ export function MindNodeDetailView({
   now,
   onSelectNode,
   onClose,
+  undo,
 }: {
   detail: MindNodeDetail;
   people: ReadonlyMap<string, string>;
@@ -635,7 +752,17 @@ export function MindNodeDetailView({
   now: number;
   onSelectNode?: (id: string) => void;
   onClose?: () => void;
+  /** Undo of one change: without it the changes show no Undo buttons. */
+  undo?: {
+    /** Files the undo of one event (after the owner confirmed it). */
+    onUndo: (eventId: number) => void;
+    /** An undo is on its way or waits for the server: the buttons stay disabled. */
+    busy: boolean;
+    /** The status line of the last undo filed for this node. */
+    status?: ReactNode;
+  };
 }) {
+  const [confirming, setConfirming] = useState<number | null>(null);
   const n = detail.node;
   const style = typeStyle(n.type);
   const text = drawerText(n);
@@ -650,6 +777,10 @@ export function MindNodeDetailView({
   const score = n.score === null ? null : Math.max(0, Math.min(1, n.score));
   const statements = opinionStatements(n);
   const project = projectInfo(n);
+  const habit = habitInfo(n);
+  const spark = sparkInfo(n, detail.edges);
+  const eventsById = new Map(detail.events.map((e) => [e.id, e] as const));
+  const undone = undoneEvents(detail.events);
   return (
     <div className="flex flex-col gap-5 text-sm text-[#c4c8d8]">
       <div className="flex flex-col gap-3">
@@ -798,6 +929,64 @@ export function MindNodeDetailView({
         </section>
       )}
 
+      {habit !== null && <HabitSection info={habit} />}
+
+      {spark !== null && (
+        <section className="flex flex-col gap-2 border-t border-white/5 pt-4" aria-label="Spark">
+          <SectionTitle>Spark</SectionTitle>
+          <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2 text-[13px]">
+            <dt className="text-[#8a90a6]">What</dt>
+            <dd className="text-[#e6e8f0]">
+              {spark.kind === null ? '–' : sparkKindLabel(spark.kind)}
+            </dd>
+            <dt className="text-[#8a90a6]">Strength</dt>
+            <dd className="flex flex-wrap items-center gap-2 text-[#e6e8f0] tabular-nums">
+              {formatScore(n.score)}
+              {spark.strong ? (
+                <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-[11px] font-medium text-pink-300 ring-1 ring-pink-400/40 ring-inset">
+                  strong
+                </span>
+              ) : (
+                <span className="text-[11px] text-[#8a90a6]">not strong</span>
+              )}
+            </dd>
+            <dt className="text-[#8a90a6]">Status</dt>
+            <dd>
+              <StatusPill status={n.status} />
+            </dd>
+            <dt className="text-[#8a90a6]">Outcome</dt>
+            <dd className="text-[#e6e8f0]">
+              {spark.outcome !== null ? (
+                sparkOutcomeLabel(spark.outcome)
+              ) : (
+                <span className="text-[#8a90a6]">
+                  {n.status === 'faded' ? 'Faded unanswered' : 'Not answered yet'}
+                </span>
+              )}
+            </dd>
+            {spark.ledTo.length > 0 && (
+              <>
+                <dt className="text-[#8a90a6]">Led to</dt>
+                <dd className="flex flex-col items-start gap-0.5">
+                  {spark.ledTo.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="max-w-full truncate text-left text-[#e6e8f0] hover:underline"
+                      onClick={() => {
+                        select(id);
+                      }}
+                    >
+                      {titles.get(id) ?? 'a node no longer here'}
+                    </button>
+                  ))}
+                </dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+
       <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
         <SectionTitle>{style.scoreLabel} over time</SectionTitle>
         <ScoreChart history={history} color={style.color} label={`${style.scoreLabel} over time`} />
@@ -805,12 +994,20 @@ export function MindNodeDetailView({
 
       <section className="flex flex-col gap-2 border-t border-white/5 pt-4">
         <SectionTitle>Changes</SectionTitle>
+        {undo?.status}
         {revisions.length === 0 ? (
           <p className="text-xs text-[#8a90a6]">None.</p>
         ) : (
           <ol className="relative flex flex-col gap-3 before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px before:bg-white/10">
             {revisions.map((r, i) => {
               const long = r.changes.filter((c) => c.field === 'body' || c.field === 'data');
+              const event = eventsById.get(r.id);
+              const undoneBy = undone.get(r.id);
+              const undoable =
+                undo !== undefined &&
+                undoneBy === undefined &&
+                event !== undefined &&
+                canUndoEvent(event);
               return (
                 <li key={r.id} className="relative flex gap-3">
                   <span className="relative mt-1.5 shrink-0">
@@ -852,6 +1049,60 @@ export function MindNodeDetailView({
                         <RunLink runId={r.runId} />
                       </div>
                     )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#5d6378]">
+                      <span className="font-mono tabular-nums" title="The event id">
+                        event {r.id}
+                      </span>
+                      {undoneBy !== undefined && (
+                        <span className="text-[#8a90a6]">· undone by event {undoneBy}</span>
+                      )}
+                      {undoable &&
+                        (confirming === r.id ? (
+                          <span
+                            className="inline-flex flex-wrap items-center gap-1.5"
+                            role="group"
+                            aria-label={`Undo event ${String(r.id)}?`}
+                          >
+                            <span className="text-[#e6e8f0]">
+                              {r.type === 'created'
+                                ? 'Undo this? It archives the node.'
+                                : 'Undo this change?'}
+                            </span>
+                            <button
+                              type="button"
+                              className="rounded-md border border-red-400/40 bg-red-400/10 px-1.5 py-0.5 text-red-200 hover:bg-red-400/20 disabled:opacity-50"
+                              disabled={undo.busy}
+                              onClick={() => {
+                                setConfirming(null);
+                                undo.onUndo(r.id);
+                              }}
+                            >
+                              Yes, undo
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded-md border border-white/10 px-1.5 py-0.5 text-[#c4c8d8] hover:bg-white/5"
+                              onClick={() => {
+                                setConfirming(null);
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="rounded-md border border-white/10 px-1.5 py-0.5 text-[#c4c8d8] hover:bg-white/5 hover:text-[#e6e8f0] disabled:opacity-50"
+                            aria-label={`Undo event ${String(r.id)}`}
+                            disabled={undo.busy}
+                            onClick={() => {
+                              setConfirming(r.id);
+                            }}
+                          >
+                            Undo
+                          </button>
+                        ))}
+                    </div>
                   </div>
                 </li>
               );
@@ -1030,6 +1281,127 @@ export function MindNodeTable({
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** One habit in the Habits list: name, built-in or own, strength, rhythm, last runs, status. */
+function HabitRow({
+  node,
+  people,
+  now,
+  onSelect,
+}: {
+  node: MindNode;
+  people: ReadonlyMap<string, string>;
+  now?: number;
+  onSelect: (id: string) => void;
+}) {
+  const info = habitInfo(node);
+  if (info === null) return null;
+  const score = node.score === null ? null : Math.max(0, Math.min(1, node.score));
+  const runs = info.runs.slice(0, 5);
+  return (
+    <li className="flex flex-col gap-1.5 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <TypeDot type="habit" />
+        <button
+          type="button"
+          className="min-w-0 text-left font-medium break-words text-[#e6e8f0] hover:underline"
+          onClick={() => {
+            onSelect(node.id);
+          }}
+        >
+          {node.title === '' ? '(untitled)' : node.title}
+        </button>
+        <span className="text-[11px] text-[#8a90a6]">
+          {info.builtin !== null ? `built in · ${builtinLabel(info.builtin)}` : 'her own'}
+        </span>
+        <StatusPill status={node.status} />
+        {node.visibility.kind === 'private' && (
+          <CompartmentBadge visibility={node.visibility} people={people} />
+        )}
+        <span className="ml-auto inline-flex items-center gap-2 text-[#e6e8f0] tabular-nums">
+          <span className="sr-only">Strength</span>
+          {formatScore(node.score)}
+          {score !== null && (
+            <ScoreBar score={score} color={typeStyle('habit').color} className="w-20" />
+          )}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-[11px] text-[#8a90a6]">
+        <span>{habitRhythm(info)}</span>
+        {info.task !== '' && (
+          <span className="max-w-full min-w-0 truncate text-[#c4c8d8]" title={info.task}>
+            {info.task}
+          </span>
+        )}
+        <span className="inline-flex flex-wrap items-center gap-1">
+          {runs.length === 0
+            ? 'not run yet'
+            : runs.map((r, i) => (
+                <RunBadge key={`${r.at}-${String(i)}`} at={r.at} rating={r.rating} />
+              ))}
+        </span>
+        {info.runs[0] !== undefined && now !== undefined && (
+          <span>last run {relativeTime(info.runs[0].at, now)}</span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The Habits tab: her active habits by strength, then the paused, ended and dropped ones folded
+ * away. Habits run in her inner time; each run is rated by her alone (enjoyed, learned, dull),
+ * which moves the strength.
+ */
+export function MindHabitsList({
+  nodes,
+  people,
+  now,
+  onSelect,
+}: {
+  nodes: Iterable<MindNode>;
+  people: ReadonlyMap<string, string>;
+  now?: number;
+  onSelect: (id: string) => void;
+}) {
+  const { active, other } = habitGroups(nodes);
+  const row = (n: MindNode) => (
+    <HabitRow
+      key={n.id}
+      node={n}
+      people={people}
+      onSelect={onSelect}
+      {...(now !== undefined ? { now } : {})}
+    />
+  );
+  if (active.length === 0 && other.length === 0)
+    return (
+      <p className="py-10 text-center text-[#8a90a6]">
+        No habits yet. Her built-in habits appear once her inner time has run on a core with habits
+        (contract 2.24.0), and her own ones when she starts one.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-2 text-sm text-[#c4c8d8]" aria-label="Habits">
+      <h3 className="px-3 pt-1 text-[11px] font-semibold tracking-[0.08em] text-[#8a90a6] uppercase">
+        Active ({active.length})
+      </h3>
+      {active.length === 0 ? (
+        <p className="px-3 text-xs text-[#8a90a6]">None active right now.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-white/5">{active.map(row)}</ul>
+      )}
+      {other.length > 0 && (
+        <details className="border-t border-white/5 pt-1">
+          <summary className="cursor-pointer px-3 py-2 text-[11px] font-semibold tracking-[0.08em] text-[#8a90a6] uppercase select-none hover:text-[#e6e8f0]">
+            Paused, ended and dropped ({other.length})
+          </summary>
+          <ul className="flex flex-col divide-y divide-white/5">{other.map(row)}</ul>
+        </details>
+      )}
     </div>
   );
 }

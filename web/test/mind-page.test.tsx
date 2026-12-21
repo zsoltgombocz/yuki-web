@@ -191,11 +191,11 @@ describe('Mind page look', () => {
     expect(html).toContain('<circle');
   });
 
-  it('offers the Timeline and Ideas views next to the graph and the list', () => {
+  it('offers the Habits, Timeline and Ideas views next to the graph and the list', () => {
     const html = renderPage((qc) => {
       qc.setQueryData(mindKeys.graph, graph({ nodes: [curiosity()] }));
     });
-    for (const tab of ['Graph', 'List', 'Timeline', 'Ideas'])
+    for (const tab of ['Graph', 'List', 'Habits', 'Timeline', 'Ideas'])
       expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}</button>`));
     expect(html).not.toContain('soon');
   });

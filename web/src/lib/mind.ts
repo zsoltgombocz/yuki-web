@@ -38,9 +38,12 @@ export const mindNodeSchema = z.object({
   type: z.string(),
   title: z.string(),
   body: z.string(),
-  /** For a curiosity: open | answered | dropped | archived. */
+  /**
+   * A curiosity: open | answered | dropped | archived; a habit: active | paused | ended | dropped;
+   * a spark: open | answered | faded.
+   */
   status: z.string(),
-  /** Itch (curiosity), confidence (opinion) or strength (habit), 0–1. */
+  /** Itch (curiosity), confidence (opinion) or strength (habit, spark), 0–1. */
   score: z.number().nullable(),
   data: z.record(z.string(), z.unknown()),
   visibility: visibilitySchema,
@@ -98,7 +101,10 @@ export const mindEventSchema = z.object({
   id: z.number(),
   ts: z.string(),
   nodeId: z.string().nullable(),
-  /** created | updated | score | status | linked | thought | research | reverted */
+  /**
+   * created | updated | score | status | linked | thought | research | reverted | habit_run |
+   * video_decision | progress
+   */
   type: z.string(),
   /** The new values and `prev` (the old ones), a `reason`, or a link's `to` and `kind`. */
   data: z.record(z.string(), z.unknown()),
@@ -701,7 +707,7 @@ export const TYPE_STYLES: Record<MindNodeType, TypeStyle> = {
     glyph: 'star',
     scale: 1,
     label: 'Spark',
-    scoreLabel: 'score',
+    scoreLabel: 'strength',
     pull: false,
   },
   note: {

@@ -156,7 +156,7 @@ backup and doctor requests, which need no code, show the same status line.
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Her mind as a live graph; stream of consciousness; replay; node details; list; timeline; video ideas; export     |
+| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline; ideas |
 | Productions      | Her video productions, yours to review first; script with marks, sources and fact check; revisions; approve      |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
 | Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
@@ -431,7 +431,23 @@ labelled public or private to the people it belongs to.
   reason, links, the thoughts about it, and the runs that worked on it with their cost (linked to
   the run page). An opinion's panel lists what she has said over time (each statement with its
   confidence, date, reason and run, newest first); a project's shows its goal and dated progress
-  notes ("Video project" when it came from a video idea).
+  notes ("Video project" when it came from a video idea). A habit's panel says whether it is
+  built in (and which) or her own, its task, rhythm (every N hours and its hour window), tools and
+  why, its strength as a bar, its status, and its last runs as small badges with how each felt to
+  her (enjoyed, learned, dull, or not rated yet). A spark's panel says what started it (someone
+  new wrote, a surprising conversation, a turned opinion, an unexpected reaction), its strength and
+  whether it is strong (0.7 or more), its status (open, answered, faded), what she did about it
+  and a link to what it led to.
+- **Undo**: every change in the details panel shows its event id (the same id
+  `yukictl mind revert <event id>` takes), and changes root can undo carry an **Undo** button:
+  a creation (undoing it archives the node) and a change that kept its previous values, never an
+  undo, a link or a thought, and not a change already undone. Undo asks to confirm, then files a
+  `mind_revert` request (params `{ eventId }`) through `POST /admin/mind/revert`, without an
+  authenticator code but with the session, the CSRF token and a same-origin request, and audited;
+  while an undo of the same event waits for root, another is refused as busy. Its status line
+  follows the request ("event 4 undone (updated of …)", or `unknown_event`, `not_revertible`,
+  `revert_failed`), and once root answered the node, the graph and the timeline are read again.
+  The undo is itself an event, so nothing is lost. Needs yuki-core with contract 2.24.0.
 - **Live**: the page follows `GET /api/v1/mind/stream` from the graph's last event (resuming with
   `Last-Event-ID` after a dropped connection). New nodes and links appear in place, a touched
   node glows for a few seconds, and a new thought floats beside its node ("thinking now") for
@@ -446,9 +462,13 @@ labelled public or private to the people it belongs to.
 - **Filters**: type (the legend chips), compartment (public or private with a named person), last
   touched, and a search (press `/` to jump to it). The **List** tab is a dense sortable table of
   the same nodes.
+- **Habits**: her habits at a glance: the active ones by strength (name, built in or her own,
+  strength bar, rhythm, task and the last runs with their ratings), and the paused, ended and
+  dropped ones folded away. Click one to open its details beside the graph.
 - **Timeline**: the major changes of her mind, newest first (`GET /api/v1/mind/timeline`,
   contract 2.22.0): new opinions and projects, opinions that changed a lot, finished or dropped
-  projects, video ideas and your decisions, and research outcomes. Each entry shows the local
+  projects, video ideas and your decisions, and research outcomes; on contract 2.24.0 also new
+  habits, habits that faded out or were dropped, and strong sparks ("something unusual"). Each entry shows the local
   time, what happened, why (muted), the node (click it to open its details beside the graph) and
   who may see it; **Load more** reads older entries.
 - **Ideas**: her video ideas, open ones first (`GET /api/v1/mind/ideas`, contract 2.22.0), each
@@ -734,7 +754,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.23.0)
+contracts/       the yuki-core contract documents this version is built against (2.24.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

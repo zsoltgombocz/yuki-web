@@ -93,7 +93,7 @@ export function TimelineEntry({
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
         <LocalTime iso={item.ts} />
         <span className="y-badge" data-tone="quiet">
-          {timelineKindLabel(item.kind)}
+          {timelineKindLabel(item.kind, item.nodeType)}
         </span>
         {item.nodeId !== null ? (
           <button
@@ -150,7 +150,7 @@ export function MindTimelinePanel({
         <TableMessage
           icon="empty"
           title="No major changes yet"
-          text="New opinions and projects, opinions that changed a lot, finished projects, video ideas and research outcomes show up here with their why."
+          text="New opinions, projects and habits, opinions that changed a lot, finished projects, habits that faded or were dropped, strong sparks, video ideas and research outcomes show up here with their why."
         />
       ) : (
         <>

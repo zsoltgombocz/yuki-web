@@ -11,6 +11,7 @@ import {
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
   mergeActionParamsSchema,
+  mindRevertParamsSchema,
   productionReviewParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
@@ -97,6 +98,13 @@ const PRODUCTION_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const PRODUCTIONS_NOT_CONFIGURED_MESSAGE =
   'Reviewing productions from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** An undo without a result older than this no longer blocks another of the same event. */
+const MIND_REVERT_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The undo endpoint's answer when the admin directory is not configured. */
+export const MIND_REVERT_NOT_CONFIGURED_MESSAGE =
+  'Undoing a change of her mind from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** A `doctor_run` request without a result older than this no longer blocks a new one (root expires it). */
 const DOCTOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -149,7 +157,8 @@ export interface AdminRoutesDeps {
  * rejecting a merge proposal (no step-up: an applied merge is a new revision of the kept memory
  * and can be reverted from its history), deciding one of her video ideas (no step-up: nothing is
  * produced automatically, and a deferred idea stays open), reviewing a production's script (no
- * step-up: nothing is published by her, and approving only freezes the script), running the
+ * step-up: nothing is published by her, and approving only freezes the script), undoing one
+ * change of her mind (no step-up: the undo is itself an event, so nothing is lost), running the
  * doctor (no step-up: it only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
@@ -992,6 +1001,77 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The event id of a stored `mind_revert` request (its params are JSON text). */
+  const revertEventOf = (params: string): number | null => {
+    try {
+      const parsed = mindRevertParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.eventId : null;
+    } catch {
+      // Never written by this server; such a row cannot name an event.
+      return null;
+    }
+  };
+
+  /** Whether an undo of this event is still waiting for root. */
+  const revertWaiting = async (eventId: number): Promise<boolean> => {
+    for (const r of requests.listByAction('mind_revert', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > MIND_REVERT_BUSY_MAX_AGE_MS)
+        continue;
+      if (revertEventOf(r.params) !== eventId) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  const mind = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/mind/revert') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', MIND_REVERT_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = mindRevertParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'mind_revert', '(invalid_params)');
+      sendError(
+        res,
+        400,
+        'invalid_params',
+        'Undoing a change of her mind takes exactly { eventId } (a positive whole number).',
+      );
+      return true;
+    }
+    const eventId = parsed.data.eventId;
+    if (await revertWaiting(eventId)) {
+      auditRefused(meta, 'mind_revert', `(busy) event ${String(eventId)}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'An undo of this change is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // An undo loses nothing (it is itself an event, which root refuses to undo again only for
+    // undos, links and thoughts), so no step-up, like a memory revert; the session, CSRF token and
+    // same-origin checks still apply.
+    insertRequest(res, meta, 'mind_revert', parsed.data, `event ${String(eventId)}`);
+    return true;
+  };
+
   /** Whether a doctor run is still waiting for root. */
   const doctorWaiting = async (): Promise<boolean> => {
     for (const r of requests.listByAction('doctor_run', 5)) {
@@ -1413,6 +1493,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await merges(req, res, route, meta)) return;
       if (await ideas(req, res, route, meta)) return;
       if (await productions(req, res, route, meta)) return;
+      if (await mind(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
@@ -1464,6 +1545,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/merges/reject' ||
         p === '/admin/ideas/decide' ||
         p === '/admin/productions/review' ||
+        p === '/admin/mind/revert' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||

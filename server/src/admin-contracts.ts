@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.23.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.24.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -11,8 +11,9 @@ import { z } from 'zod';
  * `memory-revert-params.schema.json` (`memory_revert`), and `config-apply-params.schema.json`,
  * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor), and
  * `merge-action-params.schema.json` (`merge_apply` / `merge_reject`) and the `doctor_run` action
- * (its params are exactly `{}`), `idea-decide-params.schema.json` (`idea_decide`), and
- * `production-review-params.schema.json` (`production_review`). A test
+ * (its params are exactly `{}`), `idea-decide-params.schema.json` (`idea_decide`),
+ * `production-review-params.schema.json` (`production_review`), and
+ * `mind-revert-params.schema.json` (`mind_revert`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -44,6 +45,8 @@ export const IDEA_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const PRODUCTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** The longest note of a `production_review`. */
 export const PRODUCTION_NOTE_MAX = 2000;
+/** The largest mind event id `mind_revert` takes (the contract's bound: a safe integer). */
+export const MIND_EVENT_ID_MAX = Number.MAX_SAFE_INTEGER;
 /** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
 export const CONFIG_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 /** Most changes in one `config_apply`. */
@@ -128,6 +131,7 @@ export const adminActionSchema = z.enum([
   'doctor_run',
   'idea_decide',
   'production_review',
+  'mind_revert',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -176,6 +180,9 @@ export const adminResultCodeSchema = z.enum([
   'idea_failed',
   'unknown_production',
   'production_failed',
+  'unknown_event',
+  'not_revertible',
+  'revert_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -469,3 +476,15 @@ export const productionReviewParamsSchema = z
     error: 'asking for changes needs a note',
   });
 export type ProductionReviewParams = z.infer<typeof productionReviewParamsSchema>;
+
+/**
+ * `mind_revert` params: the id of one mind event to undo. A change gets its previous values back
+ * and a creation archives the node; the undo is itself a `reverted` event. Root answers
+ * `unknown_event` when there is no such event, `not_revertible` for an undo, a link or a thought
+ * (or an event that kept no previous values), and `revert_failed` when the mind command fails. It
+ * does not restart the daemon.
+ */
+export const mindRevertParamsSchema = z.strictObject({
+  eventId: z.number().int().positive().max(MIND_EVENT_ID_MAX),
+});
+export type MindRevertParams = z.infer<typeof mindRevertParamsSchema>;
