@@ -7,6 +7,12 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
+### Added
+
+- Mind: a pulse line under the toolbar shows the hourly web slot (whether she can read on the web this hour, what has the hour, when the next one opens, the question planned for it, web hours used today) and which way her thoughts of the last 24 hours turned (outward or inward). Needs yuki-core with contract 2.15.0; nothing shows on an older core.
+
 ### Fixed
 
 - Update: after an update finishes, the page re-reads the release list until it names the release now running, so it no longer offers the release just installed.
@@ -488,7 +494,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.7.3...v0.8.0
