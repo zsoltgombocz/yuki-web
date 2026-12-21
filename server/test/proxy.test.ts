@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.19.0');
+    expect(openapi.info.version).toBe('2.20.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -70,6 +70,8 @@ describe('proxy allowlist', () => {
     expect(matchProxyRoute('/api/v1/search/x')).toBeNull();
     expect(matchProxyRoute('/api/v1/merges')?.template).toBe('/api/v1/merges');
     expect(matchProxyRoute('/api/v1/merges/m1')).toBeNull();
+    expect(matchProxyRoute('/api/v1/analysis')?.template).toBe('/api/v1/analysis');
+    expect(matchProxyRoute('/api/v1/analysis/x')).toBeNull();
   });
 
   it('404 for anything not allowlisted, 405 for non-GET', async () => {

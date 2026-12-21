@@ -3,7 +3,9 @@ import {
   backupHeadline,
   backupJobLabel,
   formatRelative,
+  problemLine,
   targetHealth,
+  visibleProblem,
   type BackupStatus,
   type BackupTarget,
 } from '../lib/backup';
@@ -64,6 +66,8 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
   const health = targetHealth(target);
   const b = target.backup;
   const r = target.restoreTest;
+  // The last problem stays visible after a later success; it does not change the health badge.
+  const problem = visibleProblem(target, now);
   const errors = [b?.error, target.check?.error, r?.error].filter(
     (e): e is string => e !== undefined && e !== '',
   );
@@ -108,6 +112,19 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
           )}
         </Step>
       </div>
+      {problem !== null && (
+        <details className="mt-2 rounded-lg border border-line bg-sunken px-3 py-1.5 text-[12.5px]">
+          <summary className="cursor-pointer text-warn-fg" title={problem.message}>
+            {problemLine(problem, now)}
+          </summary>
+          <div className="mt-1 flex items-start gap-2">
+            <p className="min-w-0 flex-1 py-1 font-mono text-[12px] break-words text-muted">
+              {formatDateTime(problem.at)}: {problem.message}
+            </p>
+            <CopyButton text={problem.message} />
+          </div>
+        </details>
+      )}
       {errors.map((e, i) => (
         <div
           key={i}

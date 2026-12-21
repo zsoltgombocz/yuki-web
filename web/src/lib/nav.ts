@@ -10,6 +10,7 @@ export type NavIcon =
   | 'runs'
   | 'heart'
   | 'mind'
+  | 'analysis'
   | 'promise'
   | 'people'
   | 'memory'
@@ -48,6 +49,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: '/runs', label: 'Runs', icon: 'runs' },
       { to: '/heartbeats', label: 'Heartbeats', icon: 'heart' },
       { to: '/mind', label: 'Mind', icon: 'mind' },
+      { to: '/analysis', label: 'Analysis', icon: 'analysis' },
     ],
   },
   {

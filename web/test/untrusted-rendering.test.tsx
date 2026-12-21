@@ -30,6 +30,8 @@ import { AuditTable, auditTone, SessionsTable } from '../src/components/account-
 import { AccountSecurityCards } from '../src/pages/account';
 import { ExportStatus } from '../src/components/download';
 import { BackupStatusView, TargetCard } from '../src/components/backup-view';
+import { AnalysisView } from '../src/components/analysis-view';
+import type { Analysis } from '../src/lib/analysis';
 import { RequestOutcome, RequestsTable } from '../src/components/admin-requests';
 import { FileDiffView } from '../src/components/diff-view';
 import { HeartbeatBalanceNotice } from '../src/components/heartbeat-balance';
@@ -518,6 +520,91 @@ const backupTarget = (): BackupTarget => ({
   },
   check: { at: '2026-12-15T03:00:00.000Z', ok: false, error: evil() },
   restoreTest: { at: '2026-12-14T04:00:00.000Z', ok: true, snapshot: evil() },
+  lastProblem: { at: '2026-12-15T10:00:00.000Z', step: evil(), code: evil(), message: evil() },
+});
+
+const evilAnalysis = (): Analysis => ({
+  contractVersion: '2.20.0',
+  timezone: evil(),
+  from: '2026-12-14',
+  to: '2026-12-15',
+  generatedAt: '2026-12-15T12:00:00.000Z',
+  coverage: { heartbeatsFrom: null, webSlotsFrom: null, thoughtsKeptDays: 90 },
+  warnings: [{ code: evil(), text: evil(), days: [evil()], numbers: { [evil()]: 1 } }],
+  days: [
+    {
+      day: '2026-12-14',
+      complete: true,
+      thoughts: { total: 3, outward: 1, inward: 2, inferred: 0 },
+      ticks: 3,
+      researchRuns: 1,
+      discoveryRuns: 0,
+      webSlots: { used: 1, interrupted: 1, cap: 10 },
+      readyCuriosities: 1,
+      heartbeats: { promise: 1, roam: 1, inner: 0, rest: 0, total: 2 },
+      innerLifeUsd: 0.1,
+      innerLifeCapUsd: 0.5,
+      spendUsd: 0.2,
+    },
+  ],
+  topics: {
+    researchRuns: 1,
+    selfRuns: 0,
+    selfShare: 0,
+    maxTopicShare: 0.4,
+    top: [
+      {
+        topic: evil(),
+        title: evil(),
+        runs: 1,
+        share: 1,
+        about: evil(),
+        visibility: { kind: evil() },
+      },
+    ],
+  },
+  repetition: {
+    thoughts: 3,
+    repeating: 1,
+    share: 0.333,
+    longestRun: 1,
+    longestRunAt: '2026-12-14T10:00:00.000Z',
+    window: 6,
+    clusters: [
+      {
+        size: 2,
+        thoughts: [
+          {
+            id: evil(),
+            ts: '2026-12-14T10:00:00.000Z',
+            excerpt: evil(),
+            visibility: { kind: evil() },
+          },
+        ],
+      },
+    ],
+  },
+  curiosities: {
+    openAtStart: 1,
+    openAtEnd: 2,
+    created: 1,
+    answered: 0,
+    dropped: { bored: 0, crowdedOut: 0, other: 0 },
+    merged: 0,
+    selfShareAtEnd: 0,
+    selfShareCap: 0.2,
+    relatedLinksCreated: 0,
+    nodesCreated: 1,
+  },
+  promises: {
+    created: 0,
+    closed: 0,
+    dropped: 0,
+    openAtEnd: 0,
+    waitingOnOther: 0,
+    heartbeats: 1,
+    heartbeatShare: 0.5,
+  },
 });
 
 const backupStatus = (): BackupStatus => ({
@@ -1140,6 +1227,7 @@ const RENDERERS: [string, () => ReactElement][] = [
   ['CleanStartColumns', () => <CleanStartColumns name={evil()} />],
   ['BackupStatusView', () => <BackupStatusView status={backupStatus()} now={BACKUP_NOW} />],
   ['TargetCard', () => <TargetCard target={backupTarget()} now={BACKUP_NOW} />],
+  ['AnalysisView', () => <AnalysisView analysis={evilAnalysis()} />],
   [
     'PromiseRow',
     () => (

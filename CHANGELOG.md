@@ -7,6 +7,15 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- The Analysis page (next to Mind): is her inner life healthy? For the last 7 days, this persona epoch or two days of your choice (at most 31), the core's read-only analysis (`GET /api/v1/analysis`, through the proxy): warnings first as cards with their numbers (a topic taking over research, inward days, repeating thoughts, web hours unused or all used, the inner-life cap, silent days, promise-heavy heartbeats, interrupted runs), then thoughts and spend per day, a day-by-day table (thoughts outward and inward, ticks, research and discovery, web slots, heartbeats by kind, inner life against its cap, spend), research topics, example groups of repeating thoughts, and the curiosity and promise counts. An older core gets a note to update yuki-core.
+- The Backup page shows each target's last problem ("Last problem: 4 h ago · unreachable (backup)", the message on hover and when expanded) while it is newer than the target's last success or less than a day old, so a failure followed by a good manual backup stays visible; the headline is unchanged.
+
+### Changed
+
+- Contracts 2.20.0 (range stays ^2.10.0).
+
 ## [0.12.0] - 2026-12-21
 
 ### Added

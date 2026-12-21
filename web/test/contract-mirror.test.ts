@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { analysisSchema } from '../src/lib/analysis';
+import { backupStatusSchema } from '../src/lib/backup';
 import { personDetailSchema } from '../src/lib/people';
 import { adminRequestSchema, adminResultSchema } from '../src/lib/persona';
 import { MERGE_STATUSES, mergeListSchema, mergeProposalSchema } from '../src/lib/merges';
@@ -44,7 +46,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.19.0 with the closed promise and mind export documents', () => {
+  it('copies contract 2.20.0 with the closed promise, mind export and analysis documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -55,8 +57,32 @@ describe('read contract mirror', () => {
       'config-view.schema.json',
       'config-history.schema.json',
       'merge-list.schema.json',
+      'analysis.schema.json',
+      'backup-status.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.19.0');
+      expect(load(f)['x-contract-version']).toBe('2.20.0');
+  });
+
+  it('reads every key of the analysis and of its days', () => {
+    const doc = load('analysis.schema.json');
+    expect(keysOf(doc)).toEqual(zodKeys(analysisSchema));
+    const day = prop(doc, 'days').items ?? {};
+    expect(keysOf(day)).toEqual(zodKeys(analysisSchema.shape.days.element));
+    for (const k of ['topics', 'repetition', 'curiosities', 'promises', 'coverage'] as const)
+      expect(keysOf(prop(doc, k))).toEqual(zodKeys(analysisSchema.shape[k]));
+    const warning = prop(doc, 'warnings').items ?? {};
+    expect(keysOf(warning)).toEqual(zodKeys(analysisSchema.shape.warnings.element));
+  });
+
+  it('reads the last problem of a backup target, optional for older cores', () => {
+    const target = prop(load('backup-status.schema.json'), 'targets').items ?? {};
+    expect(keysOf(target)).toEqual(zodKeys(backupStatusSchema.shape.targets.element));
+    expect(target.required ?? []).not.toContain('lastProblem');
+    const problem = backupStatusSchema.shape.targets.element.shape.lastProblem.unwrap().unwrap();
+    const nullable = prop(target, 'lastProblem') as Node & { anyOf?: Node[] };
+    expect(keysOf(nullable.anyOf?.find((n) => n.type === 'object') ?? {})).toEqual(
+      zodKeys(problem),
+    );
   });
 
   it('reads every key of a merge proposal and the doctor checks of a result', () => {

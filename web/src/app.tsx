@@ -5,6 +5,7 @@ import { EmptyState, PageHeader, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { AccountPage } from './pages/account';
 import { ActivityPage } from './pages/activity';
+import { AnalysisPage } from './pages/analysis';
 import { BackupPage } from './pages/backup';
 import { CostsPage } from './pages/costs';
 import { DoctorPage } from './pages/doctor';
@@ -89,6 +90,7 @@ export function App() {
             </Suspense>
           }
         />
+        <Route path="analysis" element={<AnalysisPage />} />
         <Route path="backup" element={<BackupPage />} />
         <Route path="update" element={<UpdatePage />} />
         <Route path="settings" element={<SettingsPage />} />

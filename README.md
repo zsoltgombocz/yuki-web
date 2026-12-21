@@ -276,8 +276,11 @@ older than two days, or no backup yet) and then shows the state of yuki-core's b
 (`GET /api/v1/backup`): when the last backup ran, the local copy (database copy and export), the scheduled backup, repository check and
 restore test jobs, and per restic target (by name only; repository addresses never reach the web)
 the last snapshot with its file count or its error, the last repository check and the last
-restore test, each ok or failed, or "never", with the error to copy. Without targets the page says
-the backups stay on the server. The history lists the backup lines of the activity log.
+restore test, each ok or failed, or "never", with the error to copy. Each target card also shows
+its last problem ("Last problem: 4 h ago · unreachable (backup)", the message on hover and when
+expanded) while it is newer than the target's last success or less than a day old, so a failure
+that a manual backup made good stays visible; it does not change the headline (contract 2.20.0;
+an older core sends none). Without targets the page says the backups stay on the server. The history lists the backup lines of the activity log.
 
 **Back up now** files a `backup_run` request (params `{}`) for root, which starts
 `yukictl backup run` in the background and answers at once. It needs no authenticator code (a
@@ -450,6 +453,31 @@ Titles, bodies and thoughts are written by the model and are shown as plain text
 labels are drawn on the canvas). With no nodes yet the page explains how her mind fills; on a core
 older than contract 2.12.0 it says that it needs yuki-core 0.10.0; without WebGL the List tab still
 works.
+
+## Analysis
+
+The Analysis page (next to Mind) answers "is her inner life healthy?" for a range of local days
+from yuki-core's read-only analysis (`GET /api/v1/analysis`): quick picks Last 7 days (the
+default) and, when a persona epoch is active, This epoch, or two days of your choice; at most 31
+days. The core computes everything; the page lays it out:
+
+- **Warnings** first, one card each with a plain sentence, the days it concerns and the numbers
+  behind it: one topic taking over the research, days when most thoughts faced inward, thoughts
+  repeating each other, web hours left unused while questions were itchy (or every web hour used
+  every day), the inner life at its cap, silent days, promises taking a third of the heartbeats,
+  runs left interrupted. With none, a calm card says nothing stands out.
+- **Numbers and charts:** thoughts (with the inward share), research and discovery runs,
+  repeating thoughts and spend; thoughts and spend per day as bars; a day-by-day table with
+  thoughts outward and inward, thought ticks, research and discovery, web slots against the cap,
+  heartbeats by kind (promise, roam, inner, rest), inner-life spend against its cap and total
+  spend. A day not over yet is marked "so far"; days before the core's bounded logs reach back
+  say so.
+- **Research topics** with their runs and share (about herself marked), **repeating thoughts**
+  with up to five example groups (her own words; private ones carry their label), and the
+  **curiosity** and **promise** counts.
+
+Every text from the core is plain text. On a core without the analysis the page says to update
+yuki-core (contract 2.20.0).
 
 ## Update
 
@@ -643,7 +671,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.19.0)
+contracts/       the yuki-core contract documents this version is built against (2.20.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

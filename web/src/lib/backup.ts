@@ -46,6 +46,17 @@ export const backupStatusSchema = z.object({
           error: z.string().optional(),
         })
         .nullable(),
+      /** The last failed step, kept after later successes (contract 2.20.0; absent before). */
+      lastProblem: z
+        .object({
+          at: z.string(),
+          /** `backup`, `check` or `restore_test`. */
+          step: z.string(),
+          code: z.string(),
+          message: z.string(),
+        })
+        .nullable()
+        .optional(),
     }),
   ),
 });
@@ -177,6 +188,45 @@ export function targetHealth(t: BackupTarget): 'ok' | 'failed' | 'never' {
   const parts = [t.backup, t.check, t.restoreTest].filter((p) => p !== null);
   if (parts.length === 0) return 'never';
   return parts.every((p) => p.ok) ? 'ok' : 'failed';
+}
+
+/** How long a problem stays on its target card after a later success. */
+export const PROBLEM_SHOWN_MS = 24 * 3_600_000;
+
+/** A target's newest successful step (snapshot, check or restore test), in ms, or null. */
+function lastSuccess(t: BackupTarget): number | null {
+  const times = [t.backup, t.check, t.restoreTest]
+    .filter((s) => s?.ok === true)
+    .map((s) => Date.parse(s?.at ?? ''))
+    .filter((x) => Number.isFinite(x));
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+/**
+ * The target's last problem when it is worth showing: newer than its last success, or within the
+ * last 24 hours (a failure that a manual backup made good stays visible for a day). Null otherwise.
+ */
+export function visibleProblem(
+  t: BackupTarget,
+  now: number,
+): NonNullable<BackupTarget['lastProblem']> | null {
+  const p = t.lastProblem;
+  if (p === undefined || p === null) return null;
+  const at = Date.parse(p.at);
+  if (!Number.isFinite(at)) return null;
+  const good = lastSuccess(t);
+  return good === null || at > good || now - at < PROBLEM_SHOWN_MS ? p : null;
+}
+
+const STEP_WORDS: Record<string, string> = {
+  backup: 'backup',
+  check: 'check',
+  restore_test: 'restore test',
+};
+
+/** `Last problem: 4 h ago · unreachable (backup)`. */
+export function problemLine(p: NonNullable<BackupTarget['lastProblem']>, now: number): string {
+  return `Last problem: ${formatRelative(p.at, now)} · ${p.code} (${STEP_WORDS[p.step] ?? p.step})`;
 }
 
 /** The outcomes of a scheduled job that are no failure. */

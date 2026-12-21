@@ -1,4 +1,6 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { TargetCard } from '../src/components/backup-view';
 import {
   BACKUP_WATCH_MAX_MS,
   backupJobLabel,
@@ -12,6 +14,8 @@ import {
   openJobFailures,
   stepMarker,
   backupEntryFailed,
+  problemLine,
+  visibleProblem,
 } from '../src/lib/backup';
 import type { AdminRequest } from '../src/lib/persona';
 
@@ -235,5 +239,70 @@ describe('following a step started from the page', () => {
     expect(stepMarker(status, 'check')).toBe('2026-12-21T09:00:00.000Z');
     expect(stepMarker(status, 'restore-test')).toBeNull();
     expect(stepMarker(undefined, 'check')).toBeNull();
+  });
+});
+
+describe('the last problem of a target', () => {
+  const PNOW = Date.parse('2026-12-20T12:00:00.000Z');
+  const problem = {
+    at: '2026-12-20T08:00:00.000Z',
+    step: 'backup',
+    code: 'unreachable',
+    message: 'dial tcp 100.64.1.2:8000: i/o timeout',
+  };
+  const target = (over: Partial<BackupTarget> = {}): BackupTarget => ({
+    name: 'homelab',
+    backup: { at: '2026-12-20T09:00:00.000Z', ok: true, snapshot: 'abc12345' },
+    check: null,
+    restoreTest: null,
+    lastProblem: problem,
+    ...over,
+  });
+
+  it('shows within 24 hours even after a later success, with the code and the step', () => {
+    const t = target();
+    expect(visibleProblem(t, PNOW)).toEqual(problem);
+    expect(problemLine(problem, PNOW)).toBe('Last problem: 4 h ago · unreachable (backup)');
+    expect(problemLine({ ...problem, step: 'restore_test' }, PNOW)).toBe(
+      'Last problem: 4 h ago · unreachable (restore test)',
+    );
+  });
+
+  it('after a day it shows only while it is newer than the last success', () => {
+    const later = PNOW + 2 * 86_400_000;
+    expect(visibleProblem(target(), later)).toBeNull();
+    const stillFailing = target({ backup: { at: '2026-12-19T09:00:00.000Z', ok: true } });
+    expect(visibleProblem(stillFailing, later)).toEqual(problem);
+    expect(visibleProblem(target({ backup: null }), later)).toEqual(problem);
+  });
+
+  it('is nothing for an older core or a target without problems', () => {
+    expect(visibleProblem(target({ lastProblem: undefined }), PNOW)).toBeNull();
+    expect(visibleProblem(target({ lastProblem: null }), PNOW)).toBeNull();
+    expect(
+      backupStatusSchema.safeParse({
+        lastRunAt: null,
+        local: null,
+        jobs: [],
+        targets: [{ name: 'a', backup: null, check: null, restoreTest: null }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('the card shows the line with the message on hover and expand; the headline stays green', () => {
+    const html = renderToStaticMarkup(<TargetCard target={target()} now={PNOW} />);
+    expect(html).toContain('Last problem: 4 h ago · unreachable (backup)');
+    expect(html).toContain('title="dial tcp 100.64.1.2:8000: i/o timeout"');
+    expect(html).toContain('<details');
+    expect(html).toContain('>ok<');
+    const status = {
+      lastRunAt: '2026-12-20T09:00:00.000Z',
+      local: null,
+      jobs: [],
+      targets: [target()],
+    };
+    expect(backupHeadline(status, PNOW).tone).toBe('ok');
+    const old = renderToStaticMarkup(<TargetCard target={target()} now={PNOW + 3 * 86_400_000} />);
+    expect(old).not.toContain('Last problem');
   });
 });
