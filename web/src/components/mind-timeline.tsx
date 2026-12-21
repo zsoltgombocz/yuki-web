@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { isRouteUnsupported, retryUnlessUnsupported } from '../lib/core-support';
@@ -27,6 +28,7 @@ import {
 } from '../lib/mind-timeline';
 import { createdSchema, isOpenRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
+import { productionIdFromMessage, productionKeys, productionListQuery } from '../lib/productions';
 import { adminRequestQuery, useAdminRequest } from './admin-requests';
 import { TableMessage } from './kit/data-table';
 import { StatusBadge } from './kit/status-badge';
@@ -191,11 +193,14 @@ export function IdeaCard({
   sending,
   onDecide,
   onSelectNode,
+  productionId = null,
 }: {
   idea: MindIdea;
   people: ReadonlyMap<string, string>;
   /** A decision about this idea waits for the server. */
   busy: boolean;
+  /** The production accepting this idea created, when the core has one. */
+  productionId?: string | null;
   /** Which decision is on its way to yuki-web. */
   sending: IdeaDecision | null;
   onDecide: (d: IdeaDecision) => void;
@@ -252,6 +257,14 @@ export function IdeaCard({
               ` · ${String(idea.notes)} progress note${idea.notes === 1 ? '' : 's'}`}
           </dd>
         </div>
+        {productionId !== null && (
+          <div className="flex gap-1">
+            <dt>Production</dt>
+            <dd>
+              <ProductionLink id={productionId} />
+            </dd>
+          </div>
+        )}
       </dl>
       {decisions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -277,6 +290,18 @@ export function IdeaCard({
   );
 }
 
+/** A link to a production on the Productions page. */
+function ProductionLink({ id }: { id: string }) {
+  return (
+    <Link
+      to={`/productions?production=${encodeURIComponent(id)}`}
+      className="text-brand-fg hover:underline"
+    >
+      Open the production
+    </Link>
+  );
+}
+
 /** A decision filed from the Ideas tab. */
 interface FiledIdea {
   ideaId: string;
@@ -297,7 +322,13 @@ function FiledOutcome({ filed, onDismiss }: { filed: FiledIdea; onDismiss: () =>
     void qc.invalidateQueries({ queryKey: mindTimelineKeys.ideas });
     void qc.invalidateQueries({ queryKey: mindTimelineKeys.timeline });
     void qc.invalidateQueries({ queryKey: mindKeys.node(filed.ideaId) });
+    void qc.invalidateQueries({ queryKey: productionKeys.all });
   }, [phase, qc, filed.ideaId]);
+  // Accepting an idea on a core with productions creates one: root's message names it.
+  const createdProduction =
+    request.data?.status === 'applied' && request.data.result !== null
+      ? productionIdFromMessage(request.data.result.message)
+      : null;
   return (
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
@@ -310,6 +341,11 @@ function FiledOutcome({ filed, onDismiss }: { filed: FiledIdea; onDismiss: () =>
             request={request.data}
             aside={<span className="truncate">{filed.title}</span>}
           />
+        )}
+        {createdProduction !== null && (
+          <p className="mt-1 text-[12.5px]">
+            She starts a production for it. <ProductionLink id={createdProduction} />
+          </p>
         )}
       </div>
       {(phase === 'done' || phase === 'refused') && (
@@ -343,6 +379,11 @@ export function MindIdeasPanel({
   const qc = useQueryClient();
   const [filed, setFiled] = useState<FiledIdea[]>([]);
   const list = useQuery(mindIdeasQuery());
+  // The productions accepted ideas created (an older core has none: the link is just left out).
+  const productions = useQuery(productionListQuery());
+  const productionOf = new Map(
+    (productions.data?.items ?? []).map((p) => [p.projectId, p.id] as const),
+  );
   const send = useMutation({
     mutationFn: (v: { ideaId: string; title: string; decision: IdeaDecision }) =>
       postJson(
@@ -372,8 +413,9 @@ export function MindIdeasPanel({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[12.5px] text-muted">
-        Video ideas she came up with. Accepting one makes it a project of hers; nothing is produced
-        automatically.
+        Video ideas she came up with. Accepting one makes it a project of hers and, on a newer core,
+        a production whose script waits for your review on the Productions page; nothing is
+        published automatically.
       </p>
       {send.isError && <ErrorState error={send.error} />}
       {filed.length > 0 && (
@@ -418,6 +460,7 @@ export function MindIdeasPanel({
                 send.mutate({ ideaId: idea.nodeId, title: idea.title, decision });
               }}
               onSelectNode={onSelectNode}
+              productionId={productionOf.get(idea.nodeId) ?? null}
             />
           ))}
         </ul>

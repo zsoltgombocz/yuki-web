@@ -157,6 +157,7 @@ backup and doctor requests, which need no code, show the same status line.
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
 | Mind             | Her mind as a live graph; stream of consciousness; replay; node details; list; timeline; video ideas; export     |
+| Productions      | Her video productions, yours to review first; script with marks, sources and fact check; revisions; approve      |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
 | Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
 | Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
@@ -457,8 +458,10 @@ labelled public or private to the people it belongs to.
   `POST /admin/ideas/decide`, without an authenticator code but with the session, the CSRF token
   and a same-origin request, and audited. While a decision about an idea waits for root, another
   one for it is refused as busy; root answers `unknown_idea` or `idea_failed`, and the outcome
-  stays above the list. Nothing is produced automatically: accepting makes the idea one of her
-  projects. On an older core both tabs say they need yuki-core with contract 2.22.0.
+  stays above the list. Accepting makes the idea one of her projects and, on a core with contract
+  2.23.0, a production whose script you review on the Productions page: the outcome and the card
+  link to it. Nothing is published automatically. On an older core both tabs say they need
+  yuki-core with contract 2.22.0.
 - **Export**: the toolbar's Export button opens a small panel to download what her mind did
   between two local days for analysis (`GET /api/v1/mind/export`, through the proxy like the
   Export page): the graph at the start and at the end, every node's history and itch over time,
@@ -473,6 +476,46 @@ Titles, bodies and thoughts are written by the model and are shown as plain text
 labels are drawn on the canvas). With no nodes yet the page explains how her mind fills; on a core
 older than contract 2.12.0 it says that it needs yuki-core 0.10.0; without WebGL the List tab still
 works.
+
+## Productions
+
+The Productions page (next to Mind) follows the short videos she makes from the video ideas you
+accepted (`GET /api/v1/productions` and `GET /api/v1/productions/{id}`, through the proxy,
+contract 2.23.0). For each one she researches with search and fetch, writes a script package in
+her voice, and the core fact checks and filters it before it waits for you. Nothing is published
+by her: an approved script waits for video production, which does not exist yet.
+
+- **Queue**: grouped by state, **Waiting for you** (script or video review) first with its count,
+  then in progress, failed, approved, and deferred or rejected. Each row shows the title, format,
+  state, revision, cost and when it last changed, and opens the production in a drawer (its own
+  URL: `?production=`). With a target mix in the persona's `formats.yaml`, a small table compares
+  the formats of her last productions with it.
+- **Detail**: title, pitch, state, why it failed, and your last note. The script of the latest
+  revision (or one picked from the list): every narration line with its mark (fact,
+  interpretation, speculation, joke), the ids of its sources (linking to the sources below; an id
+  the package does not have is marked) and, for fact lines, the fact check's verdict and reason,
+  weak and unsupported lines highlighted; the scenes with performance, visual and assets;
+  on-screen text, captions and her notes for your review; the sources with URL, title and note;
+  and the filter hits (categories only) with a warning when a check could not run. **Changes since
+  rev N** shows the line diff against the previous revision. The history lists every state change
+  with who made it, from and to, why and when.
+- **Review**: **Approve** (in script review) freezes the script; **Ask for changes** (in script
+  review, video review or failed) needs a note of at most 2000 characters, which her next
+  revision gets as your instruction; **Reject** (until it is approved, published or rejected)
+  asks to confirm and ends it. Each files a `production_review` request (params
+  `{ id, decision, note? }`) through `POST /admin/productions/review`, without an authenticator
+  code but with the session, the CSRF token and a same-origin request, and audited (the note stays
+  out of the audit line). While a review of a production waits for root, another one for it is
+  refused as busy; root answers `unknown_production`, `production_failed` or `invalid_request`
+  (the state does not allow that decision), and the status line stays above the buttons. Once
+  root answered, the detail and the list are read again.
+
+Every text is the model's or comes from the web and is shown as plain text only; a source URL is
+a link (opening in a new tab, without referrer) only when it is http or https. On an older core
+the page says it needs yuki-core with contract 2.23.0.
+
+The persona's `formats.yaml` (the video formats and the target mix) is an ordinary owner-only
+persona file: edit or create it in the Persona editor like the others.
 
 ## Analysis
 
@@ -691,7 +734,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.22.0)
+contracts/       the yuki-core contract documents this version is built against (2.23.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

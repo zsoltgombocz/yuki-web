@@ -26,6 +26,10 @@ import {
   MEMORY_ID,
   MEMORY_MAX_REV,
   memoryRevertParamsSchema,
+  PRODUCTION_DECISIONS,
+  PRODUCTION_ID,
+  PRODUCTION_NOTE_MAX,
+  productionReviewParamsSchema,
   PROMISE_ID,
   promiseActionParamsSchema,
   personaApplyParamsSchema,
@@ -96,7 +100,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.22.0', () => {
+  it('copies contract 2.23.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -135,8 +139,36 @@ describe('admin contract mirror', () => {
       'idea-decide-params.schema.json',
       'mind-timeline.schema.json',
       'mind-ideas.schema.json',
+      'production-list.schema.json',
+      'production-detail.schema.json',
+      'production-review-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.22.0');
+      expect(load(f)['x-contract-version']).toBe('2.23.0');
+  });
+
+  it('mirrors the production_review action, its params and result codes', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_review');
+    expect(adminRequestSchema.shape.action.safeParse('production_review').success).toBe(true);
+    for (const c of ['unknown_production', 'production_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('production-review-params.schema.json');
+    expectSameShape(params, productionReviewParamsSchema);
+    expect(prop(params, 'id').pattern).toBe(PRODUCTION_ID.source);
+    expect(prop(params, 'decision').enum).toEqual([...PRODUCTION_DECISIONS]);
+    expect(prop(params, 'note').maxLength).toBe(PRODUCTION_NOTE_MAX);
+    const ok = (v: unknown): boolean => productionReviewParamsSchema.safeParse(v).success;
+    expect(ok({ id: 'p_1', decision: 'approve' })).toBe(true);
+    expect(ok({ id: 'p_1', decision: 'reject', note: 'not for us' })).toBe(true);
+    expect(ok({ id: 'p_1', decision: 'changes', note: 'shorter intro' })).toBe(true);
+    // Asking for changes needs a note that says something (root refuses it without one).
+    expect(ok({ id: 'p_1', decision: 'changes' })).toBe(false);
+    expect(ok({ id: 'p_1', decision: 'changes', note: '   ' })).toBe(false);
+    expect(ok({ id: 'p_1', decision: 'changes', note: 'x'.repeat(2001) })).toBe(false);
+    expect(ok({ id: 'p/1', decision: 'approve' })).toBe(false);
+    expect(ok({ id: 'p1', decision: 'publish' })).toBe(false);
+    expect(ok({ id: 'p1', decision: 'approve', totpCode: '1' })).toBe(false);
   });
 
   it('mirrors the idea_decide action, its params and result codes', () => {

@@ -101,6 +101,7 @@ const DONE_LABEL: Record<string, string> = {
   merge_reject: 'Kept both',
   doctor_run: 'Checks done',
   idea_decide: 'Decided',
+  production_review: 'Review recorded',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -124,6 +125,7 @@ const WAITING_LABEL: Record<string, string> = {
   merge_reject: 'keeping both memories',
   doctor_run: 'running the checks',
   idea_decide: 'recording the decision',
+  production_review: 'recording the review',
 };
 
 /** What the owner reads when the memory store refuses to drop a statement of a lesson. */

@@ -48,6 +48,10 @@ import {
 } from '../src/components/mind-view';
 import type { MindEvent, MindNode, MindNodeDetail, Thought } from '../src/lib/mind';
 import { IdeaCard, TimelineEntry } from '../src/components/mind-timeline';
+import { FormatMix, ProductionDetailView, ProductionRow } from '../src/components/productions-view';
+import type { ProductionDetail } from '../src/lib/productions';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '../src/lib/auth';
 import { browserClock } from '../src/lib/clock';
 import { ChangeSummary } from '../src/components/persona-editor';
 import { ActivityList } from '../src/components/activity';
@@ -145,12 +149,14 @@ const ALLOWED_ELEMENTS = new Set([
   'li',
   'line',
   'ol',
+  'option',
   'p',
   'path',
   'polyline',
   'pre',
   'rect',
   'section',
+  'select',
   'span',
   'strong',
   'summary',
@@ -2001,5 +2007,117 @@ describe('untrusted content is rendered inert', () => {
   it('labels the rationale as the model’s own unverified explanation', () => {
     const html = render(<TraceView trace={trace()} />);
     expect(html).toContain('not verified');
+  });
+});
+
+describe('untrusted productions', () => {
+  const SCRIPT = '<script>alert(1)</script>';
+  const production = (): ProductionDetail => ({
+    production: {
+      id: 'p_evil',
+      projectId: SCRIPT,
+      title: SCRIPT,
+      pitch: `${SCRIPT} <img src=x onerror=alert(1)>`,
+      format: SCRIPT,
+      state: 'script_review',
+      revision: 2,
+      approvedRevision: null,
+      failure: SCRIPT,
+      costUsd: 0.01,
+      createdAt: '2026-12-20T10:00:00.000Z',
+      updatedAt: '2026-12-21T10:00:00.000Z',
+      note: SCRIPT,
+      research: SCRIPT,
+      sources: [
+        { id: SCRIPT, url: 'javascript:alert(1)', title: SCRIPT, accessedAt: null, note: SCRIPT },
+      ],
+      origin: { x: SCRIPT },
+    },
+    revisions: [1, 2].map((n) => ({
+      revision: n,
+      createdAt: '2026-12-21T10:00:00.000Z',
+      runId: `01J${SCRIPT}`,
+      package: {
+        workingTitle: SCRIPT,
+        format: SCRIPT,
+        coreIdea: SCRIPT,
+        takeaway: SCRIPT,
+        lines: [
+          { text: `${SCRIPT} line ${String(n)}`, mark: 'fact', sources: [SCRIPT, 'javascript:x'] },
+          { text: '<a href="javascript:alert(1)">click</a>', mark: SCRIPT, sources: [] },
+        ],
+        scenes: [
+          { lines: [0], performance: SCRIPT, visual: SCRIPT, assets: [SCRIPT], seconds: null },
+        ],
+        targetSeconds: null,
+        onScreenText: [SCRIPT],
+        captions: SCRIPT,
+        sources: [
+          {
+            id: SCRIPT,
+            url: 'javascript:alert(document.cookie)',
+            title: SCRIPT,
+            accessedAt: null,
+            note: SCRIPT,
+          },
+          {
+            id: 'data',
+            url: 'data:text/html,<script>x</script>',
+            title: '',
+            accessedAt: null,
+            note: '',
+          },
+        ],
+        reviewNotes: SCRIPT,
+      },
+      check: { lines: [{ line: 0, verdict: SCRIPT, reason: SCRIPT }] },
+      filter: { ok: false, hits: [{ layer: SCRIPT, category: SCRIPT }], unchecked: true },
+    })),
+    events: [
+      {
+        id: 1,
+        ts: '2026-12-21T10:00:00.000Z',
+        actor: SCRIPT,
+        from: SCRIPT,
+        to: SCRIPT,
+        reason: SCRIPT,
+        runId: `01J${SCRIPT}`,
+      },
+    ],
+  });
+
+  it('renders a hostile production as text, with javascript: sources as text, never links', () => {
+    const d = production();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <MemoryRouter>
+            <ProductionDetailView
+              production={d.production}
+              revisions={d.revisions}
+              events={d.events}
+            />
+            <ul>
+              <ProductionRow
+                item={d.production}
+                now={0}
+                selected={false}
+                onOpen={() => undefined}
+              />
+            </ul>
+            <FormatMix formatMix={{ [SCRIPT]: 1 }} targetMix={{ [SCRIPT]: 0.5 }} />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    expectInert(html);
+    expect(html).not.toContain('<script');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toMatch(/href="javascript:/i);
+    expect(html).not.toMatch(/href="data:/i);
+    expect(html).toContain('javascript:alert(document.cookie)');
+    expect(html).toContain('&lt;a href=&quot;javascript:alert(1)&quot;&gt;click&lt;/a&gt;');
+    // Run links and source anchors carry the id encoded, never raw markup.
+    expect(html).toContain('href="/runs/01J%3Cscript%3Ealert(1)%3C%2Fscript%3E"');
   });
 });

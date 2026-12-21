@@ -141,6 +141,12 @@ export const IconAnalysis = (p: IconProps) => (
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
   </Svg>
 );
+export const IconProductions = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="13" height="14" rx="2" />
+    <path d="M16 10l5-3v10l-5-3" />
+  </Svg>
+);
 export const IconMind = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="6" cy="7" r="2" />

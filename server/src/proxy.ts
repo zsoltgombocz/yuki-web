@@ -50,6 +50,8 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/mind/export', kind: 'download' },
   { template: '/api/v1/mind/timeline', kind: 'json' },
   { template: '/api/v1/mind/ideas', kind: 'json' },
+  { template: '/api/v1/productions', kind: 'json' },
+  { template: '/api/v1/productions/{id}', kind: 'json' },
   { template: '/api/v1/memories', kind: 'json' },
   { template: '/api/v1/memories/{id}', kind: 'json' },
   { template: '/api/v1/people', kind: 'json' },

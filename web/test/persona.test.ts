@@ -46,9 +46,12 @@ describe('unifiedDiff', () => {
 });
 
 describe('file names', () => {
-  it.each(['notes.md', 'rules.yaml', 'a.yml', 'Bio_2-x.v1.md'])('accepts %s', (n) => {
-    expect(fileNameProblem(n, [])).toBeNull();
-  });
+  it.each(['notes.md', 'rules.yaml', 'formats.yaml', 'a.yml', 'Bio_2-x.v1.md'])(
+    'accepts %s',
+    (n) => {
+      expect(fileNameProblem(n, [])).toBeNull();
+    },
+  );
   it.each(['', '../x.md', 'sub/x.md', '.x.md', 'x.txt', 'x.md ', '-x.md'])('refuses %j', (n) => {
     expect(fileNameProblem(n, [])).not.toBeNull();
   });

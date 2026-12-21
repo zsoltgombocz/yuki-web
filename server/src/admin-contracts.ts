@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.22.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.23.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -11,7 +11,8 @@ import { z } from 'zod';
  * `memory-revert-params.schema.json` (`memory_revert`), and `config-apply-params.schema.json`,
  * `config-rollback-params.schema.json` and `config-history.schema.json` (the config editor), and
  * `merge-action-params.schema.json` (`merge_apply` / `merge_reject`) and the `doctor_run` action
- * (its params are exactly `{}`), and `idea-decide-params.schema.json` (`idea_decide`). A test
+ * (its params are exactly `{}`), `idea-decide-params.schema.json` (`idea_decide`), and
+ * `production-review-params.schema.json` (`production_review`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -39,6 +40,10 @@ export const MEMORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const MERGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A video idea's node id as `idea_decide` takes it. */
 export const IDEA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A production id as `production_review` takes it. */
+export const PRODUCTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The longest note of a `production_review`. */
+export const PRODUCTION_NOTE_MAX = 2000;
 /** Config history version ids, e.g. `20261215T143005Z-1a2b3c`. */
 export const CONFIG_HISTORY_ID = /^\d{8}T\d{6}Z-[0-9a-f]{6}$/;
 /** Most changes in one `config_apply`. */
@@ -122,6 +127,7 @@ export const adminActionSchema = z.enum([
   'merge_reject',
   'doctor_run',
   'idea_decide',
+  'production_review',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -168,6 +174,8 @@ export const adminResultCodeSchema = z.enum([
   'merge_failed',
   'unknown_idea',
   'idea_failed',
+  'unknown_production',
+  'production_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -439,3 +447,25 @@ export const ideaDecideParamsSchema = z.strictObject({
   decision: z.enum(IDEA_DECISIONS),
 });
 export type IdeaDecideParams = z.infer<typeof ideaDecideParamsSchema>;
+
+/** What the owner decides about a production's script in review. */
+export const PRODUCTION_DECISIONS = ['approve', 'changes', 'reject'] as const;
+
+/**
+ * `production_review` params: the production's id, the owner's decision and an optional note.
+ * Approving freezes the revision in review, asking for changes sends the note back to her for the
+ * next revision (so `changes` needs a note that is not blank; root refuses it without one), and
+ * rejecting ends the production. Root answers `unknown_production` when there is no such
+ * production, `production_failed` when the productions store refuses it, and `invalid_request`
+ * for a decision the production's state does not allow. It does not restart the daemon.
+ */
+export const productionReviewParamsSchema = z
+  .strictObject({
+    id: z.string().regex(PRODUCTION_ID),
+    decision: z.enum(PRODUCTION_DECISIONS),
+    note: z.string().max(PRODUCTION_NOTE_MAX).optional(),
+  })
+  .refine((p) => p.decision !== 'changes' || (p.note !== undefined && p.note.trim() !== ''), {
+    error: 'asking for changes needs a note',
+  });
+export type ProductionReviewParams = z.infer<typeof productionReviewParamsSchema>;

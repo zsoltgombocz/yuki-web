@@ -11,6 +11,7 @@ import {
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
   mergeActionParamsSchema,
+  productionReviewParamsSchema,
   personaApplyParamsSchema,
   personaEpochNewParamsSchema,
   personaEpochRevertParamsSchema,
@@ -89,6 +90,13 @@ const IDEA_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const IDEAS_NOT_CONFIGURED_MESSAGE =
   'Deciding video ideas from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A production review without a result older than this no longer blocks another for the same production. */
+const PRODUCTION_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The production endpoint's answer when the admin directory is not configured. */
+export const PRODUCTIONS_NOT_CONFIGURED_MESSAGE =
+  'Reviewing productions from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** A `doctor_run` request without a result older than this no longer blocks a new one (root expires it). */
 const DOCTOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -140,8 +148,9 @@ export interface AdminRoutesDeps {
  * rollback requests (TOTP step-up; every one restarts the daemon) and its history, applying or
  * rejecting a merge proposal (no step-up: an applied merge is a new revision of the kept memory
  * and can be reverted from its history), deciding one of her video ideas (no step-up: nothing is
- * produced automatically, and a deferred idea stays open), running the doctor (no step-up: it
- * only reads), and the request status. The
+ * produced automatically, and a deferred idea stays open), reviewing a production's script (no
+ * step-up: nothing is published by her, and approving only freezes the script), running the
+ * doctor (no step-up: it only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
  */
@@ -908,6 +917,81 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The production id of a stored `production_review` request (its params are JSON text). */
+  const productionIdOf = (params: string): string | null => {
+    try {
+      const parsed = productionReviewParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name a production.
+      return null;
+    }
+  };
+
+  /** Whether a review of this production is still waiting for root. */
+  const productionWaiting = async (id: string): Promise<boolean> => {
+    for (const r of requests.listByAction('production_review', 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > PRODUCTION_BUSY_MAX_AGE_MS) continue;
+      if (productionIdOf(r.params) !== id) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  const productions = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/productions/review') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', PRODUCTIONS_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = productionReviewParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'production_review', '(invalid_params)');
+      sendError(
+        res,
+        400,
+        'invalid_params',
+        'A production review takes exactly { id, decision: approve | changes | reject, note? } (changes needs a note, at most 2000 characters).',
+      );
+      return true;
+    }
+    if (await productionWaiting(parsed.data.id)) {
+      auditRefused(meta, 'production_review', `(busy) ${parsed.data.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A review of this production is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    // Reviewing publishes nothing (approving freezes the script, asking for changes sends it back
+    // to her, rejecting ends it), so no step-up, like an idea decision; the session, CSRF token
+    // and same-origin checks still apply. The note stays out of the audit line.
+    insertRequest(
+      res,
+      meta,
+      'production_review',
+      parsed.data,
+      `${parsed.data.decision} ${parsed.data.id}`,
+    );
+    return true;
+  };
+
   /** Whether a doctor run is still waiting for root. */
   const doctorWaiting = async (): Promise<boolean> => {
     for (const r of requests.listByAction('doctor_run', 5)) {
@@ -1328,6 +1412,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await config(req, res, route, meta)) return;
       if (await merges(req, res, route, meta)) return;
       if (await ideas(req, res, route, meta)) return;
+      if (await productions(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
@@ -1378,6 +1463,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/merges/apply' ||
         p === '/admin/merges/reject' ||
         p === '/admin/ideas/decide' ||
+        p === '/admin/productions/review' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||

@@ -289,14 +289,14 @@ describe('ideas rendering', () => {
     expect(html).not.toContain('progress note');
   });
 
-  it('notes that nothing is produced automatically, and explains an empty list', () => {
+  it('notes that nothing is published automatically, and explains an empty list', () => {
     const qc = client();
     qc.setQueryData(mindTimelineKeys.ideas, { items: [] });
     const html = renderStatic(
       <MindIdeasPanel people={PEOPLE} onSelectNode={() => undefined} />,
       qc,
     );
-    expect(html).toContain('nothing is produced automatically');
+    expect(html).toContain('nothing is published automatically');
     expect(html).toContain('No video ideas yet');
   });
 

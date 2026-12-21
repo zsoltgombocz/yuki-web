@@ -49,6 +49,7 @@ const ACTION_LABEL: Record<string, string> = {
   merge_reject: 'Merge declined',
   doctor_run: 'Doctor run',
   idea_decide: 'Video idea decided',
+  production_review: 'Production reviewed',
 };
 
 /** A readable name for an admin action. */
@@ -102,7 +103,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                         ? 'Waiting for the server to revert the memory (usually within seconds).'
                         : request.action === 'merge_apply' || request.action === 'merge_reject'
                           ? 'Waiting for the server to update the memories (usually within seconds).'
-                          : request.action === 'idea_decide'
+                          : request.action === 'idea_decide' ||
+                              request.action === 'production_review'
                             ? 'Waiting for the server to record the decision (usually within seconds).'
                             : request.action === 'doctor_run'
                               ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
@@ -133,6 +135,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'memory_revert' &&
             !r.action.startsWith('merge_') &&
             r.action !== 'idea_decide' &&
+            r.action !== 'production_review' &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
               <>

@@ -14,6 +14,22 @@ import {
   mindTimelineItemSchema,
   mindTimelinePageSchema,
 } from '../src/lib/mind-timeline';
+import {
+  EVENT_ACTORS,
+  FACT_VERDICTS,
+  LINE_MARKS,
+  PRODUCTION_STATES,
+  productionDetailSchema,
+  productionEventSchema,
+  productionListSchema,
+  productionRevisionSchema,
+  productionSchema,
+  productionSourceSchema,
+  productionSummarySchema,
+  scriptLineSchema,
+  scriptPackageSchema,
+  scriptSceneSchema,
+} from '../src/lib/productions';
 import { configHistorySchema, configViewSchema } from '../src/lib/settings';
 import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
 import {
@@ -54,7 +70,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.22.0 with the closed promise, mind export, analysis, timeline and ideas documents', () => {
+  it('copies contract 2.23.0 with the closed promise, mind export, analysis, timeline, ideas and production documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -69,8 +85,53 @@ describe('read contract mirror', () => {
       'backup-status.schema.json',
       'mind-timeline.schema.json',
       'mind-ideas.schema.json',
+      'production-list.schema.json',
+      'production-detail.schema.json',
+      'production-review-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.22.0');
+      expect(load(f)['x-contract-version']).toBe('2.23.0');
+  });
+
+  it('reads every key of the production list and detail', () => {
+    const listDoc = load('production-list.schema.json');
+    expect(keysOf(listDoc)).toEqual(zodKeys(productionListSchema));
+    const item = prop(listDoc, 'items').items;
+    expect(keysOf(item ?? {})).toEqual(zodKeys(productionSummarySchema));
+    expect(prop(item, 'state').enum).toEqual([...PRODUCTION_STATES]);
+
+    const detailDoc = load('production-detail.schema.json');
+    expect(keysOf(detailDoc)).toEqual(zodKeys(productionDetailSchema));
+    const production = prop(detailDoc, 'production');
+    expect(keysOf(production)).toEqual(zodKeys(productionSchema));
+    expect(keysOf(prop(production, 'sources').items ?? {})).toEqual(
+      zodKeys(productionSourceSchema),
+    );
+    const rev = prop(detailDoc, 'revisions').items;
+    expect(keysOf(rev ?? {})).toEqual(zodKeys(productionRevisionSchema));
+    const pkg = prop(rev, 'package');
+    expect(keysOf(pkg)).toEqual(zodKeys(scriptPackageSchema));
+    const line = prop(pkg, 'lines').items;
+    expect(keysOf(line ?? {})).toEqual(zodKeys(scriptLineSchema));
+    expect(prop(line, 'mark').enum).toEqual([...LINE_MARKS]);
+    expect(keysOf(prop(pkg, 'scenes').items ?? {})).toEqual(zodKeys(scriptSceneSchema));
+    const event = prop(detailDoc, 'events').items;
+    expect(keysOf(event ?? {})).toEqual(zodKeys(productionEventSchema));
+    expect(prop(event, 'actor').enum).toEqual([...EVENT_ACTORS]);
+    expect(prop(event, 'to').enum).toEqual([...PRODUCTION_STATES]);
+    // check and filter are anyOf [object, null]: read their object branch.
+    const anyOfObject = (n: Node): Node | undefined =>
+      (n as { anyOf?: Node[] }).anyOf?.find((b) => b.type === 'object');
+    const check = anyOfObject(prop(rev, 'check'));
+    const checkLine = prop(check, 'lines').items;
+    expect(keysOf(checkLine ?? {})).toEqual(['line', 'reason', 'verdict']);
+    expect(prop(checkLine, 'verdict').enum).toEqual([...FACT_VERDICTS]);
+    const filter = anyOfObject(prop(rev, 'filter'));
+    expect(keysOf(filter ?? {})).toEqual(['hits', 'ok', 'unchecked']);
+    expect(keysOf(prop(filter, 'hits').items ?? {})).toEqual(['category', 'layer']);
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_review');
+    expect(prop(load('admin-result.schema.json'), 'code').enum).toEqual(
+      expect.arrayContaining(['unknown_production', 'production_failed']),
+    );
   });
 
   it('reads every key of the mind timeline and the video ideas', () => {

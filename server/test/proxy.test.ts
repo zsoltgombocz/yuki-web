@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.22.0');
+    expect(openapi.info.version).toBe('2.23.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -73,6 +73,12 @@ describe('proxy allowlist', () => {
     expect(matchProxyRoute('/api/v1/mind/timeline')?.template).toBe('/api/v1/mind/timeline');
     expect(matchProxyRoute('/api/v1/mind/ideas')?.template).toBe('/api/v1/mind/ideas');
     expect(matchProxyRoute('/api/v1/mind/ideas/n1')).toBeNull();
+    expect(matchProxyRoute('/api/v1/productions')?.template).toBe('/api/v1/productions');
+    expect(matchProxyRoute('/api/v1/productions/01JPROD1')?.template).toBe(
+      '/api/v1/productions/{id}',
+    );
+    expect(matchProxyRoute('/api/v1/productions/01JPROD1/review')).toBeNull();
+    expect(matchProxyRoute('/api/v1/productions/..%2Fetc')).toBeNull();
     expect(matchProxyRoute('/api/v1/analysis')?.template).toBe('/api/v1/analysis');
     expect(matchProxyRoute('/api/v1/analysis/x')).toBeNull();
   });
@@ -223,6 +229,8 @@ describe('proxy forwarding', () => {
     '/api/v1/merges?status=all&limit=100',
     '/api/v1/mind/timeline?before=2026-12-21T10:00:00.000Z&limit=50',
     '/api/v1/mind/ideas',
+    '/api/v1/productions',
+    '/api/v1/productions/01JPROD1',
   ])('proxies %s with its query and passes the 404 of an older core through', async (path) => {
     h.setUpstream(() => Response.json({ ok: true }));
     const r = await req(h.port, 'GET', path, { headers: { cookie } });

@@ -200,10 +200,11 @@ describe('analysis helpers', () => {
     });
   });
 
-  it('is a page of the navigation, next to Mind', () => {
+  it('is a page of the navigation, after Mind and Productions', () => {
     const pages = navPages().map((p) => p.to);
     expect(pages).toContain('/analysis');
-    expect(pages.indexOf('/analysis')).toBe(pages.indexOf('/mind') + 1);
+    expect(pages.indexOf('/productions')).toBe(pages.indexOf('/mind') + 1);
+    expect(pages.indexOf('/analysis')).toBe(pages.indexOf('/productions') + 1);
   });
 });
 
