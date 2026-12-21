@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Added
 
 - The Analysis page (next to Mind): is her inner life healthy? For the last 7 days, this persona epoch or two days of your choice (at most 31), the core's read-only analysis (`GET /api/v1/analysis`, through the proxy): warnings first as cards with their numbers (a topic taking over research, inward days, repeating thoughts, web hours unused or all used, the inner-life cap, silent days, promise-heavy heartbeats, interrupted runs), then thoughts and spend per day, a day-by-day table (thoughts outward and inward, ticks, research and discovery, web slots, heartbeats by kind, inner life against its cap, spend), research topics, example groups of repeating thoughts, and the curiosity and promise counts. An older core gets a note to update yuki-core.
@@ -532,7 +534,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.10.1...v0.10.2
