@@ -26,7 +26,7 @@ import {
   type ConfigDraft,
   type ConfigVersion,
   type ConfigView,
-  type DraftValue,
+  type DraftEntry,
   type ReviewLine,
 } from '../lib/settings';
 import { useConfigView } from '../lib/settings-queries';
@@ -110,8 +110,9 @@ export function ReviewTable({ lines }: { lines: readonly ReviewLine[] }) {
           </tr>
         </thead>
         <tbody>
-          {lines.map((l) => (
-            <tr key={l.key}>
+          {/* A removed list entry and a new one can share an index: the position keeps keys apart. */}
+          {lines.map((l, i) => (
+            <tr key={`${String(i)}-${l.key}`}>
               <td className="font-mono text-xs break-all">{l.key}</td>
               <td className="font-mono text-xs break-all text-bad-fg">{l.before}</td>
               <td className="font-mono text-xs break-all text-ok-fg">
@@ -262,7 +263,7 @@ export function SettingsPage() {
   const startEdit = (): void => {
     if (started === null && live !== undefined) setStarted(live);
   };
-  const onChange = (key: string, v: DraftValue): void => {
+  const onChange = (key: string, v: DraftEntry): void => {
     startEdit();
     setDraft((d) => ({ ...d, [key]: v }));
   };
@@ -526,6 +527,19 @@ export function SettingsPage() {
                     {reviewing && formCount > 0 && (
                       <section className="flex flex-col gap-3" aria-label="Review">
                         <ReviewTable lines={review.lines} />
+                        {review.rules.length > 0 && (
+                          <ul
+                            role="alert"
+                            className="list-disc pl-5 text-[12.5px] text-bad-fg"
+                            aria-label="Rules the edits break"
+                          >
+                            {review.rules.map((r) => (
+                              <li key={r.key}>
+                                <span className="font-mono text-xs">{r.key}</span>: {r.problem}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {tooMany && (
                           <p className="text-[12.5px] text-bad-fg" role="alert">
                             At most {CONFIG_MAX_CHANGES} keys per change.
@@ -631,8 +645,8 @@ export function SettingsPage() {
             <p>Install the whole file as edited in the YAML tab.</p>
           ) : (
             <ul className="flex flex-col gap-0.5">
-              {review.lines.map((l) => (
-                <li key={l.key} className="font-mono text-xs break-all">
+              {review.lines.map((l, i) => (
+                <li key={`${String(i)}-${l.key}`} className="font-mono text-xs break-all">
                   {l.key}: {l.before} → {l.after}
                 </li>
               ))}

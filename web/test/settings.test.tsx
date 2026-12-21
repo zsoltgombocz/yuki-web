@@ -15,8 +15,12 @@ import {
   groupSections,
   isFieldChanged,
   isReadOnlyKey,
+  listDraftOf,
+  listText,
   matchesSearch,
+  orderedItems,
   parseFieldInput,
+  ruleProblems,
   type ConfigField,
   type ConfigView,
 } from '../src/lib/settings';
@@ -689,15 +693,15 @@ describe('the DM policy and the content filter profiles', () => {
     return found;
   };
 
-  it('walks into discord.dm and keeps the lists and the profiles map as JSON fields', () => {
+  it('walks into discord.dm, makes its lists one-per-line fields and keeps the profiles map as JSON', () => {
     expect(fields.map((x) => [x.key, x.kind])).toEqual([
       ['discord.token_env', 'string'],
       ['discord.dm.allowed', 'enum'],
-      ['discord.dm.allowlist', 'json'],
+      ['discord.dm.allowlist', 'list'],
       ['discord.dm.redirect_channel_id', 'string'],
-      ['discord.dm.redirect_lines', 'json'],
+      ['discord.dm.redirect_lines', 'list'],
       ['content_filter.blocklist_file', 'string'],
-      ['content_filter.deflections', 'json'],
+      ['content_filter.deflections', 'list'],
       ['content_filter.profiles', 'json'],
     ]);
     expect(f('discord.dm.allowed')).toMatchObject({
@@ -759,5 +763,624 @@ describe('the DM policy and the content filter profiles', () => {
         <ConfigProblems view={{ problems: [], deprecations: view.deprecations }} />,
       ),
     ).toContain('discord.allowed_users');
+  });
+});
+
+describe('the DM lists, presence, the meaning check and the channels', () => {
+  /** The blocks as the core's schema sends them (zod's JSON Schema, input side). */
+  const SNOWFLAKE = { type: 'string', pattern: '^\\d{5,25}$' };
+  const PERSON = { type: 'string', pattern: '^[a-z]+:[^\\s:]+$' };
+  const int = (def: number, lo: number, hi: number, exclusive = false) => ({
+    default: def,
+    type: 'integer',
+    ...(exclusive ? { exclusiveMinimum: lo } : { minimum: lo }),
+    maximum: hi,
+  });
+  const CHANNEL = {
+    type: 'object',
+    properties: {
+      id: SNOWFLAKE,
+      name: { type: 'string', minLength: 1, maxLength: 60 },
+      visibility: { default: 'public', type: 'string', enum: ['public', 'private'] },
+      audience: { type: 'array', items: PERSON },
+      require_mention: { default: true, type: 'boolean' },
+      conversation: {
+        default: {},
+        type: 'object',
+        properties: {
+          mode: { default: 'addressed', type: 'string', enum: ['addressed', 'group'] },
+          aliases: {
+            default: [],
+            maxItems: 10,
+            type: 'array',
+            items: { type: 'string', minLength: 2, maxLength: 40 },
+          },
+          active_window_minutes: int(15, 0, 240, true),
+          min_gap_seconds: int(45, 0, 3600),
+          max_turns_per_10min: int(4, 0, 30, true),
+          lull_after_seconds: int(120, 0, 3600),
+          fairness_last_turns: int(3, 0, 10, true),
+        },
+        additionalProperties: false,
+      },
+      proactive: {
+        default: {},
+        type: 'object',
+        properties: {
+          enabled: { default: false, type: 'boolean' },
+          after_silence_minutes: int(120, 0, 10080, true),
+          min_gap_minutes: int(180, 0, 10080),
+          max_per_day: int(3, 0, 48),
+          probability: { default: 0.3, type: 'number', minimum: 0, maximum: 1 },
+          continuation_after_minutes: {
+            default: 45,
+            anyOf: [{ type: 'integer', exclusiveMinimum: 0, maximum: 1440 }, { type: 'null' }],
+          },
+        },
+        additionalProperties: false,
+      },
+      persona_mode: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,30}$' },
+    },
+    required: ['id'],
+    additionalProperties: false,
+  };
+  const schema = {
+    type: 'object',
+    properties: {
+      discord: {
+        type: 'object',
+        properties: {
+          enabled: { default: true, type: 'boolean' },
+          token_env: { type: 'string' },
+          dm: {
+            default: {},
+            type: 'object',
+            properties: {
+              allowed: {
+                default: 'owner_only',
+                type: 'string',
+                enum: ['owner_only', 'allowlist', 'everyone'],
+              },
+              allowlist: { default: [], type: 'array', items: SNOWFLAKE },
+              redirect_channel_id: SNOWFLAKE,
+              redirect_lines: {
+                default: ["I don't chat in DMs, sorry! Find me on the server instead."],
+                minItems: 1,
+                maxItems: 20,
+                type: 'array',
+                items: { type: 'string', minLength: 1, maxLength: 300 },
+              },
+            },
+            additionalProperties: false,
+          },
+          channels: { default: [], type: 'array', items: CHANNEL },
+          presence: {
+            default: {},
+            type: 'object',
+            properties: {
+              enabled: { default: false, type: 'boolean' },
+              remember: {
+                default: {},
+                type: 'object',
+                properties: {
+                  enabled: { default: true, type: 'boolean' },
+                  min_messages: int(20, 0, 9007199254740991),
+                  keep_days: int(30, 0, 365, true),
+                  fact_after_days: int(3, 0, 30, true),
+                },
+                additionalProperties: false,
+              },
+            },
+            additionalProperties: false,
+          },
+        },
+        required: ['token_env'],
+        additionalProperties: false,
+      },
+      output_guard: {
+        default: {},
+        type: 'object',
+        properties: {
+          ngram: { default: true, type: 'boolean' },
+          semantic: {
+            default: {},
+            type: 'object',
+            properties: {
+              enabled: { default: true, type: 'boolean' },
+              threshold: { default: 0.82, type: 'number', minimum: 0.5, maximum: 1 },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+      },
+      slowloop: {
+        type: 'object',
+        properties: {
+          targets: {
+            default: [],
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { name: { type: 'string' }, password_env: { type: 'string' } },
+              required: ['name'],
+              additionalProperties: false,
+            },
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+    required: ['discord'],
+    additionalProperties: false,
+  };
+  const conversation = {
+    mode: 'addressed',
+    aliases: [],
+    active_window_minutes: 15,
+    min_gap_seconds: 45,
+    max_turns_per_10min: 4,
+    lull_after_seconds: 120,
+    fairness_last_turns: 3,
+  };
+  const proactive = {
+    enabled: false,
+    after_silence_minutes: 120,
+    min_gap_minutes: 180,
+    max_per_day: 3,
+    probability: 0.3,
+    continuation_after_minutes: 45,
+  };
+  /** The parsed config with defaults, as the core sends it. */
+  const config = {
+    discord: {
+      enabled: true,
+      token_env: 'DISCORD_TOKEN',
+      dm: {
+        allowed: 'allowlist',
+        allowlist: ['1000000000000000021'],
+        redirect_lines: ['See you on the server!'],
+      },
+      channels: [
+        {
+          id: '1000000000000000011',
+          name: 'general',
+          visibility: 'public',
+          require_mention: true,
+          conversation,
+          proactive,
+        },
+        {
+          id: '1000000000000000012',
+          name: 'inner-circle',
+          visibility: 'private',
+          audience: ['discord:1000000000000000021', 'discord:1000000000000000022'],
+          require_mention: false,
+          conversation: { ...conversation, mode: 'group', aliases: ['yu'] },
+          proactive,
+        },
+      ],
+      presence: {
+        enabled: false,
+        remember: { enabled: true, min_messages: 20, keep_days: 30, fact_after_days: 3 },
+      },
+    },
+    output_guard: { ngram: true, semantic: { enabled: true, threshold: 0.82 } },
+    slowloop: { targets: [] },
+  };
+  const view: ConfigView = configViewSchema.parse({
+    file: '/etc/yuki/config.yaml',
+    text: '',
+    base: 'c'.repeat(64),
+    config,
+    problems: [],
+    deprecations: [],
+    schema,
+    descriptions: {
+      'discord.channels': 'Channels she reads and answers in.',
+      'discord.channels.conversation.mode': 'addressed | group',
+      'discord.channels.proactive.enabled':
+        'Whether she may start a conversation here on her own (off by default).',
+    },
+    readOnly: READ_ONLY,
+    env: [],
+  });
+  const fields = flattenSchema(view);
+  const f = (key: string): ConfigField => {
+    const found = fields.find((x) => x.key === key);
+    if (found === undefined) throw new Error(`no field ${key}`);
+    return found;
+  };
+  const channels = f('discord.channels');
+  const item = (key: string): ConfigField => {
+    const found = channels.itemFields?.find((x) => x.key === key);
+    if (found === undefined) throw new Error(`no entry field ${key}`);
+    return found;
+  };
+  const keep = (origin: number, values: Record<string, string | boolean> = {}) => ({
+    origin,
+    values,
+  });
+  const added = (values: Record<string, string | boolean>) => ({ origin: null, values });
+
+  it('makes presence and the meaning check plain fields with their bounds', () => {
+    expect(fields.map((x) => [x.key, x.kind])).toEqual([
+      ['discord.enabled', 'boolean'],
+      ['discord.token_env', 'string'],
+      ['discord.dm.allowed', 'enum'],
+      ['discord.dm.allowlist', 'list'],
+      ['discord.dm.redirect_channel_id', 'string'],
+      ['discord.dm.redirect_lines', 'list'],
+      ['discord.channels', 'objects'],
+      ['discord.presence.enabled', 'boolean'],
+      ['discord.presence.remember.enabled', 'boolean'],
+      ['discord.presence.remember.min_messages', 'integer'],
+      ['discord.presence.remember.keep_days', 'integer'],
+      ['discord.presence.remember.fact_after_days', 'integer'],
+      ['output_guard.ngram', 'boolean'],
+      ['output_guard.semantic.enabled', 'boolean'],
+      ['output_guard.semantic.threshold', 'number'],
+      // An entry that names an environment variable stays JSON (secrets stay on the server).
+      ['slowloop.targets', 'json'],
+    ]);
+    expect(f('output_guard.semantic.threshold')).toMatchObject({ min: 0.5, max: 1 });
+    expect(f('discord.presence.remember.keep_days')).toMatchObject({
+      min: 0,
+      minExclusive: true,
+      max: 365,
+    });
+    const r = buildChanges(
+      fields,
+      {
+        'output_guard.semantic.threshold': '0.9',
+        'discord.presence.enabled': true,
+        'discord.presence.remember.keep_days': '14',
+      },
+      config,
+    );
+    expect(r.changes).toEqual([
+      { path: ['discord', 'presence', 'enabled'], value: true },
+      { path: ['discord', 'presence', 'remember', 'keep_days'], value: 14 },
+      { path: ['output_guard', 'semantic', 'threshold'], value: 0.9 },
+    ]);
+    expect(parseFieldInput(f('output_guard.semantic.threshold'), '0.4')).toEqual({
+      ok: false,
+      problem: 'must be at least 0.5',
+    });
+  });
+
+  it('edits the DM allowlist and redirect lines one per line, sent as the whole list', () => {
+    expect(f('discord.dm.allowlist')).toMatchObject({ item: { pattern: '^\\d{5,25}$' } });
+    expect(f('discord.dm.redirect_lines')).toMatchObject({
+      minItems: 1,
+      maxItems: 20,
+      item: { minLength: 1, maxLength: 300 },
+    });
+    const r = buildChanges(
+      fields,
+      {
+        'discord.dm.allowlist': '1000000000000000021\n\n  1000000000000000022  \n',
+        'discord.dm.redirect_lines': 'See you on the server!\nCome say hi in #general.',
+      },
+      config,
+    );
+    expect(r.problems).toEqual([]);
+    expect(r.changes).toEqual([
+      {
+        path: ['discord', 'dm', 'allowlist'],
+        value: ['1000000000000000021', '1000000000000000022'],
+      },
+      {
+        path: ['discord', 'dm', 'redirect_lines'],
+        value: ['See you on the server!', 'Come say hi in #general.'],
+      },
+    ]);
+    // The same lines as loaded are no change.
+    expect(
+      isFieldChanged(
+        f('discord.dm.allowlist'),
+        { 'discord.dm.allowlist': '1000000000000000021' },
+        config,
+      ),
+    ).toBe(false);
+    // An empty allowlist is a valid empty list.
+    expect(parseFieldInput(f('discord.dm.allowlist'), '')).toEqual({
+      ok: true,
+      remove: false,
+      value: [],
+    });
+  });
+
+  it('checks each line, and how many there are', () => {
+    expect(parseFieldInput(f('discord.dm.allowlist'), '1000000000000000021\nMorgan')).toEqual({
+      ok: false,
+      problem: 'line 2: not in the expected form (^\\d{5,25}$)',
+    });
+    expect(parseFieldInput(f('discord.dm.redirect_lines'), '  \n')).toEqual({
+      ok: false,
+      problem: 'needs at least 1 line',
+    });
+    const many = Array.from({ length: 21 }, (_, i) => `Line ${String(i)}`).join('\n');
+    expect(parseFieldInput(f('discord.dm.redirect_lines'), many)).toEqual({
+      ok: false,
+      problem: 'at most 20 lines',
+    });
+    expect(parseFieldInput(f('discord.dm.redirect_lines'), 'x'.repeat(301))).toEqual({
+      ok: false,
+      problem: 'line 1: at most 300 characters',
+    });
+    expect(parseFieldInput(f('discord.dm.redirect_channel_id'), 'general')).toMatchObject({
+      ok: false,
+    });
+    const r = buildChanges(fields, { 'discord.dm.allowlist': 'Taylor' }, config);
+    expect(r.changes).toEqual([]);
+    expect(r.problems).toEqual([
+      'discord.dm.allowlist: line 1: not in the expected form (^\\d{5,25}$)',
+    ]);
+  });
+
+  it('reads the keys of a channel from the schema, with their meanings at the full key', () => {
+    expect(channels.itemFields?.map((x) => [x.key, x.kind])).toEqual([
+      ['id', 'string'],
+      ['name', 'string'],
+      ['visibility', 'enum'],
+      ['audience', 'list'],
+      ['require_mention', 'boolean'],
+      ['conversation.mode', 'enum'],
+      ['conversation.aliases', 'list'],
+      ['conversation.active_window_minutes', 'integer'],
+      ['conversation.min_gap_seconds', 'integer'],
+      ['conversation.max_turns_per_10min', 'integer'],
+      ['conversation.lull_after_seconds', 'integer'],
+      ['conversation.fairness_last_turns', 'integer'],
+      ['proactive.enabled', 'boolean'],
+      ['proactive.after_silence_minutes', 'integer'],
+      ['proactive.min_gap_minutes', 'integer'],
+      ['proactive.max_per_day', 'integer'],
+      ['proactive.probability', 'number'],
+      ['proactive.continuation_after_minutes', 'integer'],
+      ['persona_mode', 'string'],
+    ]);
+    expect(item('conversation.mode').description).toBe('addressed | group');
+    expect(item('id')).toMatchObject({ optional: false, hasDefault: false });
+    expect(item('audience').optional).toBe(true);
+    expect(item('conversation.aliases')).toMatchObject({ maxItems: 10 });
+    expect(item('proactive.continuation_after_minutes')).toMatchObject({
+      nullable: true,
+      max: 1440,
+    });
+    expect(matchesSearch(channels, 'proactive')).toBe(true);
+    expect(matchesSearch(channels, 'own conversation')).toBe(true);
+  });
+
+  it('sends each edited key of a channel at its index, so the rest of the file stays', () => {
+    const draft = {
+      'discord.channels': {
+        items: [
+          keep(0, { 'conversation.mode': 'group', 'proactive.enabled': true, name: 'general' }),
+          keep(1, {
+            'proactive.continuation_after_minutes': '',
+            'conversation.aliases': 'yu\nyuyu',
+          }),
+        ],
+      },
+    };
+    const r = buildChanges(fields, draft, config);
+    expect(r.problems).toEqual([]);
+    expect(r.changes).toEqual([
+      { path: ['discord', 'channels', 0, 'conversation', 'mode'], value: 'group' },
+      { path: ['discord', 'channels', 0, 'proactive', 'enabled'], value: true },
+      { path: ['discord', 'channels', 1, 'conversation', 'aliases'], value: ['yu', 'yuyu'] },
+      { path: ['discord', 'channels', 1, 'proactive', 'continuation_after_minutes'], value: null },
+    ]);
+    expect(r.lines.map((l) => l.key)).toEqual([
+      'discord.channels[0].conversation.mode',
+      'discord.channels[0].proactive.enabled',
+      'discord.channels[1].conversation.aliases',
+      'discord.channels[1].proactive.continuation_after_minutes',
+    ]);
+    expect(isFieldChanged(channels, draft, config)).toBe(true);
+    expect(
+      isFieldChanged(channels, { 'discord.channels': listDraftOf(channels, config) }, config),
+    ).toBe(false);
+  });
+
+  it('removes channels from the last one down and appends new ones with only what differs from the defaults', () => {
+    const draft = {
+      'discord.channels': {
+        items: [
+          keep(1, { require_mention: true }),
+          added({
+            id: '1000000000000000013',
+            name: 'streams',
+            require_mention: true, // the default: not written
+            'conversation.mode': 'group',
+            'proactive.probability': '0.5',
+          }),
+          added({ id: '1000000000000000014' }),
+        ],
+      },
+    };
+    const r = buildChanges(fields, draft, config);
+    expect(r.problems).toEqual([]);
+    expect(r.changes).toEqual([
+      { path: ['discord', 'channels', 1, 'require_mention'], value: true },
+      { path: ['discord', 'channels', 0], remove: true },
+      {
+        path: ['discord', 'channels', 1],
+        value: {
+          id: '1000000000000000013',
+          name: 'streams',
+          conversation: { mode: 'group' },
+          proactive: { probability: 0.5 },
+        },
+      },
+      { path: ['discord', 'channels', 2], value: { id: '1000000000000000014' } },
+    ]);
+    expect(r.lines.find((l) => l.key === 'discord.channels[0]')).toMatchObject({
+      after: '(removed)',
+    });
+    expect(r.lines.find((l) => l.key === 'discord.channels[2]')).toMatchObject({
+      before: '(not set)',
+      after: '{"id":"1000000000000000014"}',
+    });
+  });
+
+  it('needs an id and valid keys for a new channel', () => {
+    const r = buildChanges(
+      fields,
+      {
+        'discord.channels': {
+          items: [keep(0), keep(1), added({ name: 'voice-text', persona_mode: 'Loud!' })],
+        },
+      },
+      config,
+    );
+    expect(r.changes).toEqual([]);
+    expect(r.problems).toEqual([
+      'discord.channels[2].id: enter a value',
+      'discord.channels[2].persona_mode: not in the expected form (^[a-z][a-z0-9_-]{0,30}$)',
+    ]);
+    expect(
+      buildChanges(
+        fields,
+        { 'discord.channels': { items: [keep(0), keep(1), added({ id: '' })] } },
+        config,
+      ).problems,
+    ).toEqual(['discord.channels[2].id: not in the expected form (^\\d{5,25}$)']);
+  });
+
+  it('holds the rules of the loader: a private channel needs an audience, a public one the n-gram guard', () => {
+    const privateEmpty = buildChanges(
+      fields,
+      {
+        'discord.channels': {
+          items: [keep(0, { visibility: 'private' }), keep(1, { audience: '' })],
+        },
+      },
+      config,
+    );
+    expect(privateEmpty.rules).toEqual([
+      {
+        key: 'discord.channels[0].audience',
+        index: 0,
+        problem: 'a private channel needs an audience (person ids, one per line)',
+      },
+      {
+        key: 'discord.channels[1].audience',
+        index: 1,
+        problem: 'a private channel needs an audience (person ids, one per line)',
+      },
+    ]);
+    expect(privateEmpty.problems).toContain(
+      'discord.channels[0].audience: a private channel needs an audience (person ids, one per line)',
+    );
+    const withAudience = buildChanges(
+      fields,
+      {
+        'discord.channels': {
+          items: [
+            keep(0, { visibility: 'private', audience: 'discord:1000000000000000021' }),
+            keep(1),
+          ],
+        },
+      },
+      config,
+    );
+    expect(withAudience.rules).toEqual([]);
+    expect(withAudience.changes).toEqual([
+      { path: ['discord', 'channels', 0, 'visibility'], value: 'private' },
+      { path: ['discord', 'channels', 0, 'audience'], value: ['discord:1000000000000000021'] },
+    ]);
+    // Turning the n-gram guard off breaks the rule for the public channel only.
+    const ngramOff = buildChanges(fields, { 'output_guard.ngram': false }, config);
+    expect(ngramOff.rules).toEqual([
+      {
+        key: 'discord.channels[0].visibility',
+        index: 0,
+        problem: 'a public channel needs output_guard.ngram: true',
+      },
+    ]);
+    // A new channel is public by default; with Discord off the rule does not apply.
+    const newPublic = buildChanges(
+      fields,
+      {
+        'output_guard.ngram': false,
+        'discord.channels': { items: [keep(1), added({ id: '1000000000000000013' })] },
+      },
+      config,
+    );
+    expect(newPublic.rules.map((x) => x.key)).toEqual(['discord.channels[1].visibility']);
+    expect(
+      buildChanges(fields, { 'output_guard.ngram': false, 'discord.enabled': false }, config).rules,
+    ).toEqual([]);
+  });
+
+  it('renders the channels as cards with Add, the lists as text areas, and a removed channel with Restore', () => {
+    const html = renderToStaticMarkup(
+      <SettingsForm
+        view={view}
+        config={config}
+        fields={fields}
+        draft={{}}
+        onChange={() => undefined}
+        onRevert={() => undefined}
+        locked={false}
+      />,
+    );
+    expect(html).toContain('Add channel');
+    expect(html).toContain('general');
+    expect(html).toContain('inner-circle');
+    expect(html).toContain('1000000000000000012');
+    expect(html).toContain('Whether she may start a conversation here on her own');
+    expect(html).toContain('<textarea');
+    expect(html).toContain('See you on the server!');
+    expect(html).toContain('one per line · 1 – 20 lines · each at most 300 characters');
+    expect(html).toContain('cfg-discord.channels-0-conversation.mode');
+    expect(html).toContain('cfg-discord.channels-1-conversation.mode');
+    // Only the backup-like list that names an environment variable stays read-only JSON.
+    expect(html.split('Edit these in the YAML tab.')).toHaveLength(2);
+
+    const row = renderToStaticMarkup(
+      <FieldRow
+        field={channels}
+        view={view}
+        config={config}
+        draft={{
+          'discord.channels': {
+            items: [keep(1, { audience: '' }), added({ id: '1000000000000000013' })],
+          },
+        }}
+        onChange={() => undefined}
+        onRevert={() => undefined}
+        locked={false}
+        rules={ruleProblems(
+          fields,
+          {
+            'discord.channels': {
+              items: [keep(1, { audience: '' }), added({ id: '1000000000000000013' })],
+            },
+          },
+          config,
+        )}
+      />,
+    );
+    expect(row).toContain('data-changed="true"');
+    expect(row).toContain('removed');
+    expect(row).toContain('Restore');
+    expect(row).toContain('new');
+    expect(row).toContain('1 to fix');
+    expect(row).toContain('a private channel needs an audience');
+    expect(row).toContain('Undo every edit of this list');
+  });
+
+  it('starts a list draft from the loaded entries and orders kept entries before new ones', () => {
+    expect(listDraftOf(channels, config)).toEqual({ items: [keep(0), keep(1)] });
+    expect(
+      orderedItems({ items: [added({ id: '1000000000000000013' }), keep(1), keep(0)] }).map(
+        (x) => x.origin,
+      ),
+    ).toEqual([0, 1, null]);
+    expect(listText(['a', 'b'])).toBe('a\nb');
   });
 });

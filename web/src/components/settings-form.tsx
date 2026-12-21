@@ -2,21 +2,34 @@ import { useState } from 'react';
 import {
   cronPreview,
   differsFromDefault,
+  draftValue,
+  entriesAt,
+  entryDefaults,
   envOf,
   envUnder,
   filterFields,
   groupSections,
   inputText,
   isFieldChanged,
+  isListDraft,
+  listDraftOf,
+  listText,
+  objectListChanges,
+  orderedItems,
   parseFieldInput,
+  ruleProblems,
   valueAt,
   type ConfigDraft,
   type ConfigField,
   type ConfigView,
+  type DraftEntry,
   type DraftValue,
   type FieldFilter,
+  type ItemDraft,
+  type ListDraft,
+  type RuleProblem,
 } from '../lib/settings';
-import { IconChevron, IconLock } from './icons';
+import { IconChevron, IconLock, IconPlus } from './icons';
 import { SearchBox, Segmented, Select } from './kit/controls';
 import { Badge, EmptyState } from './ui';
 
@@ -42,6 +55,22 @@ export function boundsText(f: Pick<ConfigField, 'min' | 'max' | 'minExclusive' |
   if (lo !== null && hi !== null && f.minExclusive !== true && f.maxExclusive !== true)
     return `${String(f.min)} – ${String(f.max)}`;
   return [lo, hi].filter((x) => x !== null).join(', ');
+}
+
+/** How many lines a list key may have, e.g. `1 – 20 lines`, and how long each may be. */
+export function listBoundsText(f: Pick<ConfigField, 'minItems' | 'maxItems' | 'item'>): string {
+  const count = boundsText({
+    ...(f.minItems !== undefined && f.minItems > 0 ? { min: f.minItems } : {}),
+    ...(f.maxItems !== undefined ? { max: f.maxItems } : {}),
+  });
+  const len = f.item?.maxLength;
+  return [
+    'one per line',
+    count !== '' ? `${count} lines` : '',
+    len !== undefined ? `each at most ${String(len)} characters` : '',
+  ]
+    .filter((x) => x !== '')
+    .join(' · ');
 }
 
 /** The environment variable of a `*_env` key: its name and whether the daemon has it set. */
@@ -88,6 +117,24 @@ function FieldControl({
         onChange={(e) => {
           onChange(e.target.checked);
         }}
+      />
+    );
+  }
+  if (field.kind === 'list') {
+    const lines = typeof input === 'string' ? input : listText(current);
+    return (
+      <textarea
+        id={id}
+        value={lines}
+        rows={Math.min(8, Math.max(2, lines.split('\n').length + 1))}
+        disabled={disabled}
+        spellCheck={false}
+        autoComplete="off"
+        placeholder="one per line"
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        className="w-full resize-y font-mono text-[12.5px]"
       />
     );
   }
@@ -147,36 +194,51 @@ export function FieldRow({
   onChange,
   onRevert,
   locked,
+  rules = [],
+  idPrefix = '',
+  inEntry = false,
 }: {
   field: ConfigField;
   view: Pick<ConfigView, 'env'>;
   config: Readonly<Record<string, unknown>> | null;
   draft: ConfigDraft;
-  onChange: (key: string, v: DraftValue) => void;
+  onChange: (key: string, v: DraftEntry) => void;
   onRevert: (key: string) => void;
   /** The whole form is locked (a request is on its way). */
   locked: boolean;
+  /** Broken rules across keys (shown on the entries of a list they are about). */
+  rules?: readonly RuleProblem[];
+  /** Makes the input's id unique when the same key is shown for several list entries. */
+  idPrefix?: string;
+  /** The key belongs to a list entry: its path is relative to the entry and shown whole. */
+  inEntry?: boolean;
 }) {
-  const id = `cfg-${field.key}`;
+  const id = `cfg-${idPrefix}${field.key}`;
   const descId = `${id}-desc`;
   const current = valueAt(config, field.path);
-  const input = draft[field.key];
+  const entry = draft[field.key];
+  const input = draftValue(entry);
   const changed = isFieldChanged(field, draft, config);
   const parsed = input === undefined ? null : parseFieldInput(field, input);
   const problem = parsed !== null && !parsed.ok ? parsed.problem : null;
-  const parent = field.path.slice(1, -1).join('.');
+  const parent = field.path.slice(inEntry ? 0 : 1, -1).join('.');
   const env = field.envKey ? envOf(view, field.key) : null;
   const nested = field.kind === 'json' ? envUnder(view, field.key) : [];
   const cron =
     field.name === 'cron' && field.kind === 'string'
       ? cronPreview(typeof input === 'string' ? input : inputText(current))
       : null;
-  const bounds = field.kind === 'integer' || field.kind === 'number' ? boundsText(field) : '';
+  const bounds =
+    field.kind === 'integer' || field.kind === 'number'
+      ? boundsText(field)
+      : field.kind === 'list'
+        ? listBoundsText(field)
+        : '';
   return (
     <div
-      className={`grid gap-x-6 gap-y-2 border-l-2 py-3 pr-1 pl-3 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] ${
-        changed ? 'border-brand bg-brand/5' : 'border-transparent'
-      }`}
+      className={`grid gap-x-6 gap-y-2 border-l-2 py-3 pr-1 pl-3 ${
+        field.kind === 'objects' ? '' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]'
+      } ${changed ? 'border-brand bg-brand/5' : 'border-transparent'}`}
       data-changed={changed ? 'true' : undefined}
     >
       <div className="min-w-0">
@@ -211,7 +273,19 @@ export function FieldRow({
         </p>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        {field.kind === 'json' ? (
+        {field.kind === 'objects' ? (
+          <ObjectListEditor
+            field={field}
+            view={view}
+            config={config}
+            entry={isListDraft(entry) ? entry : undefined}
+            rules={rules}
+            locked={locked}
+            onChange={(d) => {
+              onChange(field.key, d);
+            }}
+          />
+        ) : field.kind === 'json' ? (
           <>
             <pre
               id={id}
@@ -257,7 +331,7 @@ export function FieldRow({
             {problem}
           </p>
         )}
-        {input !== undefined && (
+        {entry !== undefined && (
           <button
             type="button"
             className="y-link self-start text-[11.5px]"
@@ -265,10 +339,194 @@ export function FieldRow({
               onRevert(field.key);
             }}
           >
-            Undo edit
+            {field.kind === 'objects' ? 'Undo every edit of this list' : 'Undo edit'}
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The singular of a list key's name for its buttons (`channels` → `channel`). */
+const singular = (name: string): string => (name.endsWith('s') ? name.slice(0, -1) : name);
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+/** The heading of a list entry: its name (or `#n`) and its id, as typed or as loaded. */
+export function entryHeading(
+  item: ItemDraft,
+  origin: Readonly<Record<string, unknown>>,
+  pos: number,
+): { title: string; id: string | null } {
+  const text = (key: string): string | null => {
+    const typed = item.values[key];
+    const v = typeof typed === 'string' ? typed : origin[key];
+    return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+  };
+  return { title: text('name') ?? `#${String(pos + 1)}`, id: text('id') };
+}
+
+/**
+ * The editor of a list of entries with fixed keys (`discord.channels`): each entry as a
+ * collapsible card with its keys as form rows, Remove on each, Restore on a removed one and Add
+ * for a new one (which starts from the defaults). Every key is checked like any other; the rules
+ * across keys are shown on the entry they are about.
+ */
+function ObjectListEditor({
+  field,
+  view,
+  config,
+  entry,
+  rules,
+  locked,
+  onChange,
+}: {
+  field: ConfigField;
+  view: Pick<ConfigView, 'env'>;
+  config: Readonly<Record<string, unknown>> | null;
+  entry: ListDraft | undefined;
+  rules: readonly RuleProblem[];
+  locked: boolean;
+  onChange: (d: ListDraft) => void;
+}) {
+  const entries = entriesAt(config, field.path);
+  const draft = entry ?? listDraftOf(field, config);
+  const items = orderedItems(draft);
+  const kept = new Set(items.map((i) => i.origin));
+  const removed = entries.map((_, i) => i).filter((i) => !kept.has(i));
+  const defaults = entryDefaults(field);
+  const fields = field.itemFields ?? [];
+  const word = singular(field.name);
+  const atMax = field.maxItems !== undefined && items.length >= field.maxItems;
+  const listProblems = entry !== undefined ? objectListChanges(field, entry, config).problems : [];
+  const update = (pos: number, next: ItemDraft | null): void => {
+    onChange({
+      items: items.flatMap((it, i) => (i !== pos ? [it] : next === null ? [] : [next])),
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {items.length === 0 && removed.length === 0 && (
+        <p className="text-[12.5px] text-muted">No {field.name} yet.</p>
+      )}
+      {items.map((item, pos) => {
+        const base = item.origin === null ? defaults : asRecord(entries[item.origin]);
+        const mine = rules.filter((r) => r.key.startsWith(`${field.key}[`) && r.index === pos);
+        const edited = fields.some((f) => isFieldChanged(f, item.values, base));
+        const head = entryHeading(item, base, pos);
+        return (
+          <details
+            key={item.origin !== null ? `entry-${String(item.origin)}` : `new-${String(pos)}`}
+            open={item.origin === null || mine.length > 0}
+            className="group/entry rounded-lg border border-line"
+            data-entry={pos}
+          >
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 select-none [&::-webkit-details-marker]:hidden">
+              <IconChevron className="size-3 text-muted transition-transform group-open/entry:rotate-90" />
+              <span className="font-medium">{head.title}</span>
+              {head.id !== null && (
+                <code className="font-mono text-[11.5px] text-muted">{head.id}</code>
+              )}
+              {item.origin === null ? (
+                <Badge tone="info">new</Badge>
+              ) : (
+                edited && <Badge tone="info">edited</Badge>
+              )}
+              {mine.length > 0 && <Badge tone="bad">{mine.length} to fix</Badge>}
+              <button
+                type="button"
+                className="y-btn ml-auto"
+                data-size="sm"
+                data-variant="ghost"
+                disabled={locked}
+                onClick={(e) => {
+                  e.preventDefault();
+                  update(pos, null);
+                }}
+              >
+                Remove
+              </button>
+            </summary>
+            {mine.length > 0 && (
+              <ul role="alert" className="list-disc px-3 pb-2 pl-8 text-[12px] text-bad-fg">
+                {mine.map((r) => (
+                  <li key={r.key}>{r.problem}</li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-col divide-y divide-line border-t border-line px-2">
+              {fields.map((f) => (
+                <FieldRow
+                  key={f.key}
+                  field={f}
+                  view={view}
+                  config={base}
+                  draft={item.values}
+                  idPrefix={`${field.key}-${String(pos)}-`}
+                  inEntry
+                  locked={locked}
+                  onChange={(k, v) => {
+                    if (isListDraft(v)) return;
+                    update(pos, { ...item, values: { ...item.values, [k]: v } });
+                  }}
+                  onRevert={(k) => {
+                    update(pos, {
+                      ...item,
+                      values: Object.fromEntries(
+                        Object.entries(item.values).filter(([x]) => x !== k),
+                      ),
+                    });
+                  }}
+                />
+              ))}
+            </div>
+          </details>
+        );
+      })}
+      {removed.map((i) => {
+        const origin = asRecord(entries[i]);
+        const head = entryHeading({ origin: i, values: {} }, origin, i);
+        return (
+          <div
+            key={`removed-${String(i)}`}
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-[12.5px] text-muted"
+          >
+            <span className="line-through">{head.title}</span>
+            {head.id !== null && <code className="font-mono text-[11.5px]">{head.id}</code>}
+            <Badge tone="warn">removed</Badge>
+            <button
+              type="button"
+              className="y-link ml-auto text-[11.5px]"
+              disabled={locked}
+              onClick={() => {
+                onChange({ items: [...draft.items, { origin: i, values: {} }] });
+              }}
+            >
+              Restore
+            </button>
+          </div>
+        );
+      })}
+      {listProblems
+        .filter((p) => p.startsWith(`${field.key}:`))
+        .map((p) => (
+          <p key={p} className="text-[11.5px] text-bad-fg" role="alert">
+            {p.slice(field.key.length + 2)}
+          </p>
+        ))}
+      <button
+        type="button"
+        className="y-btn self-start"
+        data-size="sm"
+        disabled={locked || atMax}
+        onClick={() => {
+          onChange({ items: [...items, { origin: null, values: {} }] });
+        }}
+      >
+        <IconPlus className="size-4" />
+        Add {word}
+      </button>
     </div>
   );
 }
@@ -291,10 +549,11 @@ export function SettingsForm({
   config: Readonly<Record<string, unknown>>;
   fields: readonly ConfigField[];
   draft: ConfigDraft;
-  onChange: (key: string, v: DraftValue) => void;
+  onChange: (key: string, v: DraftEntry) => void;
   onRevert: (key: string) => void;
   locked: boolean;
 }) {
+  const rules = ruleProblems(fields, draft, config);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FieldFilter>('all');
   const shown = filterFields(fields, { query, filter, draft, config });
@@ -362,6 +621,7 @@ export function SettingsForm({
                     onChange={onChange}
                     onRevert={onRevert}
                     locked={locked}
+                    rules={rules}
                   />
                 ))}
               </div>

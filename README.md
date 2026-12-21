@@ -322,18 +322,30 @@ meaning (from the example config's comments), the keys the web may not change, a
 environment variables are set (names only, never a value). The **Form** tab is generated from the
 schema: a card per top-level section, and per key its meaning, current value, default, bounds and a
 control by type (switch, choice, number, text; a `cron` key shows a short reading such as "every
-day at 03:30"). Lists and maps (backup targets, channels, model roles by name, the content
-filter's `profiles` and `deflections`, the DM `allowlist` and `redirect_lines`) are shown as JSON
-and edited in the YAML tab; `discord.dm.allowed` is a choice and `discord.dm.redirect_channel_id`
-a text field. Old keys the file still uses, such as `discord.allowed_users`, are listed above the
+day at 03:30"). A list of texts (the DM `allowlist` and `redirect_lines`, a channel's `audience`
+and `aliases`, the content filter's `deflections`) is a text area with one item per line, each line
+checked against the schema (a Discord id, a person id like `discord:<id>`, its length, how many
+lines). `discord.channels` has its own editor: each channel is a card with every key of a channel
+(id, name, visibility and audience, `require_mention`, `persona_mode`, the `conversation` and
+`proactive` limits) as form rows with their meanings, defaults and bounds; **Remove** takes a
+channel out (with **Restore** until you apply), **Add channel** starts a new one from the defaults
+and writes only its id and what you change. Before sending, the form holds the loader's rules
+across keys: a private channel needs an audience, and while Discord is on a public channel needs
+`output_guard.ngram: true` (also when you turn the n-gram guard off); a broken rule shows on the
+channel and blocks Apply. `discord.presence` and `output_guard.semantic` are plain switches and
+numbers with their bounds. Maps (model roles by name, the content filter's `profiles`) and lists
+whose entries name an environment variable (backup targets) are shown as JSON and edited in the
+YAML tab. Old keys the file still uses, such as `discord.allowed_users`, are listed above the
 form. Read-only keys (`paths.*`, `web.*`, the API's host, port and token,
 `owner.person_id`, and every `*_env` key) are disabled with "change on the server"; a `*_env` key
 shows its variable with a set or missing badge. A search box finds keys by path or meaning and a
 filter shows only edited keys or keys that differ from their default.
 
 **Review** lists every edit as key, old → new; **Apply** asks for an authenticator code and files a
-`config_apply` request with the changes (typed: numbers as numbers, booleans as booleans) and the
-hash of the file they were made against. The **YAML** tab sends the whole file instead, after its
+`config_apply` request with the changes (typed: numbers as numbers, booleans as booleans, a list as
+the whole list) and the hash of the file they were made against. A channel's edits are sent key by
+key at its index (`discord.channels[1].conversation.mode`), removed channels from the last one down
+and new ones appended, so root splices only those values into the file and its comments stay. The **YAML** tab sends the whole file instead, after its
 diff. Root refuses a stale hash, a config the daemon's own loader rejects (with each problem),
 read-only keys and values that look like secrets; otherwise it saves the current file, installs
 the new one, restarts the daemon and waits for it, so a request takes up to a minute or two. If
