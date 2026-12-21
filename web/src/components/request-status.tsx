@@ -17,14 +17,16 @@ export function RequestStatusBanner({
 }) {
   const b = requestBanner(request);
   return (
-    <div className="y-request" data-tone={b.tone} role="status" aria-live="polite">
+    // In a narrow card the time on the right wraps under the text instead of squeezing the text
+    // to a letter per line: the text keeps a minimum width, the row wraps.
+    <div className="y-request flex-wrap" data-tone={b.tone} role="status" aria-live="polite">
       <span className="y-request-dot" aria-hidden="true" />
-      <p className="min-w-0 flex-1 break-words">
+      <p className="min-w-[10rem] flex-1 break-words">
         <span className="font-semibold text-[var(--c-fg)]">{b.title}</span>
         {b.detail !== '' && <span className="text-muted"> · {b.detail}</span>}
       </p>
       {aside !== undefined && (
-        <span className="shrink-0 text-[12px] text-subtle tabular-nums">{aside}</span>
+        <span className="ml-auto max-w-full text-[12px] text-subtle tabular-nums">{aside}</span>
       )}
     </div>
   );

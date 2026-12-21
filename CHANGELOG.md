@@ -13,6 +13,10 @@ supports (`yukiContract` in `package.json`).
 - Doctor: a new page under Operations runs the server's health checks (the same as `sudo yukictl doctor`) on request and shows the summary and every check with its detail, failed first, then warnings, then the passed ones collapsed. The latest run shows when the page opens. Needs yuki-core with contract 2.19.0.
 - Account: **Change password** with the current password, the new one twice and an authenticator code (or a recovery code). Every other session is signed out; this browser stays signed in. The reset command on the server remains for a lost password.
 
+### Fixed
+
+- Request status lines (waiting, done, refused) in a narrow card, e.g. dropping a promise, no longer break the text into one letter per line: the time on the right wraps under the text instead.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added
