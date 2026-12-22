@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
 ### Added
 
 - Export one run: the bottom of a run (its page and the drawer) has "Export this run", a download of the run with its activity log lines as `yuki-run-<id>….json.gz`, with two switches: "Include the conversation" (on by default: the messages of its lane around the run) and "Include the trace (prompts and raw responses)" (off). For looking at one reply without a day's export. Needs yuki-core 0.22.0 (contract 2.28.0); an older core says which release it needs.
@@ -587,7 +589,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.14.0...v0.15.0
