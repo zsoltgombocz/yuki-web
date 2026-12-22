@@ -607,6 +607,12 @@ days. The core computes everything; the page lays it out:
 - **Research topics** with their runs and share (about herself marked), **repeating thoughts**
   with up to five example groups (her own words; private ones carry their label), and the
   **curiosity** and **promise** counts.
+- **Mind in replies:** how many delivered replies were built with her inner state, how many carried
+  a thought (and how many different ones) or a finding, the median similarity of the reply to it
+  and the spread (<.30, .30–.40, .40–.50, .50+) for thoughts and findings, and the five closest
+  replies (similarity, thought or finding, lane, excerpt), each linking to its trace. A rough
+  measure: a reply can use a thought in other words, or not at all. Similarity needs semantic
+  recall; without it the section says none was measured. Needs yuki-core with contract 2.27.0.
 
 Every text from the core is plain text. On a core without the analysis the page says to update
 yuki-core (contract 2.20.0).
@@ -803,7 +809,7 @@ server/src/      node:http server: auth, sessions, setup, proxy, contract check,
 server/test/     server tests (vitest, injected clock, fake upstream)
 web/src/         React frontend (pages/, components/, lib/)
 web/test/        frontend tests, including the untrusted-rendering test
-contracts/       the yuki-core contract documents this version is built against (2.26.0)
+contracts/       the yuki-core contract documents this version is built against (2.27.0)
 scripts/         dev runner, dev setup token, build check, release tarball
 deploy/          reference systemd unit
 ```

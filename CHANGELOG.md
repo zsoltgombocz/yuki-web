@@ -7,6 +7,14 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- Analysis: a "Mind in replies" section shows whether her mind reaches her replies: how many delivered replies were built with the inner state, how many carried a thought (and how many different ones) or a finding, the median similarity of the reply to it and the spread (<.30, .30–.40, .40–.50, .50+) as a small bar and counts for thoughts and findings, and the five closest replies (similarity, thought or finding, lane, excerpt; private ones carry their label), each linking to the run's trace. One line says it is a rough measure (a reply can use a thought in other words, or not at all) and that similarity needs semantic recall; with nothing measured it says "No similarity measured: semantic recall off or no replies yet." Needs yuki-core with contract 2.27.0; an older core shows no section.
+
+### Changed
+
+- Contracts 2.27.0 (range stays ^2.10.0).
+
 ## [0.16.0] - 2026-12-22
 
 ### Fixed

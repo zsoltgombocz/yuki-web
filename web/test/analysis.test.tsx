@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { AnalysisView, AnalysisWarnings } from '../src/components/analysis-view';
+import { AnalysisView, AnalysisWarnings, MindInReplies } from '../src/components/analysis-view';
 import { ApiError } from '../src/lib/api';
 import {
   ANALYSIS_NEEDS_CORE,
@@ -11,16 +11,20 @@ import {
   analysisProblem,
   analysisSchema,
   analysisTotals,
+  IMPACT_NOT_MEASURED,
   innerLifeTone,
   inwardShare,
   isAnalysisUnsupported,
   percent,
+  similarity,
+  similarityBuckets,
   slotTone,
   warningNumbers,
   warningTitle,
   warningTone,
   type Analysis,
   type AnalysisDay,
+  type MindImpact,
 } from '../src/lib/analysis';
 import { navPages } from '../src/lib/nav';
 
@@ -133,10 +137,71 @@ const analysis = (over: Partial<Analysis> = {}): Analysis => ({
   ...over,
 });
 
+const noSimilarity = {
+  measured: 0,
+  median: null,
+  under30: 0,
+  under40: 0,
+  under50: 0,
+  atLeast50: 0,
+};
+
+const impact = (over: Partial<MindImpact> = {}): MindImpact => ({
+  replies: 6,
+  withThought: 5,
+  withFinding: 2,
+  distinctThoughts: 3,
+  thought: { measured: 5, median: 0.412, under30: 1, under40: 1, under50: 2, atLeast50: 1 },
+  finding: { measured: 2, median: 0.35, under30: 0, under40: 2, under50: 0, atLeast50: 0 },
+  closest: [
+    {
+      runId: 'run-7',
+      ts: '2026-12-14T15:00:00.000Z',
+      lane: 'general',
+      kind: 'thought',
+      similarity: 0.583,
+      excerpt: 'Tide pools hold whole worlds',
+      visibility: { kind: 'public' },
+    },
+    {
+      runId: 'run/8',
+      ts: '2026-12-14T16:00:00.000Z',
+      lane: 'DM Taylor',
+      kind: 'finding',
+      similarity: 0.41,
+      excerpt: null,
+      visibility: { kind: 'private', audience: ['discord:2'] },
+    },
+  ],
+  ...over,
+});
+
 describe('analysis helpers', () => {
   it('parses the core document and ignores fields a newer core adds', () => {
     expect(analysisSchema.safeParse({ ...analysis(), later: 1 }).success).toBe(true);
     expect(analysisSchema.safeParse({ ...analysis(), days: [{ day: 'x' }] }).success).toBe(false);
+  });
+
+  it('parses the impact of a newer core and still parses an older core without it', () => {
+    const parsed = analysisSchema.safeParse({ ...analysis(), impact: impact() });
+    expect(parsed.success && parsed.data.impact?.closest).toHaveLength(2);
+    expect(analysisSchema.safeParse(analysis()).success).toBe(true);
+    expect(
+      analysisSchema.safeParse({ ...analysis(), impact: { ...impact(), thought: null } }).success,
+    ).toBe(false);
+  });
+
+  it('writes similarities as .42 and lists the buckets in order', () => {
+    expect(similarity(0.412)).toBe('.41');
+    expect(similarity(1)).toBe('1.00');
+    expect(similarity(-0.05)).toBe('-.05');
+    expect(similarity(null)).toBe('–');
+    expect(similarityBuckets(impact().thought).map((b) => `${b.label} ${b.value}`)).toEqual([
+      '<.30 1',
+      '.30–.40 1',
+      '.40–.50 2',
+      '.50+ 1',
+    ]);
   });
 
   it('builds the proxy path and checks the range like the exports', () => {
@@ -239,5 +304,41 @@ describe('analysis view', () => {
     const html = renderToStaticMarkup(<AnalysisWarnings warnings={[]} />);
     expect(html).toContain('Nothing stands out');
     expect(render(analysis({ warnings: [] }))).toContain('Nothing stands out');
+  });
+
+  it('shows the mind in replies: counts, spreads and the closest replies linked to their traces', () => {
+    const html = render(analysis({ impact: impact() }));
+    expect(html).toContain('Mind in replies');
+    expect(html).toContain(
+      'A rough measure: a reply can use a thought in other words, or not at all.',
+    );
+    expect(html).toContain('Replies built with the inner state');
+    expect(html).toContain('(3 different thoughts)');
+    expect(html).toContain('median <span class="tabular-nums">.41</span>');
+    expect(html).toContain('&lt;.30 1 · .30–.40 1 · .40–.50 2 · .50+ 1');
+    expect(html).toContain('href="/runs/run-7"');
+    expect(html).toContain('href="/runs/run%2F8"');
+    expect(html).toContain('.58');
+    expect(html).toContain('Tide pools hold whole worlds');
+    expect(html).toContain('DM Taylor');
+    expect(html).toContain('no longer kept');
+    expect(html).toContain('>private<');
+    expect(html.indexOf('Mind in replies')).toBeGreaterThan(html.indexOf('Promises'));
+    expect(html).not.toContain(IMPACT_NOT_MEASURED);
+  });
+
+  it('says no similarity was measured without semantic recall, and shows nothing on an older core', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <MindInReplies
+          impact={impact({ thought: noSimilarity, finding: noSimilarity, closest: [] })}
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain(IMPACT_NOT_MEASURED);
+    expect(IMPACT_NOT_MEASURED).toContain('semantic recall off or no replies yet');
+    expect(html).toContain('Carried a finding');
+    expect(html).not.toContain('median');
+    expect(render(analysis())).not.toContain('Mind in replies');
   });
 });

@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
   analysisTotals,
+  IMPACT_NOT_MEASURED,
+  similarity,
+  similarityBuckets,
   dayLabel,
   innerLifeTone,
   inwardShare,
@@ -11,12 +15,15 @@ import {
   warningTone,
   type Analysis,
   type AnalysisDay,
+  type MindImpact,
+  type MindImpactSimilarity,
 } from '../lib/analysis';
 import { formatDateTime, formatUsd } from '../lib/format';
 import { IconCheck, IconSparkle } from './icons';
 import { BalanceBar, Bars, Meter } from './kit/charts';
 import { StatTile } from './kit/stat-tile';
 import { StatusBadge } from './kit/status-badge';
+import { runPath } from './turns';
 
 /*
  * The analysis laid out: warnings first as cards, then the range in numbers, per-day charts and a
@@ -249,6 +256,86 @@ function DayTable({ days }: { days: readonly AnalysisDay[] }) {
   );
 }
 
+const BUCKET_FILL = ['y-fill-other', 'y-fill-rest', 'y-fill-inner', 'y-fill-roam'] as const;
+
+/** One similarity summary: the median and the spread as a bar and counts. */
+function SimilaritySpread({ title, s }: { title: string; s: MindImpactSimilarity }) {
+  const buckets = similarityBuckets(s);
+  return (
+    <div>
+      <p className="text-[13px]">
+        {title}: median <span className="tabular-nums">{similarity(s.median)}</span>{' '}
+        <span className="text-muted">({s.measured} measured)</span>
+      </p>
+      <BalanceBar
+        label={`${title} similarity: ${buckets.map((b) => `${b.label} ${b.value}`).join(', ')}`}
+        parts={buckets.map((b, i) => ({
+          key: b.key,
+          value: b.value,
+          fill: BUCKET_FILL[i] ?? 'y-fill-other',
+          label: b.label,
+        }))}
+      />
+      <p className="mt-1 text-[11.5px] text-muted tabular-nums">
+        {buckets.map((b) => `${b.label} ${b.value}`).join(' · ')}
+      </p>
+    </div>
+  );
+}
+
+/** Whether her mind reaches her replies: counts, similarity spreads and the closest replies. */
+export function MindInReplies({ impact: m }: { impact: MindImpact }) {
+  const measured = m.thought.measured + m.finding.measured > 0;
+  return (
+    <Section
+      title="Mind in replies"
+      note="A rough measure: a reply can use a thought in other words, or not at all. Similarity needs semantic recall."
+    >
+      <dl className="divide-y divide-line">
+        <Row label="Replies built with the inner state">{m.replies}</Row>
+        <Row label="Carried a thought">
+          {m.withThought}{' '}
+          <span className="text-muted">
+            ({m.distinctThoughts} different {m.distinctThoughts === 1 ? 'thought' : 'thoughts'})
+          </span>
+        </Row>
+        <Row label="Carried a finding">{m.withFinding}</Row>
+      </dl>
+      {!measured ? (
+        <p className="mt-3 text-[13px] text-muted">{IMPACT_NOT_MEASURED}</p>
+      ) : (
+        <>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <SimilaritySpread title="Thoughts" s={m.thought} />
+            <SimilaritySpread title="Findings" s={m.finding} />
+          </div>
+          {m.closest.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-1.5 text-[13px]">
+              {m.closest.map((x) => (
+                <li key={`${x.runId}-${x.kind}`} className="flex items-baseline gap-2">
+                  <Link
+                    to={runPath(x.runId)}
+                    className="shrink-0 font-mono text-[12px] text-brand-fg tabular-nums hover:underline"
+                    title="Open the trace of this reply"
+                  >
+                    {similarity(x.similarity)}
+                  </Link>
+                  <StatusBadge tone="quiet" label={x.kind} />
+                  <span className="shrink-0 text-[12px] text-muted">{x.lane}</span>
+                  <span className="min-w-0 break-words">
+                    {x.excerpt ?? <span className="text-subtle">no longer kept</span>}
+                  </span>
+                  <Label kind={x.visibility.kind} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
 /** The whole analysis of a range. */
 export function AnalysisView({ analysis: a }: { analysis: Analysis }) {
   const totals = analysisTotals(a);
@@ -441,6 +528,8 @@ export function AnalysisView({ analysis: a }: { analysis: Analysis }) {
           </dl>
         </Section>
       </div>
+
+      {a.impact !== undefined && <MindInReplies impact={a.impact} />}
 
       {(a.coverage.heartbeatsFrom !== null ||
         a.coverage.webSlotsFrom !== null ||

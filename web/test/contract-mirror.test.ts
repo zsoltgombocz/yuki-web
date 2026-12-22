@@ -85,7 +85,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.26.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
+  it('copies contract 2.27.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -108,7 +108,7 @@ describe('read contract mirror', () => {
       'mind-node-detail.schema.json',
       'mind-event.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.26.0');
+      expect(load(f)['x-contract-version']).toBe('2.27.0');
   });
 
   it('knows the habit and spark node types and files mind_revert with exactly { eventId }', () => {
@@ -209,6 +209,23 @@ describe('read contract mirror', () => {
       expect(keysOf(prop(doc, k))).toEqual(zodKeys(analysisSchema.shape[k]));
     const warning = prop(doc, 'warnings').items ?? {};
     expect(keysOf(warning)).toEqual(zodKeys(analysisSchema.shape.warnings.element));
+  });
+
+  it('reads every key of the analysis impact, optional for older cores', () => {
+    const doc = load('analysis.schema.json');
+    expect(doc.required).toContain('impact');
+    const impact = prop(doc, 'impact');
+    const zodImpact = analysisSchema.shape.impact.unwrap();
+    expect(analysisSchema.shape.impact.safeParse(undefined).success).toBe(true);
+    expect(keysOf(impact)).toEqual(zodKeys(zodImpact));
+    expect(keysOf(prop(impact, 'thought'))).toEqual(zodKeys(zodImpact.shape.thought));
+    expect(keysOf(prop(impact, 'finding'))).toEqual(zodKeys(zodImpact.shape.finding));
+    const example = prop(impact, 'closest').items ?? {};
+    expect(keysOf(example)).toEqual(zodKeys(zodImpact.shape.closest.element));
+    expect(prop(example, 'kind').enum).toEqual(['thought', 'finding']);
+    const exportDoc = load('mind-export.schema.json');
+    expect(exportDoc.required).toEqual(expect.arrayContaining(['exposures', 'impact']));
+    expect(keysOf(prop(exportDoc, 'impact'))).toEqual(zodKeys(zodImpact));
   });
 
   it('reads the last problem of a backup target, optional for older cores', () => {
@@ -369,7 +386,7 @@ describe('status: the scheduler and the runner queue', () => {
 describe('trace: the content filter hits', () => {
   it('reads contentFilter with the contract keys, layers and actions, optional for older cores', () => {
     for (const f of ['trace.schema.json', 'run-detail.schema.json', 'export.schema.json'])
-      expect(load(f)['x-contract-version']).toBe('2.26.0');
+      expect(load(f)['x-contract-version']).toBe('2.27.0');
     const doc = load('trace.schema.json');
     const field = prop(doc, 'contentFilter');
     expect(field.type).toBe('array');

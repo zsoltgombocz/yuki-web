@@ -27,6 +27,42 @@ export function analysisErrorMessage(e: unknown): string {
 
 const visibilitySchema = z.object({ kind: z.string() }).loose();
 
+/** How close replies came to what of her mind they carried (cosine similarity, buckets by value). */
+const impactSimilaritySchema = z.object({
+  measured: z.number(),
+  median: z.number().nullable(),
+  under30: z.number(),
+  under40: z.number(),
+  under50: z.number(),
+  atLeast50: z.number(),
+});
+
+/**
+ * Whether her mind reaches her replies (contract 2.27.0): of the delivered replies built with the
+ * inner state, how many carried a thought or a finding and how close the reply came to it.
+ */
+export const mindImpactSchema = z.object({
+  replies: z.number(),
+  withThought: z.number(),
+  withFinding: z.number(),
+  distinctThoughts: z.number(),
+  thought: impactSimilaritySchema,
+  finding: impactSimilaritySchema,
+  closest: z.array(
+    z.object({
+      runId: z.string(),
+      ts: z.string(),
+      lane: z.string(),
+      kind: z.string(),
+      similarity: z.number(),
+      excerpt: z.string().nullable(),
+      visibility: visibilitySchema,
+    }),
+  ),
+});
+export type MindImpact = z.infer<typeof mindImpactSchema>;
+export type MindImpactSimilarity = MindImpact['thought'];
+
 /** `GET /api/v1/analysis`. Unknown fields are ignored (the contract only adds them). */
 export const analysisSchema = z.object({
   contractVersion: z.string(),
@@ -134,6 +170,8 @@ export const analysisSchema = z.object({
     heartbeats: z.number(),
     heartbeatShare: z.number().nullable(),
   }),
+  /** Optional: a core before contract 2.27.0 has no impact. */
+  impact: mindImpactSchema.optional(),
 });
 export type Analysis = z.infer<typeof analysisSchema>;
 export type AnalysisDay = Analysis['days'][number];
@@ -272,4 +310,26 @@ export function analysisTotals(a: Analysis): {
       innerLifeUsd: 0,
     },
   );
+}
+
+/** What the Mind in replies section says when no similarity was measured. */
+export const IMPACT_NOT_MEASURED = 'No similarity measured: semantic recall off or no replies yet.';
+
+/** A cosine similarity as `.42` (two decimals, no leading zero), or `–` when there is none. */
+export function similarity(v: number | null): string {
+  if (v === null) return '–';
+  const t = v.toFixed(2);
+  return t.startsWith('0.') ? t.slice(1) : t.startsWith('-0.') ? `-${t.slice(2)}` : t;
+}
+
+/** The similarity buckets of a summary in order, with their labels. */
+export function similarityBuckets(
+  s: MindImpactSimilarity,
+): readonly { key: string; label: string; value: number }[] {
+  return [
+    { key: 'under30', label: '<.30', value: s.under30 },
+    { key: 'under40', label: '.30–.40', value: s.under40 },
+    { key: 'under50', label: '.40–.50', value: s.under50 },
+    { key: 'atLeast50', label: '.50+', value: s.atLeast50 },
+  ];
 }
