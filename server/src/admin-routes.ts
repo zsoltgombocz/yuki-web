@@ -10,6 +10,7 @@ import {
   configRollbackParamsSchema,
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
+  influenceLabelParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
   productionNewParamsSchema,
@@ -91,6 +92,10 @@ const IDEA_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 /** The idea endpoint's answer when the admin directory is not configured. */
 export const IDEAS_NOT_CONFIGURED_MESSAGE =
   'Deciding video ideas from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
+/** The label endpoint's answer when the admin directory is not configured. */
+export const LABELS_NOT_CONFIGURED_MESSAGE =
+  'Labelling influence candidates from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 /** A production review without a result older than this no longer blocks another for the same production. */
 const PRODUCTION_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
@@ -928,6 +933,47 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  const labels = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    if (route !== 'POST /admin/influence/label') return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', LABELS_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = influenceLabelParamsSchema.safeParse(body.value);
+    if (!parsed.success) {
+      auditRefused(meta, 'influence_label', '(invalid_params)');
+      sendError(
+        res,
+        400,
+        'invalid_params',
+        'A label takes exactly { kind: finding | thought | opinion, runId, itemId, label: uses | no | unsure }.',
+      );
+      return true;
+    }
+    // A label changes nothing about her (it only rates the measuring), so no step-up and no busy
+    // check: a second label of the same candidate simply replaces the first. The session, CSRF
+    // token and same-origin checks still apply.
+    insertRequest(
+      res,
+      meta,
+      'influence_label',
+      parsed.data,
+      `${parsed.data.label} ${parsed.data.kind} ${parsed.data.itemId} in ${parsed.data.runId}`,
+    );
+    return true;
+  };
+
   /** The production id of a stored `production_review` request (its params are JSON text). */
   const productionIdOf = (params: string): string | null => {
     try {
@@ -1564,6 +1610,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await config(req, res, route, meta)) return;
       if (await merges(req, res, route, meta)) return;
       if (await ideas(req, res, route, meta)) return;
+      if (await labels(req, res, route, meta)) return;
       if (await productions(req, res, route, meta)) return;
       if (await mind(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;

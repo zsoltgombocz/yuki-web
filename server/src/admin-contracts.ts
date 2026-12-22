@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.27.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.30.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -14,7 +14,8 @@ import { z } from 'zod';
  * (its params are exactly `{}`), `idea-decide-params.schema.json` (`idea_decide`),
  * `production-review-params.schema.json` (`production_review`),
  * `production-new-params.schema.json` (`production_new`), and
- * `mind-revert-params.schema.json` (`mind_revert`). A test
+ * `mind-revert-params.schema.json` (`mind_revert`), and
+ * `influence-label-params.schema.json` (`influence_label`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -135,6 +136,7 @@ export const adminActionSchema = z.enum([
   'merge_reject',
   'doctor_run',
   'idea_decide',
+  'influence_label',
   'production_review',
   'production_new',
   'mind_revert',
@@ -189,6 +191,8 @@ export const adminResultCodeSchema = z.enum([
   'unknown_event',
   'not_revertible',
   'revert_failed',
+  'unknown_candidate',
+  'label_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -460,6 +464,29 @@ export const ideaDecideParamsSchema = z.strictObject({
   decision: z.enum(IDEA_DECISIONS),
 });
 export type IdeaDecideParams = z.infer<typeof ideaDecideParamsSchema>;
+
+/** What kind of mind item an influence candidate is about. */
+export const INFLUENCE_KINDS = ['finding', 'thought', 'opinion'] as const;
+/** The owner's labels on an influence candidate. */
+export const INFLUENCE_LABELS = ['uses', 'no', 'unsure'] as const;
+/** The reply run of a candidate. */
+export const INFLUENCE_RUN_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The item of a candidate: a node id, a thought id, or an opinion statement `<node>@<time>`. */
+export const INFLUENCE_ITEM_ID = /^[A-Za-z0-9_:.@-]{1,120}$/;
+
+/**
+ * `influence_label` params: the owner labels one influence candidate (whether the reply of `runId`
+ * demonstrably used the finding, thought or opinion statement `itemId`). Root answers
+ * `unknown_candidate` when the reply had no such candidate and `label_failed` when it could not be
+ * stored. A label changes nothing about her and does not restart the daemon.
+ */
+export const influenceLabelParamsSchema = z.strictObject({
+  kind: z.enum(INFLUENCE_KINDS),
+  runId: z.string().regex(INFLUENCE_RUN_ID),
+  itemId: z.string().regex(INFLUENCE_ITEM_ID),
+  label: z.enum(INFLUENCE_LABELS),
+});
+export type InfluenceLabelParams = z.infer<typeof influenceLabelParamsSchema>;
 
 /** What the owner decides about a production: start an accepted idea, or review its script. */
 export const PRODUCTION_DECISIONS = ['start', 'approve', 'changes', 'reject'] as const;

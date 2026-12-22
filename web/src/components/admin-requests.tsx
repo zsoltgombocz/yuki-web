@@ -49,6 +49,7 @@ const ACTION_LABEL: Record<string, string> = {
   merge_reject: 'Merge declined',
   doctor_run: 'Doctor run',
   idea_decide: 'Video idea decided',
+  influence_label: 'Influence candidate labelled',
   production_review: 'Production reviewed',
   production_new: 'New video started',
   mind_revert: 'Change of her mind undone',
@@ -108,6 +109,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                           : request.action === 'merge_apply' || request.action === 'merge_reject'
                             ? 'Waiting for the server to update the memories (usually within seconds).'
                             : request.action === 'idea_decide' ||
+                                request.action === 'influence_label' ||
                                 request.action === 'production_review' ||
                                 request.action === 'production_new'
                               ? 'Waiting for the server to record the decision (usually within seconds).'
@@ -140,6 +142,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'memory_revert' &&
             !r.action.startsWith('merge_') &&
             r.action !== 'idea_decide' &&
+            r.action !== 'influence_label' &&
             r.action !== 'production_review' &&
             r.action !== 'production_new' &&
             r.action !== 'mind_revert' &&

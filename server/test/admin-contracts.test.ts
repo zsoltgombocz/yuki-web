@@ -19,6 +19,11 @@ import {
   MIND_EVENT_ID_MAX,
   mindRevertParamsSchema,
   ideaDecideParamsSchema,
+  influenceLabelParamsSchema,
+  INFLUENCE_KINDS,
+  INFLUENCE_LABELS,
+  INFLUENCE_ITEM_ID,
+  INFLUENCE_RUN_ID,
   MERGE_ID,
   mergeActionParamsSchema,
   PERSONA_FILE_NAME,
@@ -105,7 +110,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.28.0', () => {
+  it('copies contract 2.30.0', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -149,8 +154,9 @@ describe('admin contract mirror', () => {
       'production-review-params.schema.json',
       'production-new-params.schema.json',
       'mind-revert-params.schema.json',
+      'influence-label-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.28.0');
+      expect(load(f)['x-contract-version']).toBe('2.30.0');
   });
 
   it('mirrors the mind_revert action, its params and result codes', () => {
@@ -221,6 +227,30 @@ describe('admin contract mirror', () => {
     expect(ok({ title: '', pitch: 'p' })).toBe(false);
     expect(ok({ title: 't' })).toBe(false);
     expect(ok({ title: 't', pitch: 'p', totpCode: '1' })).toBe(false);
+  });
+
+  it('mirrors the influence_label action, its params and result codes', () => {
+    expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('influence_label');
+    expect(adminRequestSchema.shape.action.safeParse('influence_label').success).toBe(true);
+    for (const c of ['unknown_candidate', 'label_failed']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+    const params = load('influence-label-params.schema.json');
+    expectSameShape(params, influenceLabelParamsSchema);
+    expect(prop(params, 'kind').enum).toEqual([...INFLUENCE_KINDS]);
+    expect(prop(params, 'label').enum).toEqual([...INFLUENCE_LABELS]);
+    expect(prop(params, 'runId').pattern).toBe(INFLUENCE_RUN_ID.source);
+    expect(prop(params, 'itemId').pattern).toBe(INFLUENCE_ITEM_ID.source);
+    const ok = {
+      kind: 'opinion',
+      runId: 'R1',
+      itemId: 'N1@2026-12-22T10:00:00.000Z',
+      label: 'uses',
+    };
+    expect(influenceLabelParamsSchema.safeParse(ok).success).toBe(true);
+    expect(influenceLabelParamsSchema.safeParse({ ...ok, label: 'maybe' }).success).toBe(false);
+    expect(influenceLabelParamsSchema.safeParse({ ...ok, itemId: 'a b' }).success).toBe(false);
   });
 
   it('mirrors the idea_decide action, its params and result codes', () => {

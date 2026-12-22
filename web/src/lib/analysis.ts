@@ -63,6 +63,150 @@ export const mindImpactSchema = z.object({
 export type MindImpact = z.infer<typeof mindImpactSchema>;
 export type MindImpactSimilarity = MindImpact['thought'];
 
+/** The release that brought the influence measuring (sections after impact). */
+export const INFLUENCE_MIN_CORE = 'yuki-core 0.22.0';
+/** What a section says on a core without it. */
+export const NEEDS_INFLUENCE_CORE = `needs ${INFLUENCE_MIN_CORE}`;
+
+const count = z.number();
+const labelValue = z.enum(['uses', 'no', 'unsure']);
+export type InfluenceLabelValue = z.infer<typeof labelValue>;
+export type InfluenceKind = 'finding' | 'thought' | 'opinion';
+export const INFLUENCE_KINDS: readonly InfluenceKind[] = ['finding', 'thought', 'opinion'];
+const labelCounts = z.object({ uses: count, no: count, unsure: count });
+
+/** One reply that may have used a finding, a thought or an opinion (heuristic). */
+export const influenceCandidateSchema = z.object({
+  runId: z.string(),
+  ts: z.string(),
+  lane: z.string(),
+  itemId: z.string(),
+  nodeId: z.string().nullable(),
+  excerpt: z.string().nullable(),
+  similarity: z.number(),
+  visibility: visibilitySchema,
+  label: labelValue.nullable(),
+});
+export type InfluenceCandidate = z.infer<typeof influenceCandidateSchema>;
+
+/** Context inclusion, notes opened, candidates, labels, reliability, cost (contract 2.30.0). */
+export const influenceSchema = z.object({
+  thoughtMeasuredSince: z.string().nullable(),
+  nodesMeasuredSince: z.string().nullable(),
+  notesOpened: z.object({
+    chatRuns: count,
+    runs: count,
+    items: z.array(
+      z.object({
+        runId: z.string(),
+        ts: z.string(),
+        lane: z.string(),
+        note: z.string().nullable(),
+        visibility: visibilitySchema,
+      }),
+    ),
+  }),
+  contextNodes: z
+    .object({
+      replies: count,
+      withNodes: count,
+      top: z.array(
+        z.object({
+          nodeId: z.string(),
+          title: z.string().nullable(),
+          type: z.string().nullable(),
+          replies: count,
+          visibility: visibilitySchema.nullable(),
+        }),
+      ),
+    })
+    .nullable(),
+  vectorsSince: z.string().nullable(),
+  candidates: z.object({
+    finding: z.array(influenceCandidateSchema),
+    thought: z.array(influenceCandidateSchema),
+    opinion: z.array(influenceCandidateSchema),
+  }),
+  labels: z.object({ finding: labelCounts, thought: labelCounts, opinion: labelCounts }),
+  reliability: z.array(
+    z.object({
+      kind: z.enum(['finding', 'thought', 'opinion']),
+      band: z.string(),
+      uses: count,
+      no: count,
+      unsure: count,
+      precision: z.number().nullable(),
+    }),
+  ),
+  vectorCost: z.array(
+    z.object({
+      day: z.string(),
+      mindVectorsUsd: z.number(),
+      mindImpactUsd: z.number(),
+      calls: count,
+    }),
+  ),
+});
+export type Influence = z.infer<typeof influenceSchema>;
+
+export const lifecycleSchema = z.object({
+  days: z.array(
+    z.object({
+      day: z.string(),
+      created: count,
+      answered: count,
+      dropped: z.object({ bored: count, crowdedOut: count, other: count }),
+      merged: count,
+      openAtEnd: count.nullable(),
+    }),
+  ),
+  openAge: z.object({ under1d: count, d1to3: count, d3to7: count, over7d: count }),
+  openNeverResearched: count,
+  researchOutcomes: z.array(z.object({ outcome: z.string(), runs: count })),
+});
+export type Lifecycle = z.infer<typeof lifecycleSchema>;
+
+export const developmentSchema = z.object({
+  measured: count,
+  items: z.array(
+    z.object({
+      thoughtId: z.string(),
+      ts: z.string(),
+      excerpt: z.string(),
+      earlierId: z.string(),
+      earlierTs: z.string(),
+      earlierExcerpt: z.string(),
+      similarity: z.number(),
+      sharedNodes: count,
+      visibility: visibilitySchema,
+    }),
+  ),
+});
+export type Development = z.infer<typeof developmentSchema>;
+
+export const opinionSchema = z.object({
+  nodeId: z.string(),
+  statement: z.string(),
+  status: z.string(),
+  confidence: z.number().nullable(),
+  createdAt: z.string(),
+  changedInRange: z.boolean(),
+  visibility: visibilitySchema,
+  history: z.array(
+    z.object({
+      at: z.string(),
+      statement: z.string(),
+      confidence: z.number(),
+      reason: z.string().nullable(),
+      runId: z.string().nullable(),
+    }),
+  ),
+  majorChanges: z.array(
+    z.object({ ts: z.string(), text: z.string(), runId: z.string().nullable() }),
+  ),
+});
+export type Opinion = z.infer<typeof opinionSchema>;
+
 /** `GET /api/v1/analysis`. Unknown fields are ignored (the contract only adds them). */
 export const analysisSchema = z.object({
   contractVersion: z.string(),
@@ -172,6 +316,36 @@ export const analysisSchema = z.object({
   }),
   /** Optional: a core before contract 2.27.0 has no impact. */
   impact: mindImpactSchema.optional(),
+  /** Optional from here on: a core before 0.22.0 (contract 2.30.0) has none of these. */
+  influence: influenceSchema.optional(),
+  lifecycle: lifecycleSchema.optional(),
+  thoughtDays: z.array(z.object({ day: z.string(), nodes: count, topics: count })).optional(),
+  development: developmentSchema.optional(),
+  opinions: z.array(opinionSchema).optional(),
+  topicDays: z
+    .array(
+      z.object({
+        day: z.string(),
+        researchRuns: count,
+        selfRuns: count,
+        top: z
+          .object({ topic: z.string(), title: z.string(), runs: count, share: z.number() })
+          .nullable(),
+      }),
+    )
+    .optional(),
+  health: z
+    .object({
+      days: z.array(
+        z.object({
+          day: z.string(),
+          failedRuns: count,
+          interruptedRuns: count,
+          droppedJobs: count,
+        }),
+      ),
+    })
+    .optional(),
 });
 export type Analysis = z.infer<typeof analysisSchema>;
 export type AnalysisDay = Analysis['days'][number];
@@ -332,4 +506,32 @@ export function similarityBuckets(
     { key: 'under50', label: '.40–.50', value: s.under50 },
     { key: 'atLeast50', label: '.50+', value: s.atLeast50 },
   ];
+}
+
+/** The yuki-web endpoint that files an `influence_label` request. */
+export const INFLUENCE_LABEL_PATH = '/admin/influence/label';
+
+/** What a kind of candidate is called. */
+export const KIND_TITLE: Record<InfluenceKind, string> = {
+  finding: 'Research findings',
+  thought: 'Thoughts',
+  opinion: 'Opinions',
+};
+
+/** The similarity bands in order with their labels. */
+export const BAND_LABEL: Record<string, string> = {
+  under30: '<.30',
+  under40: '.30–.40',
+  under50: '.40–.50',
+  atLeast50: '.50+',
+};
+
+/** "12 of 40" with a share, or "not available" when nothing was measured. */
+export function ofText(part: number, total: number): string {
+  return total === 0 ? 'not available' : `${part} of ${total} (${percent(part / total)})`;
+}
+
+/** The measuring cost over the range (vectors and similarity), in USD. */
+export function measuringCost(i: Influence): number {
+  return i.vectorCost.reduce((n, d) => n + d.mindVectorsUsd + d.mindImpactUsd, 0);
 }

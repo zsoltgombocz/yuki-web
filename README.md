@@ -597,28 +597,35 @@ persona file: edit or create it in the Persona editor like the others.
 The Analysis page (next to Mind) answers "is her inner life healthy?" for a range of local days
 from yuki-core's read-only analysis (`GET /api/v1/analysis`): quick picks Last 7 days (the
 default) and, when a persona epoch is active, This epoch, or two days of your choice; at most 31
-days. The core computes everything; the page lays it out:
+days. The core computes everything; the page lays it out in seven sections, each with a short
+definition, and says "not available" where nothing was measured (never a misleading 0):
 
-- **Warnings** first, one card each with a plain sentence, the days it concerns and the numbers
-  behind it: one topic taking over the research, days when most thoughts faced inward, thoughts
-  repeating each other, web hours left unused while questions were itchy (or every web hour used
-  every day), the inner life at its cap, silent days, promises taking a third of the heartbeats,
-  runs left interrupted. With none, a calm card says nothing stands out.
-- **Numbers and charts:** thoughts (with the inward share), research and discovery runs,
-  repeating thoughts and spend; thoughts and spend per day as bars; a day-by-day table with
-  thoughts outward and inward, thought ticks, research and discovery, web slots against the cap,
-  heartbeats by kind (promise, roam, inner, rest), inner-life spend against its cap and total
-  spend. A day not over yet is marked "so far"; days before the core's bounded logs reach back
-  say so.
-- **Research topics** with their runs and share (about herself marked), **repeating thoughts**
-  with up to five example groups (her own words; private ones carry their label), and the
-  **curiosity** and **promise** counts.
-- **Mind in replies:** how many delivered replies were built with her inner state, how many carried
-  a thought (and how many different ones) or a finding, the median similarity of the reply to it
-  and the spread (<.30, .30–.40, .40–.50, .50+) for thoughts and findings, and the five closest
-  replies (similarity, thought or finding, lane, excerpt), each linking to its trace. A rough
-  measure: a reply can use a thought in other words, or not at all. Similarity needs semantic
-  recall; without it the section says none was measured. Needs yuki-core with contract 2.27.0.
+- **Overview:** the warnings first (one card each: a plain sentence, the days, the numbers behind
+  it; a calm card when nothing stands out), the range in numbers, thoughts and spend per day, and
+  the day-by-day table (thoughts outward and inward, ticks, research and discovery, web slots
+  against the cap, heartbeats by kind, inner-life spend against its cap, total spend).
+- **Mind influence:** "Mind in replies" (how close a reply came to the thought or finding it
+  carried, a heuristic), then context inclusion kept apart from influence (replies that carried a
+  thought, a finding or mind nodes; chat runs that opened a note; the nodes that reached the most
+  replies, linked to the Mind page), then **candidates for review** in three groups — research
+  findings, thoughts, opinions — each linked to the reply's run and the mind node, with **Uses it /
+  No / Unsure** buttons that file an `influence_label` admin request and show its state until root
+  answers. Only "Uses it" is confirmed influence. A reliability table shows, per kind and
+  similarity band, your labels and the precision (uses ÷ (uses + no)); the measuring cost of the
+  range closes the section.
+- **Thought quality:** repeating thoughts with example groups, facing and topics per day, and
+  thoughts that build on an earlier one (a heuristic band of similarity, shared nodes marked).
+- **Curiosity lifecycle:** open at the start and end, created, answered, dropped, merged, the open
+  ones by age and never researched, research outcomes, and created vs resolved per day.
+- **Personality development:** her stored opinions (not the persona you wrote) with every dated
+  statement, its reason and its run, and their Timeline entries.
+- **Research & topics:** the topics with runs and share (about herself marked) and the
+  concentration per day.
+- **System health:** failed background runs, interrupted runs and dropped jobs per day, the promise
+  counts, and how far the bounded logs reach back.
+
+The influence parts, candidates, labels and the new sections need yuki-core 0.22.0 (contract
+2.30.0); on an older core each says so.
 
 Every text from the core is plain text. On a core without the analysis the page says to update
 yuki-core (contract 2.20.0).

@@ -309,9 +309,7 @@ describe('analysis view', () => {
   it('shows the mind in replies: counts, spreads and the closest replies linked to their traces', () => {
     const html = render(analysis({ impact: impact() }));
     expect(html).toContain('Mind in replies');
-    expect(html).toContain(
-      'A rough measure: a reply can use a thought in other words, or not at all.',
-    );
+    expect(html).toContain('A reply can use a thought in other words, or not at all.');
     expect(html).toContain('Replies built with the inner state');
     expect(html).toContain('(3 different thoughts)');
     expect(html).toContain('median <span class="tabular-nums">.41</span>');
@@ -323,7 +321,9 @@ describe('analysis view', () => {
     expect(html).toContain('DM Taylor');
     expect(html).toContain('no longer kept');
     expect(html).toContain('>private<');
-    expect(html.indexOf('Mind in replies')).toBeGreaterThan(html.indexOf('Promises'));
+    // Mind influence comes right after the overview, before the other sections.
+    expect(html.indexOf('Mind in replies')).toBeLessThan(html.indexOf('Promises'));
+    expect(html.indexOf('Mind in replies')).toBeGreaterThan(html.indexOf('Day by day'));
     expect(html).not.toContain(IMPACT_NOT_MEASURED);
   });
 

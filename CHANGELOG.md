@@ -11,9 +11,11 @@ supports (`yukiContract` in `package.json`).
 
 - Export one run: the bottom of a run (its page and the drawer) has "Export this run", a download of the run with its activity log lines as `yuki-run-<id>….json.gz`, with two switches: "Include the conversation" (on by default: the messages of its lane around the run) and "Include the trace (prompts and raw responses)" (off). For looking at one reply without a day's export. Needs yuki-core 0.22.0 (contract 2.28.0); an older core says which release it needs.
 
+- Analysis, rebuilt around the question "does her mind reach her conversations?": seven sections in order — Overview, Mind influence, Thought quality, Curiosity lifecycle, Personality development, Research & topics, System health — each with a one-line definition, and "not available" wherever nothing was measured. Mind influence keeps context inclusion (replies that carried a thought, a finding or mind nodes; notes opened in chat; the nodes that reached most replies) apart from influence, lists heuristic candidates for review in separate groups for research findings, thoughts and opinions (linked to the reply's run and the mind node), and lets you label each one **Uses it / No / Unsure**: the label files an `influence_label` admin request (`POST /admin/influence/label`) and shows its state until root answers. Only "Uses it" counts as confirmed; a reliability table shows the precision of each similarity band against your labels, and the measuring cost of the range is shown. Thought quality adds facing and topics per day and thoughts building on earlier ones; Curiosity lifecycle adds created vs resolved per day and the open ones by age; Personality development lists her stored opinions with every dated statement, reason and run; Research & topics adds the concentration per day; System health adds failed, interrupted and dropped work per day. Needs yuki-core 0.22.0 (contract 2.30.0); an older core shows "needs yuki-core 0.22.0" in those places.
+
 ### Changed
 
-- Contracts 2.28.0 (range stays ^2.10.0).
+- Contracts 2.30.0 (range stays ^2.10.0).
 
 ## [0.17.0] - 2026-12-22
 
