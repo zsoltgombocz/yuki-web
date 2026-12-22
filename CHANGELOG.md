@@ -7,6 +7,8 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 ### Fixed
 
 - Settings: a read-only pattern with `*` in the middle (a restic target's `repository`) is shown as read-only too, matching what the server refuses.
@@ -565,7 +567,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.12.0...v0.13.0
