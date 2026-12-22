@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.27.0');
+    expect(openapi.info.version).toBe('2.28.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
@@ -449,6 +449,55 @@ describe('proxy forwarding', () => {
     });
     expect(old.status).toBe(404);
     expect(old.json().error.code).toBe('not_found');
+  });
+
+  it('streams one run as a download with its options', async () => {
+    expect(matchProxyRoute('/api/v1/runs/01JABCDEF/export')).toEqual({
+      template: '/api/v1/runs/{id}/export',
+      kind: 'download',
+    });
+    const doc = gzipSync(Buffer.from(JSON.stringify({ exportVersion: 1, runId: '01JABCDEF' })));
+    h.setUpstream(
+      () =>
+        new Response(doc, {
+          headers: {
+            'content-type': 'application/gzip',
+            'content-length': String(doc.byteLength),
+            'content-disposition': 'attachment; filename="yuki-run-01JABCDEF.json.gz"',
+          },
+        }),
+    );
+    const body = await new Promise<{ headers: Record<string, unknown>; data: Buffer }>(
+      (resolve, reject) => {
+        httpRequest(
+          {
+            host: '127.0.0.1',
+            port: h.port,
+            path: '/api/v1/runs/01JABCDEF/export?trace=true&conversation=true',
+            headers: { cookie },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => {
+              resolve({ headers: res.headers, data: Buffer.concat(chunks) });
+            });
+          },
+        )
+          .on('error', reject)
+          .end();
+      },
+    );
+    expect(body.headers['content-disposition']).toContain('yuki-run-01JABCDEF.json.gz');
+    expect(JSON.parse(gunzipSync(body.data).toString('utf8'))).toMatchObject({
+      runId: '01JABCDEF',
+    });
+    expect(h.fetchCalls[0]!.url).toContain(
+      '/api/v1/runs/01JABCDEF/export?trace=true&conversation=true',
+    );
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
+      'application/gzip',
+    );
   });
 
   it('forwards the SSE log stream with Last-Event-ID', async () => {

@@ -29,6 +29,7 @@ import {
   IconSparkle,
   IconWrench,
 } from './icons';
+import { RunExport } from './run-export';
 import { Avatar, LaneChip, PersonChip } from './kit/chips';
 import { Cost } from './kit/cost';
 import { Collapsible, CopyButton, jsonText, RawBlock, sizeLabel } from './kit/details-block';
@@ -518,6 +519,7 @@ export function RunStory({
       <Steps data={data} />
       <Checks data={data} />
       <Details data={data} />
+      <RunExport runId={data.detail.run.runId} />
     </div>
   );
 }

@@ -7,6 +7,14 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- Export one run: the bottom of a run (its page and the drawer) has "Export this run", a download of the run with its activity log lines as `yuki-run-<id>….json.gz`, with two switches: "Include the conversation" (on by default: the messages of its lane around the run) and "Include the trace (prompts and raw responses)" (off). For looking at one reply without a day's export. Needs yuki-core 0.22.0 (contract 2.28.0); an older core says which release it needs.
+
+### Changed
+
+- Contracts 2.28.0 (range stays ^2.10.0).
+
 ## [0.17.0] - 2026-12-22
 
 ### Added

@@ -30,6 +30,7 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/turns', kind: 'json' },
   { template: '/api/v1/runs/{id}', kind: 'json' },
   { template: '/api/v1/runs/{id}/trace', kind: 'json' },
+  { template: '/api/v1/runs/{id}/export', kind: 'download' },
   { template: '/api/v1/messages/{id}/run', kind: 'json' },
   { template: '/api/v1/logs', kind: 'json' },
   { template: '/api/v1/logs/stream', kind: 'sse' },

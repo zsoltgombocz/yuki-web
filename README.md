@@ -221,6 +221,12 @@ A second card, **Mind**, downloads what her mind did between two days (`GET /api
 yuki-core 0.12.0, contract 2.14.0) as `yuki-mind-<from>_<to>.json.gz`, with the same progress and
 cancel; it is described under Mind.
 
+One run alone: the bottom of a run (its page and the drawer) has **Export this run**
+(`GET /api/v1/runs/{id}/export`, yuki-core 0.22.0, contract 2.28.0), saved as
+`yuki-run-<id>[-conversation][-trace].json.gz`: the run with its activity log lines, and two
+switches, "Include the conversation" (on: the lane's messages around the run) and "Include the trace
+(prompts and raw responses)" (off). An older core is told which release it needs.
+
 ## Persona
 
 The Persona page edits the live persona files (top-level `.md`, `.yaml` and `.yml` files up to
