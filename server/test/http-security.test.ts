@@ -16,7 +16,7 @@ import {
 function expectSecurityHeaders(r: TestResponse): void {
   expect(r.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);
   expect(r.headers['content-security-policy']).toBe(
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   );
   expect(r.headers['x-content-type-options']).toBe('nosniff');
   expect(r.headers['referrer-policy']).toBe('no-referrer');

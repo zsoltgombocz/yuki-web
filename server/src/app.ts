@@ -1,4 +1,7 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import type { AdminRoutes } from './admin-routes.js';
 import type { AuditStore } from './audit-store.js';
@@ -25,7 +28,7 @@ import {
 } from './http-util.js';
 import type { Logger } from './logger.js';
 import { MIN_PASSWORD_LENGTH } from './passwords.js';
-import type { ApiProxy } from './proxy.js';
+import { matchProxyRoute, type ApiProxy } from './proxy.js';
 import { applySecurityHeaders } from './security-headers.js';
 import { SESSION_ABSOLUTE_MS, type SessionStore, type ValidSession } from './session-store.js';
 import { SETUP_TOKEN_MESSAGES } from './setup-token.js';
@@ -45,6 +48,40 @@ export interface AppDeps {
   /** The admin endpoints (persona editing, admin requests) under `/admin/`. */
   admin: AdminRoutes;
   staticFiles: StaticFiles;
+  /**
+   * The avatar model the talk page loads (a VRM file on this server), served at
+   * `/talk/avatar.vrm` to a logged-in owner; absent or missing: the page draws a placeholder.
+   */
+  talkAvatarPath?: string;
+}
+
+/** Where the talk page loads her avatar model from. */
+export const TALK_AVATAR_PATH = '/talk/avatar.vrm';
+
+/** Largest avatar file served (a VRM with textures is usually 10–60 MB). */
+const MAX_AVATAR_BYTES = 200 * 1024 * 1024;
+
+/** Sends the avatar file, or 404 when there is none (the page then draws a placeholder). */
+async function serveAvatar(
+  req: IncomingMessage,
+  res: ServerResponse,
+  file: string | undefined,
+): Promise<void> {
+  const st = file === undefined ? null : await stat(file).catch(() => null);
+  if (file === undefined || st === null || !st.isFile() || st.size > MAX_AVATAR_BYTES) {
+    sendError(res, 404, 'not_found', 'no avatar model on this server');
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': 'model/gltf-binary',
+    'Content-Length': st.size,
+    'Cache-Control': 'private, no-cache',
+  });
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  await pipeline(createReadStream(file), res);
 }
 
 /** The HTTP request handler. */
@@ -558,9 +595,32 @@ export function createApp(deps: AppDeps): RequestHandler {
       return;
     }
     if (path === '/api' || path.startsWith('/api/')) {
+      const s = requireSession(req, res);
+      if (s === null) {
+        req.resume();
+        return;
+      }
+      // The talk page's message is the one write through the proxy: CSRF and same origin first.
+      // Any other method goes on to the proxy, which answers 405.
+      if (req.method === 'POST' && matchProxyRoute(url.pathname)?.kind === 'post') {
+        if (!checkWrite(req, res, s.session)) {
+          req.resume();
+          return;
+        }
+      } else {
+        req.resume();
+      }
+      await proxy.handle(req, res, url);
+      return;
+    }
+    if (path === TALK_AVATAR_PATH) {
       req.resume();
       if (requireSession(req, res) === null) return;
-      await proxy.handle(req, res, url);
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendError(res, 405, 'method_not_allowed', 'method not allowed', { Allow: 'GET, HEAD' });
+        return;
+      }
+      await serveAvatar(req, res, deps.talkAvatarPath);
       return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {

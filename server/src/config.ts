@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { err, ok, type Result } from './result.js';
 
@@ -17,6 +18,8 @@ export interface WebConfig {
   adminDir: string | null;
   /** Directory of the built frontend. */
   publicDir: string;
+  /** The avatar model of the talk page (VRM); `<data dir>/talk/avatar.vrm` unless set. */
+  talkAvatar: string;
 }
 
 /** An optional directory: unset or empty means not configured. */
@@ -36,6 +39,7 @@ const envSchema = z.object({
   YUKI_WEB_PORT: z.coerce.number().int().min(1).max(65535).default(8790),
   YUKI_WEB_DATA: z.string().min(1).default('/var/lib/yuki-web'),
   YUKI_ADMIN_DIR: optionalPath,
+  YUKI_WEB_TALK_AVATAR: optionalPath,
 });
 
 /**
@@ -62,5 +66,6 @@ export function loadConfig(
     dataDir: e.YUKI_WEB_DATA,
     adminDir: e.YUKI_ADMIN_DIR,
     publicDir,
+    talkAvatar: e.YUKI_WEB_TALK_AVATAR ?? join(e.YUKI_WEB_DATA, 'talk', 'avatar.vrm'),
   });
 }

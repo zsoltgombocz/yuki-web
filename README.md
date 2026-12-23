@@ -60,14 +60,15 @@ prints a new link; using it replaces the password and the authenticator and ends
 
 Set by systemd from `/etc/yuki/web.env` (written by `yukictl web enable`):
 
-| Variable         | Default             | Meaning                                                                              |
-| ---------------- | ------------------- | ------------------------------------------------------------------------------------ |
-| `YUKI_API_URL`   | (required)          | The daemon's API, e.g. `http://127.0.0.1:8787`                                       |
-| `YUKI_API_TOKEN` | (required)          | The owner token of the daemon's API (never sent onwards)                             |
-| `YUKI_WEB_BIND`  | `127.0.0.1`         | One IP address to listen on (wildcards are refused)                                  |
-| `YUKI_WEB_PORT`  | `8790`              | The port                                                                             |
-| `YUKI_WEB_DATA`  | `/var/lib/yuki-web` | `web.db` (account, sessions, audit, voicelab rankings), `requests.db`, `setup-token` |
-| `YUKI_ADMIN_DIR` | (unset)             | Root's admin directory: request results, persona history                             |
+| Variable               | Default                           | Meaning                                                                              |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
+| `YUKI_API_URL`         | (required)                        | The daemon's API, e.g. `http://127.0.0.1:8787`                                       |
+| `YUKI_API_TOKEN`       | (required)                        | The owner token of the daemon's API (never sent onwards)                             |
+| `YUKI_WEB_BIND`        | `127.0.0.1`                       | One IP address to listen on (wildcards are refused)                                  |
+| `YUKI_WEB_PORT`        | `8790`                            | The port                                                                             |
+| `YUKI_WEB_DATA`        | `/var/lib/yuki-web`               | `web.db` (account, sessions, audit, voicelab rankings), `requests.db`, `setup-token` |
+| `YUKI_ADMIN_DIR`       | (unset)                           | Root's admin directory: request results, persona history                             |
+| `YUKI_WEB_TALK_AVATAR` | `<YUKI_WEB_DATA>/talk/avatar.vrm` | The talk page's avatar model (a VRM file); without it the page draws a placeholder   |
 
 The service runs as `yuki-web` with systemd hardening (read-only system, no capabilities, only
 `/var/lib/yuki-web` writable). The unit ships with yuki-core (`deploy/systemd/yuki-web.service`)
@@ -226,6 +227,27 @@ One run alone: the bottom of a run (its page and the drawer) has **Export this r
 `yuki-run-<id>[-conversation][-trace].json.gz`: the run with its activity log lines, and two
 switches, "Include the conversation" (on: the lane's messages around the run) and "Include the trace
 (prompts and raw responses)" (off). An older core is told which release it needs.
+
+## Talk
+
+`/talk` is a full-screen page outside the admin: her avatar, the subtitle of her latest reply, a
+short scrollback (Messages) and a text box. You write, she answers there, and the avatar follows
+what really happens: listening when your message arrives, thinking while she works (reading while
+she searches the web), speaking with the reply's mood for as long as it takes to say (no voice
+yet), then back to rest; asleep during quiet hours. The mood fades back to her baseline over a few
+minutes. Her body language comes from `persona/stage.yaml` (edit it on the Persona page; every
+section is optional).
+
+- **Turn it on** in yuki-core: `web_chat.enabled: true` (Settings page). Until then the page says
+  so; on a core before 0.23.0 it says which release it needs.
+- **Only you** talk there, through this login (session, CSRF token, same origin). The conversation
+  is private to you like your DM, and her shell and user tools are not offered there.
+- **Her model:** put a VRM file at `/var/lib/yuki-web/talk/avatar.vrm` (or set
+  `YUKI_WEB_TALK_AVATAR`): `sudo install -D -o yuki-web -g yuki-web -m 0600 avatar.vrm
+/var/lib/yuki-web/talk/avatar.vrm`, then reload the page. Without one the page draws a simple
+  placeholder figure that shows the same motion. Expressions it uses when the model has them:
+  `happy`, `angry`, `sad`, `relaxed`, `surprised`, `blink`, `aa`, `oh`, and the custom `smug`,
+  `halfLidded`, `pout`, `blush`, `browRaise`.
 
 ## Persona
 
@@ -760,9 +782,10 @@ password still needs `sudo yukictl web reset-password` on the server.
   but still the session, the CSRF token and a same-origin request.
 - **API proxy:** only the `GET` routes of the core's contract (`contracts/openapi.json`) are
   forwarded, with the query string and nothing else from the browser (no cookies, no headers);
-  anything else is 404, other methods 405.
+  anything else is 404, other methods 405. The one write is the talk page's
+  `POST /api/v1/talk/messages`, after the session, CSRF token and same-origin checks.
 - **Headers:** `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self';
-img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none';
+img-src 'self' data: blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none';
 form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `Cross-Origin-Opener-Policy: same-origin` on every response. The build fails if the frontend
   output contains an inline script or style.
@@ -845,20 +868,21 @@ a small caret-range parser.
 
 Build and development only (bundled into `public/` or used by tooling):
 
-| Package                                                                                                        | Why                                              |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `react`, `react-dom`                                                                                           | The UI                                           |
-| `react-router`                                                                                                 | Routes, deep links, filters in the URL           |
-| `@tanstack/react-query`                                                                                        | Fetching, caching, cursor paging                 |
-| `tailwindcss`, `@tailwindcss/vite`                                                                             | Styling (compiled to one CSS file)               |
-| `qrcode`                                                                                                       | The TOTP QR code on the setup page (a data: URL) |
-| `diff`                                                                                                         | Line diffs for the persona review and history    |
-| `sigma`, `graphology`, `graphology-types`                                                                      | The Mind graph: WebGL rendering of its model     |
-| `graphology-layout-forceatlas2`                                                                                | The Mind graph's force layout (in a worker)      |
-| `vite`, `@vitejs/plugin-react`                                                                                 | Frontend build and dev server                    |
-| `typescript`, `tsx`, `@types/*`                                                                                | Types, the server build, the dev runner          |
-| `vitest`                                                                                                       | Tests                                            |
-| `eslint`, `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-config-prettier`, `prettier` | Lint and format                                  |
+| Package                                                                                                        | Why                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `react`, `react-dom`                                                                                           | The UI                                                                    |
+| `react-router`                                                                                                 | Routes, deep links, filters in the URL                                    |
+| `@tanstack/react-query`                                                                                        | Fetching, caching, cursor paging                                          |
+| `tailwindcss`, `@tailwindcss/vite`                                                                             | Styling (compiled to one CSS file)                                        |
+| `qrcode`                                                                                                       | The TOTP QR code on the setup page (a data: URL)                          |
+| `diff`                                                                                                         | Line diffs for the persona review and history                             |
+| `sigma`, `graphology`, `graphology-types`                                                                      | The Mind graph: WebGL rendering of its model                              |
+| `graphology-layout-forceatlas2`                                                                                | The Mind graph's force layout (in a worker)                               |
+| `three`, `@pixiv/three-vrm`                                                                                    | The talk page: WebGL rendering of her VRM avatar (loaded only on `/talk`) |
+| `vite`, `@vitejs/plugin-react`                                                                                 | Frontend build and dev server                                             |
+| `typescript`, `tsx`, `@types/*`                                                                                | Types, the server build, the dev runner                                   |
+| `vitest`                                                                                                       | Tests                                                                     |
+| `eslint`, `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-config-prettier`, `prettier` | Lint and format                                                           |
 
 Markdown is rendered only for release notes, by a small built-in renderer
 (`web/src/components/markdown.tsx`: React elements only, raw HTML as text, `http(s)` links only),

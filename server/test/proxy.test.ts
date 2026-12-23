@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 describe('proxy allowlist', () => {
-  it('matches exactly the GET routes of contracts/openapi.json', () => {
+  it('matches exactly the GET routes of contracts/openapi.json and the talk POST', () => {
     const openapi = z
       .object({
         info: z.object({ version: z.string() }),
@@ -26,12 +26,20 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.30.0');
+    expect(openapi.info.version).toBe('2.31.0');
     const gets = Object.entries(openapi.paths)
       .filter(([, ops]) => 'get' in ops)
       .map(([p]) => p)
       .sort();
-    expect(PROXY_ROUTES.map((r) => r.template).sort()).toEqual(gets);
+    expect(
+      PROXY_ROUTES.filter((r) => r.kind !== 'post')
+        .map((r) => r.template)
+        .sort(),
+    ).toEqual(gets);
+    const posts = Object.entries(openapi.paths)
+      .filter(([, ops]) => 'post' in ops)
+      .map(([p]) => p);
+    expect(PROXY_ROUTES.filter((r) => r.kind === 'post').map((r) => r.template)).toEqual(posts);
   });
 
   it('accepts only safe path parameters', () => {

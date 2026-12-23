@@ -112,6 +112,7 @@ const app = createApp({
   }),
   admin,
   staticFiles: createStaticFiles({ root: config.publicDir, logger }),
+  talkAvatarPath: config.talkAvatar,
 });
 
 const server = createServer(app);
