@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   ADMIN_MAX_PARAMS_BYTES,
@@ -11,7 +11,6 @@ import {
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
   influenceLabelParamsSchema,
-  talkInviteParamsSchema,
   talkRevokeParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
@@ -100,7 +99,7 @@ export const LABELS_NOT_CONFIGURED_MESSAGE =
   'Labelling influence candidates from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 export const TALK_NOT_CONFIGURED_MESSAGE =
-  'Talk invites from the web are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+  'Talk sessions from the web are not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
 /** A production review without a result older than this no longer blocks another for the same production. */
 const PRODUCTION_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
@@ -198,13 +197,6 @@ const configApplyBody = z.object({
   totpCode,
 });
 const configRollbackBody = z.object({ historyId: z.unknown(), base: z.unknown(), totpCode });
-const talkInviteBody = z.object({
-  label: z.unknown(),
-  personId: z.unknown().optional(),
-  uses: z.unknown().optional(),
-  days: z.unknown().optional(),
-  totpCode,
-});
 const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   /** Only this action's requests (newest first). */
@@ -393,7 +385,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     action: AdminAction,
     params: unknown,
     detail: string,
-    extra: Readonly<Record<string, string>> = {},
   ): void => {
     const { id, kicked } = requests.insert(action, params);
     audit.record({
@@ -406,7 +397,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     logger.info('admin request created', { action, id, kicked });
     if (!kicked)
       logger.warn('could not write requests.kick; the one-minute timer will pick it up', { id });
-    sendJson(res, 202, { ...extra, id });
+    sendJson(res, 202, { id });
   };
 
   /** Step-up, insert, kick and audit; answers 202 `{ id }`. */
@@ -417,7 +408,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     params: unknown,
     code: string,
     detail: string,
-    extra: Readonly<Record<string, string>> = {},
   ): void => {
     const size = Buffer.byteLength(JSON.stringify(params), 'utf8');
     if (size > ADMIN_MAX_PARAMS_BYTES) {
@@ -446,7 +436,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         );
       return;
     }
-    insertRequest(res, meta, action, params, detail, extra);
+    insertRequest(res, meta, action, params, detail);
   };
 
   const ops: AdminRequestOps = { view, auditRefused, insertRequest, createRequest };
@@ -994,69 +984,26 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     route: string,
     meta: ClientMeta,
   ): Promise<boolean> => {
-    if (route !== 'POST /admin/talk/invite' && route !== 'POST /admin/talk/revoke') return false;
+    if (route !== 'POST /admin/talk/revoke') return false;
     if (files === null) {
       req.resume();
       sendError(res, 503, 'admin_not_configured', TALK_NOT_CONFIGURED_MESSAGE);
       return true;
     }
-    if (route === 'POST /admin/talk/revoke') {
-      const body = await readJsonBody(req, z.unknown());
-      if (!body.ok) {
-        sendError(res, body.error.status, 'bad_request', body.error.message);
-        return true;
-      }
-      const parsed = talkRevokeParamsSchema.safeParse(body.value);
-      if (!parsed.success || !/^[A-Za-z0-9]+$/.test(parsed.data.id)) {
-        auditRefused(meta, 'talk_revoke', '(invalid_params)');
-        sendError(
-          res,
-          400,
-          'invalid_params',
-          'A revoke takes exactly { id } of an invite or a session.',
-        );
-        return true;
-      }
-      // Revoking only takes access away, so no step-up; the session, CSRF token and same-origin
-      // checks still apply.
-      insertRequest(res, meta, 'talk_revoke', parsed.data, parsed.data.id);
-      return true;
-    }
-    const body = await readJsonBody(req, talkInviteBody);
+    const body = await readJsonBody(req, z.unknown());
     if (!body.ok) {
       sendError(res, body.error.status, 'bad_request', body.error.message);
       return true;
     }
-    // The code is made here and shown to the owner once; only its hash goes to the request, the
-    // audit log and the core.
-    const code = randomBytes(32).toString('base64url');
-    const parsed = talkInviteParamsSchema.safeParse({
-      codeHash: createHash('sha256').update(code, 'utf8').digest('hex'),
-      ...(body.value.personId !== undefined ? { personId: body.value.personId } : {}),
-      label: body.value.label,
-      uses: body.value.uses ?? 1,
-      ...(body.value.days !== undefined ? { days: body.value.days } : {}),
-    });
-    if (!parsed.success) {
-      auditRefused(meta, 'talk_invite', '(invalid_params)');
-      sendError(
-        res,
-        400,
-        'invalid_params',
-        'An invite takes { label (1–80 characters), personId?, uses (1–100)?, days (1–90)? }.',
-      );
+    const parsed = talkRevokeParamsSchema.safeParse(body.value);
+    if (!parsed.success || !/^[A-Za-z0-9]+$/.test(parsed.data.id)) {
+      auditRefused(meta, 'talk_revoke', '(invalid_params)');
+      sendError(res, 400, 'invalid_params', 'A revoke takes exactly { id } of a session.');
       return true;
     }
-    // An invite lets someone talk with her (as the chosen person, even as you): a step-up.
-    createRequest(
-      res,
-      meta,
-      'talk_invite',
-      parsed.data,
-      body.value.totpCode,
-      `${parsed.data.label}${parsed.data.personId !== undefined ? ` as ${parsed.data.personId}` : ''}, ${String(parsed.data.uses)} use(s)`,
-      { code },
-    );
+    // Ending a session only takes access away, so no step-up; the session, CSRF token and
+    // same-origin checks still apply.
+    insertRequest(res, meta, 'talk_revoke', parsed.data, parsed.data.id);
     return true;
   };
 
@@ -1753,7 +1700,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/productions/review' ||
         p === '/admin/productions/new' ||
         p === '/admin/mind/revert' ||
-        p === '/admin/talk/invite' ||
         p === '/admin/talk/revoke' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||

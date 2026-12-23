@@ -227,22 +227,21 @@ One run alone: the bottom of a run (its page and the drawer) has **Export this r
 switches, "Include the conversation" (on: the lane's messages around the run) and "Include the trace
 (prompts and raw responses)" (off). An older core is told which release it needs.
 
-## Talk invites
+## Talk sessions
 
-The talk page itself is a separate public web app (yuki-public-web), not part of this admin: the
-people you invite write to her there and her avatar answers. This page (**Talk invites**) makes
-and revokes its invite links (yuki-core 0.23.0, contract 2.31.0):
+The talk page itself is a separate public web app (yuki-public-web), not part of this admin:
+people log in there with Discord, write to her and her avatar answers. The only way in is "Log in
+with Discord", and only for the Discord ids in yuki-core's `talk.discord_login`; there are no
+invite links. This page (**Talk sessions**, yuki-core 0.23.0, contract 2.31.0):
 
-- **New invite:** who it is for (only you see that), who it talks as (a new person per visitor,
-  who gives a name, or an existing person, e.g. you or a Discord friend), how many uses (each
-  visitor a person of their own) and for how many days. It needs your authenticator code. The
-  code is made here and the link (`<talk.public_url>/i/<code>`) is shown **once**; only its hash
-  goes to the request, the audit log and the core. It works as soon as root has applied the
-  request.
-- **Invites:** each invite's state and uses, and the sessions it opened (name, since, last seen).
-  **Revoke** ends an invite and every session it opened; **End this session** ends one device.
-  Neither needs a code (they only take access away).
-- **Turn the talk page on** in yuki-core: `talk.enabled: true` and `talk.public_url` (Settings page).
+- **Who may log in:** the ids in `talk.discord_login` now, with a link to the Settings page where
+  the list is changed. Each talks as the person that Discord account is: you as yourself, someone
+  she knows from Discord as themselves, anyone else as a new person under their Discord name.
+  Taking an id off the list ends its sessions once the change is applied.
+- **Sessions:** every login (person, when, last seen, and whether it is active, no longer allowed
+  or ended). **End this session** ends one device; it needs no code (it only takes access away).
+- **Turn the talk page on** in yuki-core: `talk.enabled: true`, `talk.public_url` and
+  `talk.discord_login` (Settings page).
 
 ## Persona
 

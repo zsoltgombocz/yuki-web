@@ -63,7 +63,7 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/config', kind: 'json' },
   { template: '/api/v1/merges', kind: 'json' },
   { template: '/api/v1/analysis', kind: 'json' },
-  { template: '/api/v1/talk-invites', kind: 'json' },
+  { template: '/api/v1/talk-sessions', kind: 'json' },
 ];
 
 /** A path parameter: ids are ULID-like or numeric Discord ids; nothing that could change the path. */

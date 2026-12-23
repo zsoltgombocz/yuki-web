@@ -19,7 +19,7 @@ import { MessageRedirectPage } from './pages/message-redirect';
 import { OverviewPage } from './pages/overview';
 import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
-import { TalkInvitesPage } from './pages/talk-invites';
+import { TalkSessionsPage } from './pages/talk-sessions';
 import { PersonaPage } from './pages/persona';
 import { ProductionsPage } from './pages/productions';
 import { RunDetailPage } from './pages/run-detail';
@@ -80,7 +80,7 @@ export function App() {
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
         <Route path="promises" element={<PromisesPage />} />
-        <Route path="talk-invites" element={<TalkInvitesPage />} />
+        <Route path="talk-sessions" element={<TalkSessionsPage />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:id" element={<PersonPage />} />
         <Route path="memory" element={<MemoryPage />} />

@@ -9,16 +9,12 @@ supports (`yukiContract` in `package.json`).
 
 ### Added
 
-- Talk invites lists Discord logins too: people in `talk.discord_login` who logged in on the talk
-  page with Discord, each session with an "End this session" button.
-- Talk invites: a page that makes and revokes invite links of the talk page (the separate public
-  web app where invited people write to her and her avatar answers). An invite is for a new person
-  per visitor (who gives a name) or talks as an existing person; it has a number of uses and days.
-  Making one needs the authenticator code; the code is made here and the link is shown once, only
-  its hash reaching the request, the audit log and the core (admin request `talk_invite`). Revoking
-  an invite or ending one session (`talk_revoke`) needs no code. The list shows each invite's
-  state and uses and the sessions it opened (`GET /api/v1/talk-invites`). Needs yuki-core 0.23.0
-  (contract 2.31.0).
+- Talk sessions: a page for the talk page (the separate public web app where people log in with
+  Discord, write to her and her avatar answers). Only the Discord ids in `talk.discord_login` log
+  in there; the page says which ones may, links to Settings to change the list, and lists every
+  session (person, when they logged in, last seen, active / no longer allowed / ended) with an
+  "End this session" button (admin request `talk_revoke`, no code needed: it only takes access
+  away). `GET /api/v1/talk-sessions`. Needs yuki-core 0.23.0 (contract 2.31.0).
 - The persona editor explains `stage.yaml` (with the background behaviors' animation clips) and
   starts a new one from a small template.
 

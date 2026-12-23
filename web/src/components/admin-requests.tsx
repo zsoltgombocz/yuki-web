@@ -53,8 +53,7 @@ const ACTION_LABEL: Record<string, string> = {
   production_review: 'Production reviewed',
   production_new: 'New video started',
   mind_revert: 'Change of her mind undone',
-  talk_invite: 'Talk invite',
-  talk_revoke: 'Talk invite or session revoked',
+  talk_revoke: 'Talk session ended',
 };
 
 /** A readable name for an admin action. */
@@ -112,7 +111,6 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                             ? 'Waiting for the server to update the memories (usually within seconds).'
                             : request.action === 'idea_decide' ||
                                 request.action === 'influence_label' ||
-                                request.action === 'talk_invite' ||
                                 request.action === 'talk_revoke' ||
                                 request.action === 'production_review' ||
                                 request.action === 'production_new'
@@ -150,7 +148,6 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'production_review' &&
             r.action !== 'production_new' &&
             r.action !== 'mind_revert' &&
-            r.action !== 'talk_invite' &&
             r.action !== 'talk_revoke' &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
