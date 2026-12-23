@@ -9,6 +9,8 @@ supports (`yukiContract` in `package.json`).
 
 ### Added
 
+- Talk invites lists Discord logins too: people in `talk.discord_login` who logged in on the talk
+  page with Discord, each session with an "End this session" button.
 - Talk invites: a page that makes and revokes invite links of the talk page (the separate public
   web app where invited people write to her and her avatar answers). An invite is for a new person
   per visitor (who gives a name) or talks as an existing person; it has a number of uses and days.

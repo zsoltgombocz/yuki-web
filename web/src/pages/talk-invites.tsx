@@ -253,6 +253,39 @@ export function TalkInvitesPage() {
         </Card>
       )}
 
+      {data.sessions.some((s) => s.via === 'discord') && (
+        <Card title="Discord logins">
+          <p className="mb-2 text-[12.5px] text-muted">
+            People in talk.discord_login who logged in with Discord, as the person she knows.
+          </p>
+          <ul className="flex flex-col divide-y divide-line">
+            {data.sessions
+              .filter((s) => s.via === 'discord')
+              .map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center gap-2 py-2 text-[12.5px]">
+                  <span>{s.personName}</span>
+                  <span className="text-muted">
+                    since {formatDateTime(s.createdAt)} · seen {formatDateTime(s.lastSeenAt)}
+                    {s.revokedAt !== null ? ' · revoked' : ''}
+                  </span>
+                  {s.revokedAt === null && (
+                    <button
+                      type="button"
+                      className="ml-auto text-bad-fg hover:underline"
+                      disabled={revoke.isPending}
+                      onClick={() => {
+                        revoke.mutate(s.id);
+                      }}
+                    >
+                      End this session
+                    </button>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </Card>
+      )}
+
       <Card title="Invites">
         {data.invites.length === 0 ? (
           <p className="text-muted">No invites yet.</p>

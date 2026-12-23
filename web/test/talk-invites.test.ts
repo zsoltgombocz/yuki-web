@@ -49,8 +49,20 @@ describe('talk invites', () => {
           state: 'open',
         },
       ],
-      sessions: [],
+      sessions: [
+        {
+          id: 'S1',
+          inviteId: null,
+          via: 'discord',
+          personId: 'discord:1',
+          personName: 'Morgan',
+          createdAt: 'a',
+          lastSeenAt: 'b',
+          revokedAt: null,
+        },
+      ],
     });
+    expect(d.sessions[0]).toMatchObject({ via: 'discord', inviteId: null });
     const i = d.invites[0];
     if (i === undefined) throw new Error('no invite');
     expect(inviteStateLabel(i)).toBe('open (1/3 used)');

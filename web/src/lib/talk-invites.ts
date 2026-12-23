@@ -32,7 +32,9 @@ export const talkInvitesSchema = z.object({
   sessions: z.array(
     z.object({
       id: z.string(),
-      inviteId: z.string(),
+      /** The invite it redeemed; null for a Discord login. */
+      inviteId: z.string().nullable(),
+      via: z.enum(['invite', 'discord']),
       personId: z.string(),
       personName: z.string(),
       createdAt: iso,
