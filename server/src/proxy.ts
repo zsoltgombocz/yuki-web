@@ -6,15 +6,12 @@ import type { Clock } from './clock.js';
 import { header, sendError } from './http-util.js';
 import type { Logger } from './logger.js';
 
-/** One allowlisted route of yuki-core's API (`contracts/openapi.json`). */
+/** One allowlisted read-only route of yuki-core's API (`contracts/openapi.json`). */
 export interface ProxyRoute {
   /** The OpenAPI path template, e.g. `/api/v1/runs/{id}`. */
   template: string;
-  /**
-   * What the route returns; `post` is the one route that writes (a talk page message, a JSON
-   * body passed on as it is, after the session, CSRF and same-origin checks).
-   */
-  kind: 'json' | 'sse' | 'download' | 'post';
+  /** What the route returns. */
+  kind: 'json' | 'sse' | 'download';
   /**
    * The pattern of its path parameter when it differs from the default (people ids are
    * `discord:…` and may hold a dot).
@@ -28,7 +25,7 @@ export interface ProxyRoute {
  */
 const PERSON_PARAM = '(?!\\.+$)[A-Za-z0-9_:.-]{1,100}';
 
-/** The GET routes of `openapi.json` and the talk page's POST. Everything else under /api is 404. */
+/** The GET routes of `openapi.json`. Everything else under /api is 404. */
 export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/turns', kind: 'json' },
   { template: '/api/v1/runs/{id}', kind: 'json' },
@@ -66,32 +63,8 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/config', kind: 'json' },
   { template: '/api/v1/merges', kind: 'json' },
   { template: '/api/v1/analysis', kind: 'json' },
-  { template: '/api/v1/talk/messages', kind: 'post' },
-  { template: '/api/v1/talk/stream', kind: 'sse' },
-  { template: '/api/v1/talk/history', kind: 'json' },
-  { template: '/api/v1/talk/stage-profile', kind: 'json' },
+  { template: '/api/v1/talk-invites', kind: 'json' },
 ];
-
-/** Largest body the proxy passes on (a talk message is at most 8000 characters). */
-const MAX_POST_BYTES = 64 * 1024;
-
-/** Reads a request body of at most {@link MAX_POST_BYTES}; null when it is larger. */
-function readBody(req: IncomingMessage): Promise<Buffer | null> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let over = false;
-    req.on('data', (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_POST_BYTES) over = true;
-      else chunks.push(c);
-    });
-    req.on('end', () => {
-      resolve(over ? null : Buffer.concat(chunks));
-    });
-    req.on('error', reject);
-  });
-}
 
 /** A path parameter: ids are ULID-like or numeric Discord ids; nothing that could change the path. */
 const PARAM = '[A-Za-z0-9_:-]{1,128}';
@@ -108,7 +81,6 @@ export function matchProxyRoute(pathname: string): ProxyRoute | null {
 
 const ACCEPT: Record<ProxyRoute['kind'], string> = {
   json: 'application/json',
-  post: 'application/json',
   sse: 'text/event-stream',
   download: 'application/gzip',
 };
@@ -152,27 +124,9 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
         sendError(res, 404, 'not_found', 'unknown API route');
         return;
       }
-      if (route.kind === 'post' ? req.method !== 'POST' : req.method !== 'GET') {
-        req.resume();
-        if (route.kind === 'post')
-          sendError(res, 405, 'method_not_allowed', 'this route takes POST', { Allow: 'POST' });
-        else sendError(res, 405, 'method_not_allowed', 'the API is read-only', { Allow: 'GET' });
+      if (req.method !== 'GET') {
+        sendError(res, 405, 'method_not_allowed', 'the API is read-only', { Allow: 'GET' });
         return;
-      }
-      let body: Buffer | undefined;
-      if (route.kind === 'post') {
-        const type = header(req, 'content-type') ?? '';
-        if (!/^application\/json\b/i.test(type)) {
-          req.resume();
-          sendError(res, 415, 'unsupported_media_type', 'the body must be application/json');
-          return;
-        }
-        const read = await readBody(req);
-        if (read === null) {
-          sendError(res, 413, 'too_large', 'the body is too large');
-          return;
-        }
-        body = read;
       }
 
       // Only these headers go upstream: never the browser's cookies, auth or anything else.
@@ -180,7 +134,6 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
         authorization: `Bearer ${deps.apiToken}`,
         accept: ACCEPT[route.kind],
         'accept-encoding': 'identity',
-        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       };
       if (route.kind === 'sse') {
         const last = header(req, 'last-event-id');
@@ -193,7 +146,7 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
       };
       res.on('close', onClose);
       const cancelTimeout =
-        route.kind === 'json' || route.kind === 'post'
+        route.kind === 'json'
           ? deps.clock.setTimer(() => {
               controller.abort();
             }, deps.timeoutMs ?? 30_000)
@@ -202,9 +155,8 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
       let upstream: Response;
       try {
         upstream = await deps.fetchFn(`${deps.apiUrl}${url.pathname}${url.search}`, {
-          method: body !== undefined ? 'POST' : 'GET',
+          method: 'GET',
           headers,
-          ...(body !== undefined ? { body: new Uint8Array(body) } : {}),
           signal: controller.signal,
           redirect: 'manual',
         });

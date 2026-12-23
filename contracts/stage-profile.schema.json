@@ -210,12 +210,23 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "enum": ["sleep", "pondering", "new_thought", "reading", "bored"]
+        "enum": ["sleep", "pondering", "new_thought", "reading", "writing", "bored"]
       },
       "additionalProperties": {
         "type": "boolean"
       },
-      "required": ["sleep", "pondering", "new_thought", "reading", "bored"]
+      "required": ["sleep", "pondering", "new_thought", "reading", "writing", "bored"]
+    },
+    "clips": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": ["sleep", "pondering", "new_thought", "reading", "writing", "bored"]
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The model's animation clip for a background behavior."
     },
     "sleep": {
       "type": "boolean"
@@ -226,7 +237,7 @@
       "description": "`persona` when stage.yaml exists and loaded; `default` otherwise."
     }
   },
-  "required": ["baseline", "moods", "gestures", "ambient", "sleep", "source"],
+  "required": ["baseline", "moods", "gestures", "ambient", "clips", "sleep", "source"],
   "additionalProperties": false,
   "title": "StageProfile"
 }

@@ -15,7 +15,9 @@ import { z } from 'zod';
  * `production-review-params.schema.json` (`production_review`),
  * `production-new-params.schema.json` (`production_new`), and
  * `mind-revert-params.schema.json` (`mind_revert`), and
- * `influence-label-params.schema.json` (`influence_label`). A test
+ * `influence-label-params.schema.json` (`influence_label`), and
+ * `talk-invite-params.schema.json` (`talk_invite`) and `talk-revoke-params.schema.json`
+ * (`talk_revoke`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -140,6 +142,8 @@ export const adminActionSchema = z.enum([
   'production_review',
   'production_new',
   'mind_revert',
+  'talk_invite',
+  'talk_revoke',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -193,6 +197,9 @@ export const adminResultCodeSchema = z.enum([
   'revert_failed',
   'unknown_candidate',
   'label_failed',
+  'unknown_person',
+  'not_found',
+  'talk_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -487,6 +494,25 @@ export const influenceLabelParamsSchema = z.strictObject({
   label: z.enum(INFLUENCE_LABELS),
 });
 export type InfluenceLabelParams = z.infer<typeof influenceLabelParamsSchema>;
+
+/**
+ * `talk_invite` params: an invite link of the talk page by the SHA-256 (lowercase hex) of a code
+ * the web made and shows the owner once; the code itself is never stored. With `personId` every
+ * use talks as that person; without it each visitor gives a name and becomes a new person. Root
+ * answers `unknown_person` for a person it does not know.
+ */
+export const talkInviteParamsSchema = z.strictObject({
+  codeHash: z.string().regex(/^[0-9a-f]{64}$/),
+  personId: z.string().min(1).max(200).optional(),
+  label: z.string().min(1).max(80),
+  uses: z.number().int().min(1).max(100).default(1),
+  days: z.number().int().min(1).max(90).optional(),
+});
+export type TalkInviteParams = z.infer<typeof talkInviteParamsSchema>;
+
+/** `talk_revoke` params: an invite (and every session it opened) or one session. */
+export const talkRevokeParamsSchema = z.strictObject({ id: z.string().min(1).max(64) });
+export type TalkRevokeParams = z.infer<typeof talkRevokeParamsSchema>;
 
 /** What the owner decides about a production: start an accepted idea, or review its script. */
 export const PRODUCTION_DECISIONS = ['start', 'approve', 'changes', 'reject'] as const;

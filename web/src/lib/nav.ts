@@ -59,6 +59,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { to: '/promises', label: 'Promises', icon: 'promise' },
       { to: '/people', label: 'People', icon: 'people' },
+      { to: '/talk-invites', label: 'Talk invites', icon: 'people' },
       { to: '/memory', label: 'Memory', icon: 'memory' },
     ],
   },

@@ -18,7 +18,8 @@
             },
             "role": {
               "type": "string",
-              "enum": ["owner", "yuki"]
+              "enum": ["person", "yuki"],
+              "description": "`person`: the one talking on this page; `yuki`: her reply."
             },
             "text": {
               "type": "string"
@@ -32,10 +33,6 @@
               "type": "string"
             },
             "expression": {
-              "type": "string"
-            },
-            "runId": {
-              "description": "The run that wrote a reply of hers.",
               "type": "string"
             }
           },
@@ -242,7 +239,7 @@
                     },
                     "behavior": {
                       "type": "string",
-                      "enum": ["sleep", "pondering", "new_thought", "reading", "bored"]
+                      "enum": ["sleep", "pondering", "new_thought", "reading", "writing", "bored"]
                     },
                     "active": {
                       "type": "boolean"

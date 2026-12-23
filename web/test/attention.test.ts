@@ -224,7 +224,7 @@ describe('navigation', () => {
     const { NAV_GROUPS, navPages } = await import('../src/lib/nav');
     expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ['Live', ['Overview', 'Activity', 'Runs', 'Heartbeats', 'Mind', 'Productions', 'Analysis']],
-      ['Memory & people', ['Promises', 'People', 'Memory']],
+      ['Memory & people', ['Promises', 'People', 'Talk invites', 'Memory']],
       [
         'Operations',
         ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Settings', 'Doctor', 'Export'],

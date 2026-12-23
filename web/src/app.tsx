@@ -19,6 +19,7 @@ import { MessageRedirectPage } from './pages/message-redirect';
 import { OverviewPage } from './pages/overview';
 import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
+import { TalkInvitesPage } from './pages/talk-invites';
 import { PersonaPage } from './pages/persona';
 import { ProductionsPage } from './pages/productions';
 import { RunDetailPage } from './pages/run-detail';
@@ -30,8 +31,6 @@ import { UpdatePage } from './pages/update';
 import { VoicelabPage } from './pages/voicelab';
 import { VoicelabRunPage } from './pages/voicelab-run';
 
-// The talk page brings three.js and the VRM loader: it loads only when opened.
-const TalkPage = lazy(() => import('./pages/talk').then((m) => ({ default: m.TalkPage })));
 // The Mind page brings a WebGL graph renderer and a layout worker: it loads only when opened.
 const MindPage = lazy(() => import('./pages/mind').then((m) => ({ default: m.MindPage })));
 
@@ -68,21 +67,6 @@ export function App() {
 
   return (
     <Routes>
-      {/* Full screen, outside the admin layout: her avatar and the conversation. */}
-      <Route
-        path="talk"
-        element={
-          <Suspense
-            fallback={
-              <div className="flex min-h-screen items-center justify-center">
-                <Spinner />
-              </div>
-            }
-          >
-            <TalkPage />
-          </Suspense>
-        }
-      />
       <Route element={<Layout />}>
         <Route index element={<OverviewPage />} />
         <Route path="activity" element={<ActivityPage />} />
@@ -96,6 +80,7 @@ export function App() {
         <Route path="export" element={<ExportPage />} />
         <Route path="persona" element={<PersonaPage />} />
         <Route path="promises" element={<PromisesPage />} />
+        <Route path="talk-invites" element={<TalkInvitesPage />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:id" element={<PersonPage />} />
         <Route path="memory" element={<MemoryPage />} />

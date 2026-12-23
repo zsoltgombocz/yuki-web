@@ -36,7 +36,7 @@ const PERSONA_FILE_HINTS: Readonly<Record<string, string>> = {
   'blocklist.yaml':
     'Words that never go out in any reply, script or message. Shape: category: [terms]; word* matches the start of a word. Always checked, never shown to her in a prompt; records keep only the category.',
   'stage.yaml':
-    'Her avatar’s body language on the talk page: a baseline (face, posture, tempo, blinking, gesture rate, mood fade), a look per mood, gesture chances and cooldowns, background behaviors and sleep in quiet hours. Every section is optional; what is left out keeps the default.',
+    'Her avatar’s body language on the talk page (the public web app): a baseline (face, posture, tempo, blinking, gesture rate, mood fade), a look per mood, gesture chances and cooldowns, background behaviors (sleep, reading, writing) with the model’s animation clip for each (clips), and sleep in quiet hours. Every section is optional; what is left out keeps the default.',
   'formats.yaml':
     'Video formats a production picks from when she writes a script: name, description, structure, typical length, do and don’t lines, and an optional target_mix hint.',
 };
@@ -50,7 +50,7 @@ export function personaFileHint(name: string): string | null {
 const PERSONA_FILE_TEMPLATES: Readonly<Record<string, string>> = {
   'blocklist.yaml': '# category: [terms]; word* matches word starts\nslur: []\nprofanity: []\n',
   'stage.yaml':
-    '# Her avatar on the talk page; every section optional (defaults otherwise).\nbaseline:\n  tempo: 1\n  blink_seconds: [2, 6]\n  mood_fade_minutes: 5\nsleep: true\n',
+    '# Her avatar on the talk page; every section optional (defaults otherwise).\nbaseline:\n  tempo: 1\n  blink_seconds: [2, 6]\n  mood_fade_minutes: 5\nambient:\n  reading: true\n  writing: true\nclips:\n  reading: Reading\n  writing: Writing\nsleep: true\n',
 };
 
 /** What a new persona file starts with: a template for known files, else empty. */

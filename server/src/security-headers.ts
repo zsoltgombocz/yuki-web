@@ -1,12 +1,8 @@
 import type { ServerResponse } from 'node:http';
 
-/**
- * The Content-Security-Policy every response carries. No inline scripts or styles anywhere.
- * `blob:` images and fetches: the talk page's model loader unpacks the textures of a VRM file
- * into blob URLs made by the page itself.
- */
+/** The Content-Security-Policy every response carries. No inline scripts or styles anywhere. */
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /** Every security header, by name. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {

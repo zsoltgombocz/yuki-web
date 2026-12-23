@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 describe('proxy allowlist', () => {
-  it('matches exactly the GET routes of contracts/openapi.json and the talk POST', () => {
+  it("matches exactly the GET routes of contracts/openapi.json (not the talk app's)", () => {
     const openapi = z
       .object({
         info: z.object({ version: z.string() }),
@@ -27,23 +27,19 @@ describe('proxy allowlist', () => {
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
     expect(openapi.info.version).toBe('2.31.0');
+    // The /api/v1/talk/ routes take only the talk app's own token, never the owner's.
     const gets = Object.entries(openapi.paths)
-      .filter(([, ops]) => 'get' in ops)
+      .filter(([p, ops]) => 'get' in ops && !p.startsWith('/api/v1/talk/'))
       .map(([p]) => p)
       .sort();
-    expect(
-      PROXY_ROUTES.filter((r) => r.kind !== 'post')
-        .map((r) => r.template)
-        .sort(),
-    ).toEqual(gets);
-    const posts = Object.entries(openapi.paths)
-      .filter(([, ops]) => 'post' in ops)
-      .map(([p]) => p);
-    expect(PROXY_ROUTES.filter((r) => r.kind === 'post').map((r) => r.template)).toEqual(posts);
+    expect(PROXY_ROUTES.map((r) => r.template).sort()).toEqual(gets);
   });
 
   it('accepts only safe path parameters', () => {
     expect(matchProxyRoute('/api/v1/runs/01JABCDEF')?.template).toBe('/api/v1/runs/{id}');
+    // The talk app's routes are never forwarded with the owner's token.
+    for (const p of ['/api/v1/talk/history', '/api/v1/talk/messages', '/api/v1/talk/stream'])
+      expect(matchProxyRoute(p)).toBeFalsy();
     expect(matchProxyRoute('/api/v1/messages/123456789012345678/run')?.template).toBe(
       '/api/v1/messages/{id}/run',
     );

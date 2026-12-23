@@ -9,27 +9,21 @@ supports (`yukiContract` in `package.json`).
 
 ### Added
 
-- The talk page (`/talk`): a full-screen page outside the admin where you write to her and her
-  avatar answers. Her replies arrive live with a subtitle and a short scrollback; the avatar
-  follows what really happens (listening, thinking, reading while she searches the web, speaking
-  for as long as the reply takes to say, settling, asleep in quiet hours), with breathing,
-  blinking (sometimes twice), a wandering gaze and a slow sway, and the reply's mood on her face
-  and posture, fading back to her baseline from `persona/stage.yaml`. A VRM model at
-  `<data dir>/talk/avatar.vrm` (or `YUKI_WEB_TALK_AVATAR`) is drawn with three.js and three-vrm,
-  loaded only on this page; without one a placeholder figure shows the same motion. Needs
-  yuki-core 0.23.0 (contract 2.31.0) with `web_chat.enabled`; an older core shows which release it
-  needs.
-- Proxy routes for `GET /api/v1/talk/stream`, `/talk/history`, `/talk/stage-profile`, and
-  `POST /api/v1/talk/messages`, the only write through the proxy (session, CSRF token and same
-  origin checked first; JSON bodies up to 64 KiB). `/talk/avatar.vrm` is served to a logged-in
-  owner only.
-- The persona editor explains `stage.yaml` and starts a new one from a small template.
+- Talk invites: a page that makes and revokes invite links of the talk page (the separate public
+  web app where invited people write to her and her avatar answers). An invite is for a new person
+  per visitor (who gives a name) or talks as an existing person; it has a number of uses and days.
+  Making one needs the authenticator code; the code is made here and the link is shown once, only
+  its hash reaching the request, the audit log and the core (admin request `talk_invite`). Revoking
+  an invite or ending one session (`talk_revoke`) needs no code. The list shows each invite's
+  state and uses and the sessions it opened (`GET /api/v1/talk-invites`). Needs yuki-core 0.23.0
+  (contract 2.31.0).
+- The persona editor explains `stage.yaml` (with the background behaviors' animation clips) and
+  starts a new one from a small template.
 
 ### Changed
 
-- Contracts 2.31.0 (range stays ^2.10.0).
-- The Content-Security-Policy allows `blob:` images and fetches: the model loader unpacks a VRM's
-  textures into blob URLs made by the page itself.
+- Contracts 2.31.0 (range stays ^2.10.0). The talk app's routes (`/api/v1/talk/*`) are not
+  proxied: they take only its own token.
 
 ## [0.18.0] - 2026-12-22
 

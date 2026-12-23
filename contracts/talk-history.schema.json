@@ -4,9 +4,6 @@
   "x-contract-version": "2.31.0",
   "type": "object",
   "properties": {
-    "lane": {
-      "type": "string"
-    },
     "items": {
       "type": "array",
       "items": {
@@ -17,7 +14,8 @@
           },
           "role": {
             "type": "string",
-            "enum": ["owner", "yuki"]
+            "enum": ["person", "yuki"],
+            "description": "`person`: the one talking on this page; `yuki`: her reply."
           },
           "text": {
             "type": "string"
@@ -32,10 +30,6 @@
           },
           "expression": {
             "type": "string"
-          },
-          "runId": {
-            "description": "The run that wrote a reply of hers.",
-            "type": "string"
           }
         },
         "required": ["id", "role", "text", "time"],
@@ -45,7 +39,7 @@
       "description": "Oldest first."
     }
   },
-  "required": ["lane", "items"],
+  "required": ["items"],
   "additionalProperties": false,
   "title": "TalkHistory"
 }

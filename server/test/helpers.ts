@@ -127,7 +127,6 @@ function build(
     proxy,
     admin,
     staticFiles: createStaticFiles({ root: publicDir, logger }),
-    talkAvatarPath: join(dataDir, 'talk', 'avatar.vrm'),
   });
   return { db, accounts, sessions, audit, auth, contract, proxy, requests, app, logger };
 }
