@@ -456,6 +456,14 @@ describe('rendering', () => {
     expect(html).toContain('Edit these in the YAML tab.');
     expect(html).toContain('every day at 03:30');
     expect(html).toContain('1 edited');
+    // Password managers keep out of config fields (a code once landed in the timeouts).
+    const fields = html.match(/<(input|textarea)[^>]*>/g) ?? [];
+    const editable = fields.filter(
+      (f) =>
+        !f.includes('type="checkbox"') && !f.includes('type="search"') && !f.includes('disabled'),
+    );
+    expect(editable.length).toBeGreaterThan(0);
+    for (const f of editable) expect(f).toContain('data-protonpass-ignore="true"');
   });
 
   it('disables read-only keys and marks an edited one', () => {

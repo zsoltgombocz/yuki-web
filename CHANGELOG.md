@@ -7,6 +7,12 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-24
+
+### Fixed
+
+- Password managers no longer fill config fields: an authenticator code autofilled into the step-up dialog could land in the Settings form's number fields behind it (four timeouts got the code's digits). Every config field now carries the managers' own "leave this alone" attributes (Proton Pass, 1Password, LastPass, Bitwarden).
+
 ## [0.19.0] - 2026-12-23
 
 ### Added
@@ -607,7 +613,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.16.0...v0.17.0

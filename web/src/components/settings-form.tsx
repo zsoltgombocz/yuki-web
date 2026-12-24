@@ -47,6 +47,19 @@ function defaultText(value: unknown): string {
 }
 
 /** The bounds of a number key, e.g. `0 – 1` or `more than 0`. */
+/**
+ * Password managers ignore `autocomplete="off"` and fill numbers into config fields (an
+ * authenticator code once landed in four timeouts behind the step-up dialog). Each manager's own
+ * "leave this field alone" attribute keeps them out.
+ */
+const NO_AUTOFILL = {
+  'data-protonpass-ignore': 'true',
+  'data-1p-ignore': 'true',
+  'data-lpignore': 'true',
+  'data-bwignore': 'true',
+  'data-form-type': 'other',
+} as const;
+
 export function boundsText(f: Pick<ConfigField, 'min' | 'max' | 'minExclusive' | 'maxExclusive'>) {
   const lo =
     f.min === undefined ? null : `${f.minExclusive === true ? 'more than' : 'at least'} ${f.min}`;
@@ -130,6 +143,7 @@ function FieldControl({
         disabled={disabled}
         spellCheck={false}
         autoComplete="off"
+        {...NO_AUTOFILL}
         placeholder="one per line"
         onChange={(e) => {
           onChange(e.target.value);
@@ -176,6 +190,7 @@ function FieldControl({
       disabled={disabled}
       spellCheck={false}
       autoComplete="off"
+      {...NO_AUTOFILL}
       placeholder={field.nullable || field.optional ? 'not set' : undefined}
       onChange={(e) => {
         onChange(e.target.value);
