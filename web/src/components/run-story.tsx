@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { personPagePath } from '../lib/people';
 import { usePersonaName } from '../lib/persona-name';
 import {
+  contentFilterHitLabel,
+  filteredDraft,
   kindInfo,
   personLabel,
   runPersonLabel,
@@ -162,6 +164,7 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
   );
   const draft = trace?.delivery?.text;
   const undelivered = trace?.delivery !== undefined && d.run.reply === null;
+  const filtered = filteredDraft(trace);
   if (d.messages.length === 0 && (draft === undefined || !undelivered)) {
     return (
       <Section id="moment" title="The moment">
@@ -210,6 +213,24 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
             </li>
           );
         })}
+        {filtered !== undefined && (
+          <li className="flex flex-row-reverse items-end gap-2">
+            <div className="size-8 shrink-0" aria-hidden="true" />
+            <div className="flex max-w-[85%] min-w-0 flex-col items-end gap-1">
+              <div className="rounded-lg border border-dashed border-warn px-3 py-2 text-[13px]">
+                <div className="mb-1 text-[11.5px] text-muted">
+                  Content filter: {filtered.hits.map(contentFilterHitLabel).join(' · ')}. Her draft
+                  before the filter:
+                </div>
+                {filtered.draft !== null ? (
+                  <TextBlock text={filtered.draft} maxChars={2000} prose />
+                ) : (
+                  <span className="text-muted">(no draft in the trace)</span>
+                )}
+              </div>
+            </div>
+          </li>
+        )}
         {d.messages.length === 0 && draft !== undefined && (
           <li className="flex flex-row-reverse items-end gap-2">
             <Avatar name={name} size="md" />

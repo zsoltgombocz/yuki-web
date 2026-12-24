@@ -438,6 +438,23 @@ export function contentFilterHitLabel(hit: ContentFilterHit): string {
   return `${layer} · ${wordLabel(hit.category)} → ${wordLabel(hit.action)}`;
 }
 
+/** LLM call purposes that write her reply (the first draft and its regenerations, not the filter's retry). */
+const DRAFT_PURPOSES = new Set(['reply', 'reply_rephrase', 'proactive']);
+
+/**
+ * When the content filter changed or replaced her reply: the hits and the draft the filter
+ * saw (the last reply-writing call's raw answer), so the run page can show what she wrote.
+ */
+export function filteredDraft(
+  trace: Trace | undefined,
+): { hits: ContentFilterHit[]; draft: string | null } | undefined {
+  const hits = (trace?.contentFilter ?? []).filter((h) => h.action !== 'logged');
+  if (trace === undefined || hits.length === 0) return undefined;
+  const call = [...trace.llm].reverse().find((c) => DRAFT_PURPOSES.has(c.purpose));
+  const text = call?.response?.content;
+  return { hits, draft: text !== undefined && text.trim() !== '' ? text : null };
+}
+
 /** The checks the trace recorded, in a fixed order. Checks the trace does not mention are left out. */
 export function runChecks(trace: Trace | undefined): RunCheck[] {
   if (trace === undefined) return [];

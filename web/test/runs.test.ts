@@ -5,6 +5,7 @@ import {
   firstLine,
   kindInfo,
   contentFilterHitLabel,
+  filteredDraft,
   laneLabel,
   personLabel,
   RUN_SECTIONS,
@@ -361,5 +362,51 @@ describe('run steps and checks', () => {
 
   it('keeps the detail sections in the designed order', () => {
     expect(RUN_SECTIONS).toEqual(['summary', 'moment', 'why', 'steps', 'checks', 'details']);
+  });
+});
+
+describe('a reply the content filter changed', () => {
+  const call = (purpose: string, content: string) =>
+    ({
+      purpose,
+      role: 'chat',
+      request: { model: 'm', messages: [] },
+      response: {
+        model: 'm',
+        fallback: false,
+        content,
+        toolCalls: [],
+        inputTokens: 1,
+        outputTokens: 1,
+        cachedTokens: 0,
+        costUsd: 0,
+        latencyMs: 1,
+      },
+    }) as unknown as Trace['llm'][number];
+
+  it('shows the draft the filter saw, not the filter retry', () => {
+    const t = trace({
+      llm: [
+        call('reply', 'nighty nighty. see you when you are awake.'),
+        call('reply_filtered', 'sleep well.'),
+      ],
+      contentFilter: [{ layer: 'blocklist', category: 'hate', action: 'deflected' }],
+    });
+    expect(filteredDraft(t)).toEqual({
+      hits: [{ layer: 'blocklist', category: 'hate', action: 'deflected' }],
+      draft: 'nighty nighty. see you when you are awake.',
+    });
+  });
+
+  it('nothing to show when the filter only logged or did not act', () => {
+    expect(filteredDraft(trace({ llm: [call('reply', 'hi')] }))).toBeUndefined();
+    expect(
+      filteredDraft(
+        trace({
+          llm: [call('reply', 'hi')],
+          contentFilter: [{ layer: 'topic', category: 'politics', action: 'logged' }],
+        }),
+      ),
+    ).toBeUndefined();
   });
 });

@@ -7,6 +7,12 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-25
+
+### Added
+
+- Run page: when the content filter changed or replaced her reply, her draft before the filter is shown right under the reply in "The moment", with the filter's verdict (layer, category, action), so it no longer has to be dug out of the raw model answers.
+
 ## [0.19.1] - 2026-12-24
 
 ### Fixed
@@ -613,7 +619,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.17.0...v0.18.0
