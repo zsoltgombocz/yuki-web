@@ -1,4 +1,5 @@
 import type { MindEvent, Thought } from './mind';
+import type { ConversationItem, LiveEvent } from './mind2';
 import type { ActivityEntry, Status, TurnSummary } from './schemas';
 
 /*
@@ -155,8 +156,8 @@ export function frontTiles(status: Pick<Status, 'lanes' | 'now'>): FrontTile[] {
 export interface TimelineEntry {
   key: string;
   at: string;
-  source: 'activity' | 'thought' | 'mind';
-  /** The activity category, `thought`, or the mind event type. */
+  source: 'activity' | 'thought' | 'mind' | 'step' | 'message';
+  /** The activity category, `thought`, the mind event type, or the live event's source. */
   kind: string;
   text: string;
   runId: string | null;
@@ -215,4 +216,39 @@ export function mergeTimeline(
   return [...seen.values()]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.key.localeCompare(b.key))
     .slice(0, limit);
+}
+
+/**
+ * A live timeline event as a line. Its key is its source and id, the same keys the activity and
+ * mind lines use, so the same event read both ways shows once.
+ */
+export function liveLine(e: LiveEvent): TimelineEntry {
+  const source: TimelineEntry['source'] =
+    e.source === 'activity' || e.source === 'mind' || e.source === 'step' || e.source === 'message'
+      ? e.source
+      : 'activity';
+  return {
+    key: `${source}:${e.id}`,
+    at: e.ts,
+    source,
+    kind: e.source,
+    text: e.title,
+    runId: e.runId,
+    lane: e.lane,
+  };
+}
+
+/** A server conversation with the last messages stitched from the turns of its lane. */
+export interface ServerConversation {
+  c: ConversationItem;
+  messages: LiveMessage[];
+}
+
+/** The server's active conversations, each with the stitched messages of its lane (if any). */
+export function withMessages(
+  items: readonly ConversationItem[],
+  stitched: readonly LiveConversation[],
+): ServerConversation[] {
+  const byLane = new Map(stitched.map((s) => [s.lane, s.messages]));
+  return items.map((c) => ({ c, messages: byLane.get(c.lane) ?? [] }));
 }

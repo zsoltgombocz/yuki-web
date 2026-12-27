@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { AttentionItem } from '../lib/attention';
+import { getJson } from '../lib/api';
+import { retryUnlessUnsupported } from '../lib/core-support';
 import { contentListQuery } from '../lib/content';
-import { needsYouItems } from '../lib/needs-you';
+import { attentionSchema, mind2Keys } from '../lib/mind2';
+import { ANSWER_MAX, answerProblem, askAnswerBody, MONITOR_PATHS } from '../lib/monitor-actions';
+import { needsYouItems, serverNeedsYouItems, type NeedsYouItem } from '../lib/needs-you';
+import { MonitorRequestStatus, useMonitorRequest } from './monitor-kit';
 import { useStatus } from '../lib/persona-name';
 import {
   useBackupStatus,
@@ -16,10 +20,17 @@ import { IconAlert, IconClose, IconInfoDot, IconXCircle } from './icons';
 import { isTyping } from './kit/controls';
 
 /**
- * Everything that waits for the owner, from the shell's shared reads (the same query keys as the
- * pages, so nothing is fetched twice) and the content board's list.
+ * Everything that waits for the owner: the server's list (`GET /attention`, contract 2.35.0)
+ * when the core has it, else computed here from the shell's shared reads (the same query keys as
+ * the pages, so nothing is fetched twice) and the content board's list, as for older cores.
  */
-export function useNeedsYou(): AttentionItem[] {
+export function useNeedsYou(): NeedsYouItem[] {
+  const attention = useQuery({
+    queryKey: mind2Keys.attention,
+    queryFn: ({ signal }) => getJson('/api/v1/attention', attentionSchema, {}, signal),
+    retry: retryUnlessUnsupported,
+    refetchInterval: 60_000,
+  });
   const status = useStatus();
   const backup = useBackupStatus();
   const promises = usePromiseList();
@@ -27,7 +38,7 @@ export function useNeedsYou(): AttentionItem[] {
   const merges = useOpenMerges();
   const content = useQuery({ ...contentListQuery(), refetchInterval: 5 * 60_000 });
   const now = useNow(60_000);
-  return needsYouItems({
+  const client = needsYouItems({
     status: status.data,
     statusError: status.error,
     backup: backup.data,
@@ -37,6 +48,44 @@ export function useNeedsYou(): AttentionItem[] {
     content: content.data,
     now,
   });
+  if (attention.data === undefined) return client;
+  return serverNeedsYouItems(attention.data, client.find((i) => i.key === 'offline') ?? null);
+}
+
+/** Answer one of her asks in place (`ask_answer`). */
+export function AskAnswerForm({ askId }: { askId: string }) {
+  const req = useMonitorRequest();
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      className="mt-2 flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const p = answerProblem(text);
+        setProblem(p);
+        if (p === null) req.send(MONITOR_PATHS.answer, askAnswerBody(askId, text));
+      }}
+    >
+      <textarea
+        className="y-control min-h-16 w-full"
+        aria-label="Your answer"
+        placeholder="Your answer…"
+        maxLength={ANSWER_MAX}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+        }}
+      />
+      {problem !== null && <p className="text-[12px] text-bad-fg">{problem}</p>}
+      <div>
+        <button type="submit" className="y-btn" data-size="sm" disabled={req.busy}>
+          Send answer
+        </button>
+      </div>
+      <MonitorRequestStatus req={req} />
+    </form>
+  );
 }
 
 /** A list of attention items, each with its cause and a link to where it is decided. */
@@ -44,7 +93,7 @@ export function AttentionList({
   items,
   onNavigate,
 }: {
-  items: readonly AttentionItem[];
+  items: readonly NeedsYouItem[];
   onNavigate?: () => void;
 }) {
   return (
@@ -63,6 +112,7 @@ export function AttentionList({
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold">{i.title}</div>
             <div className="mt-0.5 text-[12px] break-words text-muted">{i.detail}</div>
+            {i.askId !== undefined && <AskAnswerForm askId={i.askId} />}
           </div>
           <Link
             to={i.to}
@@ -82,7 +132,7 @@ export function NeedsYouDrawer({
   items,
   onClose,
 }: {
-  items: readonly AttentionItem[];
+  items: readonly NeedsYouItem[];
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);

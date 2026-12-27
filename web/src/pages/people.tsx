@@ -20,8 +20,10 @@ import {
   peopleKeys,
   personApiPath,
   personDetailSchema,
+  liveNodesText,
   type PersonSummary,
 } from '../lib/people';
+import { PersonNowCard } from '../components/person-now';
 import { usePersonaName } from '../lib/persona-name';
 import { useNow, usePeople, usePeopleList } from '../lib/shell-data';
 
@@ -93,6 +95,13 @@ function columns(now: number, compact: boolean): Column<PersonSummary>[] {
       cell: (p) => <span className="text-[12.5px] text-muted">{counts(p)}</span>,
     },
     {
+      key: 'live',
+      header: 'Live now',
+      wide: true,
+      sortValue: (p) => Object.values(p.liveNodes ?? {}).reduce((a, b) => a + b, 0),
+      cell: (p) => <span className="text-[12.5px]">{liveNodesText(p.liveNodes)}</span>,
+    },
+    {
       key: 'mind',
       header: 'Mind nodes',
       align: 'right',
@@ -136,13 +145,16 @@ function PersonPanel({ id, now }: { id: string; now: number }) {
     return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   }
   return (
-    <PersonDetailView
-      detail={q.data}
-      now={now}
-      name={name}
-      people={people}
-      runHref={(runId) => `/runs?run=${encodeURIComponent(runId)}`}
-    />
+    <>
+      <PersonNowCard id={id} now={now} />
+      <PersonDetailView
+        detail={q.data}
+        now={now}
+        name={name}
+        people={people}
+        runHref={(runId) => `/runs?run=${encodeURIComponent(runId)}`}
+      />
+    </>
   );
 }
 

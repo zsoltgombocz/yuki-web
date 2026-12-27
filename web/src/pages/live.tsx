@@ -16,12 +16,29 @@ import {
   activeConversations,
   activityLine,
   frontTiles,
+  liveLine,
   mergeTimeline,
   mindEventLine,
   thoughtLine,
+  withMessages,
   type LiveConversation,
   type TimelineEntry,
 } from '../lib/live';
+import { useLiveStream } from '../lib/live-stream';
+import { retryUnlessUnsupported } from '../lib/core-support';
+import {
+  conversationsSchema,
+  frontsSchema,
+  liveSourceLabel,
+  mind2Keys,
+  mindStimuliSchema,
+} from '../lib/mind2';
+import {
+  FrontTileView,
+  ModeControls,
+  ServerConversationCard,
+  StimuliCard,
+} from '../components/live-monitor';
 import { isMindUnsupported, mindKeys, thoughtsPageSchema, type MindEvent } from '../lib/mind';
 import { useMindStream } from '../lib/mind-stream';
 import { overviewHeadline, turnStats } from '../lib/overview';
@@ -69,10 +86,12 @@ function ConversationCard({ c, now }: { c: LiveConversation; now: number }) {
 function TimelineLine({ e, now }: { e: TimelineEntry; now: number }) {
   const label =
     e.source === 'activity'
-      ? categoryInfo(e.kind).label
+      ? e.kind === 'activity'
+        ? 'Activity'
+        : categoryInfo(e.kind).label
       : e.source === 'thought'
         ? 'Thought'
-        : 'Mind';
+        : liveSourceLabel(e.source);
   return (
     <li className="flex gap-3 border-b border-line py-2 last:border-b-0">
       <span className="w-14 shrink-0 text-right text-[11.5px] text-muted tabular-nums">
@@ -97,14 +116,14 @@ function TimelineLine({ e, now }: { e: TimelineEntry; now: number }) {
  * Follows the live mind stream after the graph's last event, keeping the newest events as
  * timeline lines. Off while the graph is not loaded (or the core has no mind).
  */
-function useLiveMindLines(): { lines: TimelineEntry[]; live: boolean } {
+function useLiveMindLines(enabled: boolean): { lines: TimelineEntry[]; live: boolean } {
   const graph = useMindGraph();
   const [lines, setLines] = useState<TimelineEntry[]>([]);
   const onEvent = useCallback((e: MindEvent) => {
     const line = mindEventLine(e);
     if (line !== null) setLines((prev) => [line, ...prev].slice(0, 50));
   }, []);
-  const stream = useMindStream(graph.data?.lastEventId ?? null, onEvent);
+  const stream = useMindStream(enabled ? (graph.data?.lastEventId ?? null) : null, onEvent);
   return { lines, live: stream.status === 'live' };
 }
 
@@ -137,7 +156,28 @@ export function LivePage() {
       getJson('/api/v1/mind/thoughts', thoughtsPageSchema, { limit: 50 }, signal),
     retry: (count, e) => !isMindUnsupported(e) && count < 2,
   });
-  const mindLive = useLiveMindLines();
+  const liveStream = useLiveStream();
+  // The old mind stream only where the core has no merged live timeline.
+  const mindLive = useLiveMindLines(liveStream.status === 'unsupported');
+  const fronts2 = useQuery({
+    queryKey: mind2Keys.fronts,
+    queryFn: ({ signal }) => getJson('/api/v1/fronts', frontsSchema, {}, signal),
+    retry: retryUnlessUnsupported,
+    refetchInterval: 15_000,
+  });
+  const conversations2 = useQuery({
+    queryKey: mind2Keys.conversations,
+    queryFn: ({ signal }) =>
+      getJson('/api/v1/conversations', conversationsSchema, { active: 'true' }, signal),
+    retry: retryUnlessUnsupported,
+    refetchInterval: 15_000,
+  });
+  const stimuli = useQuery({
+    queryKey: mind2Keys.stimuli,
+    queryFn: ({ signal }) => getJson('/api/v1/mind/stimuli', mindStimuliSchema, {}, signal),
+    retry: retryUnlessUnsupported,
+    refetchInterval: 15_000,
+  });
 
   const s = status.data;
   const offline = isOffline(status.error) && s === undefined;
@@ -148,7 +188,12 @@ export function LivePage() {
       : null;
   const conversations = turns.data !== undefined ? activeConversations(turns.data.items, now) : [];
   const fronts = s !== undefined ? frontTiles(s) : [];
+  const serverConversations =
+    conversations2.data !== undefined
+      ? withMessages(conversations2.data.items, conversations)
+      : null;
   const timeline = mergeTimeline([
+    liveStream.events.map(liveLine),
     mindLive.lines,
     (activity.data?.items ?? []).map(activityLine),
     (thoughts.data?.items ?? []).slice(0, 20).map(thoughtLine),
@@ -217,43 +262,74 @@ export function LivePage() {
         </div>
       )}
 
-      {fronts.length > 0 && (
-        <section
-          aria-label="Fronts"
-          className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
-        >
-          {fronts.map((f) => (
-            <div key={f.lane} className="y-card min-w-0 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <LaneChip lane={f.lane} laneName={f.laneName} />
-                <StatusBadge
-                  tone={LANE_TONE[f.state] ?? 'quiet'}
-                  label={f.state === 'running' ? 'active' : f.state}
-                />
-              </div>
-              <div className="mt-2 text-[12px] text-muted">
-                {f.lastMessageAt !== null ? (
-                  <>
-                    last message <RelTime iso={f.lastMessageAt} now={now} />
-                  </>
-                ) : (
-                  'no message in the last day'
-                )}
-                {f.queued > 0 && ` · ${String(f.queued)} waiting`}
-              </div>
-            </div>
-          ))}
+      {s !== undefined && <ModeControls mode={s.mode} />}
+
+      {fronts2.data !== undefined && fronts2.data.items.length > 0 ? (
+        <section aria-label="Fronts" className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            {fronts2.data.items.map((f) => (
+              <FrontTileView key={`${f.source}:${f.name ?? ''}`} f={f} now={now} />
+            ))}
+          </div>
+          {!fronts2.data.live && (
+            <p className="text-[11.5px] text-muted">
+              The senses do not report here: read from the stored events of the last 7 days.
+            </p>
+          )}
         </section>
+      ) : (
+        fronts.length > 0 && (
+          <section
+            aria-label="Fronts"
+            className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+          >
+            {fronts.map((f) => (
+              <div key={f.lane} className="y-card min-w-0 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <LaneChip lane={f.lane} laneName={f.laneName} />
+                  <StatusBadge
+                    tone={LANE_TONE[f.state] ?? 'quiet'}
+                    label={f.state === 'running' ? 'active' : f.state}
+                  />
+                </div>
+                <div className="mt-2 text-[12px] text-muted">
+                  {f.lastMessageAt !== null ? (
+                    <>
+                      last message <RelTime iso={f.lastMessageAt} now={now} />
+                    </>
+                  ) : (
+                    'no message in the last day'
+                  )}
+                  {f.queued > 0 && ` · ${String(f.queued)} waiting`}
+                </div>
+              </div>
+            ))}
+          </section>
+        )
       )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <Card
             title="Conversations"
-            sub="The last 30 minutes, newest first"
+            sub={
+              serverConversations !== null
+                ? 'Active now (a message in the last 15 minutes)'
+                : 'The last 30 minutes, newest first'
+            }
             action={{ to: '/runs', label: 'All runs' }}
           >
-            {turns.isPending ? (
+            {serverConversations !== null ? (
+              serverConversations.length === 0 ? (
+                <p className="text-[13px] text-muted">No conversation in the last 15 minutes.</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {serverConversations.map(({ c, messages }) => (
+                    <ServerConversationCard key={c.lane} c={c} messages={messages} now={now} />
+                  ))}
+                </ul>
+              )
+            ) : turns.isPending ? (
               <div className="y-skeleton h-24 w-full" />
             ) : turns.isError ? (
               <p className="text-[13px] text-muted">{turns.error.message}</p>
@@ -270,12 +346,15 @@ export function LivePage() {
           {s !== undefined && (
             <RightNow status={s} now={now} lanes={false} title="Doing now and next" />
           )}
+          {stimuli.data !== undefined && <StimuliCard data={stimuli.data} now={now} />}
           <Card
             title="Timeline"
             sub={
-              mindLive.live
-                ? 'Her activity and her thoughts · the mind stream is live'
-                : 'Her activity and her thoughts'
+              liveStream.status === 'live'
+                ? 'Her mind, steps, activity and messages · live'
+                : mindLive.live
+                  ? 'Her activity and her thoughts · the mind stream is live'
+                  : 'Her activity and her thoughts'
             }
             action={{ to: '/activity', label: 'All activity' }}
           >

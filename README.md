@@ -137,15 +137,20 @@ The sidebar is a tree. On top are the five monitors: **Live** (the home page, `/
 **People**, **Content** and **Health**. Below them two quiet sections stay folded until you open
 them (or are on one of their pages): **Settings** (Config, Persona, Access, which is the talk
 sessions page) and **Advanced** (Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis,
-Promises, Heartbeats, and the **System** group: Backup, Update, Doctor, Export). Every page kept
-its URL; `/overview` leads to Live. Costs is opened from Health, Productions from Content, Search
+and the **System** group: Backup, Update, Doctor, Export). Promises and Heartbeats left the
+navigation (their pages still work; commitments and decisions are on the Mind pages). Every page
+kept its URL; `/overview` leads to Live, and the old graph links `/mind?node=…` lead to Mind ›
+Explore. Costs is opened from Health, Productions from Content, Search
 from ⌘K, and Voicelab (no longer in the navigation) still works at `/voicelab`. The sidebar
 collapses to icons; badges mark stale promises, merge proposals to review, a failed backup and an
 available update, and a folded section shows a dot when one of its pages has a badge. Account,
 the theme and **Log out** are in the user menu at the foot of the sidebar.
 
 **Needs you** in the top bar opens a drawer with everything that waits for you, worst first, each
-with a link to where it is decided: the daemon offline, the budget, a failed backup, unbalanced
+with a link to where it is decided. With contract 2.35.0 the list comes from the core
+(`GET /attention`): her asks to you (answered right in the drawer), capability requests and gaps,
+content in review, stale commitments, merges, persona proposals, budget and backup alerts,
+updates and analysis warnings. On an older core it is computed in the browser: the daemon offline, the budget, a failed backup, unbalanced
 heartbeats, stale promises, content items waiting for your review, memory merges proposed, and an
 available update. Its badge counts them in the colour of the worst one. A thin alert strip appears
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
@@ -487,7 +492,17 @@ and the run and activity searches, and the rest shows what it showed before.
 
 ## Mind
 
-The Mind page shows her mind from the core's read-only mind API (contract 2.12.0, yuki-core
+With contract 2.35.0 Mind has six tabs: **Now** (`/mind`: the State block as she was given it per
+lane and person, with each item's section and rank score and what was left out, read as you, the
+public or one person, beside her focus by activation), **Commitments** (a board from open to
+delivered with plain-word due times and stale flags, and people's situations), **Curiosities &
+results** (grounded or not, parked, needs you, results with their audience), **Capabilities**
+(ok and failed uses, the last error code, introductions, gaps; grant, decline or defer),
+**Decisions** (the steps of her loop: stimulus, thought, actions accepted or refused with the
+reason, cost) and **Explore** (`/mind/explore`, the page described below). Moves on nodes are
+`mind_transition` requests filed for root, like every admin request.
+
+The Explore page shows her mind from the core's read-only mind API (contract 2.12.0, yuki-core
 0.10.0): curiosities, opinions, projects, habits, sparks and notes, every compartment, each item
 labelled public or private to the people it belongs to.
 

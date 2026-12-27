@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { Bars, Meter } from '../components/kit/charts';
 import { Segmented } from '../components/kit/controls';
 import { StatusBadge } from '../components/kit/status-badge';
+import { AnalysisExportPanel } from '../components/analysis-export';
+import { HealthActivitySection } from '../components/health-activity';
 import { getJson } from '../lib/api';
 import { innerLifeMeter } from '../lib/costs';
 import { DOCTOR_ACTION, latestDoctorRun } from '../lib/doctor';
@@ -299,6 +301,8 @@ export function HealthPage() {
           )}
         </Card>
       </div>
+      <HealthActivitySection now={now} />
+      <AnalysisExportPanel now={now} />
     </div>
   );
 }

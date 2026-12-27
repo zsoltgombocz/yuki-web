@@ -17,6 +17,7 @@ import { localDay } from '../lib/format';
 import { useStatus } from '../lib/persona-name';
 import { ExportStatus, useDownload } from '../components/download';
 import { MindExportPanel } from '../components/mind-export-panel';
+import { AnalysisExportPanel } from '../components/analysis-export';
 
 /**
  * Export: a day or a range of local days as one gzip JSON file (activity log, runs, logs, outreach
@@ -195,6 +196,8 @@ export function ExportPage() {
           </header>
           <MindExportPanel epochStart={epochStart} />
         </section>
+
+        <AnalysisExportPanel now={now} />
       </div>
     </div>
   );

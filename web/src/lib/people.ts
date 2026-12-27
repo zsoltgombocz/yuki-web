@@ -26,6 +26,8 @@ export const personSummarySchema = z.object({
     facts: z.number(),
   }),
   mindNodes: z.number(),
+  /** Live mind nodes linked to them by type (contract 2.35.0; absent on an older core). */
+  liveNodes: z.record(z.string(), z.number()).optional(),
 });
 export type PersonSummary = z.infer<typeof personSummarySchema>;
 
@@ -175,4 +177,23 @@ export function filterPeople(people: readonly PersonSummary[], query: string): P
   const q = query.trim().toLowerCase();
   if (q === '') return [...people];
   return people.filter((p) => p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+}
+
+/** The live node counts of a person in words, most first: `2 commitments · 1 ask`; `—` when none. */
+export function liveNodesText(live: Readonly<Record<string, number>> | undefined): string {
+  if (live === undefined) return '—';
+  const plural: Record<string, string> = {
+    commitment: 'commitments',
+    deliverable: 'deliverables',
+    situation: 'situations',
+    ask: 'asks',
+    fact: 'facts',
+    impression: 'impressions',
+    curiosity: 'curiosities',
+  };
+  const parts = Object.entries(live)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([t, n]) => `${String(n)} ${n === 1 ? t : (plural[t] ?? `${t}s`)}`);
+  return parts.length === 0 ? '—' : parts.join(' · ');
 }

@@ -1,5 +1,6 @@
 import { attentionItems, type AttentionInput, type AttentionItem } from './attention';
 import type { ContentSummary } from './content';
+import type { ServerAttention, ServerAttentionItem } from './mind2';
 import { firstLine } from './runs';
 
 /*
@@ -72,8 +73,8 @@ export function needsYouItems(input: NeedsYouInput): AttentionItem[] {
 
 /** The top-bar badge: how many things wait and the worst tone, or null when nothing does. */
 export function needsYouBadge(
-  items: readonly AttentionItem[],
-): { count: number; tone: AttentionItem['tone'] } | null {
+  items: readonly NeedsYouItem[],
+): { count: number; tone: NeedsYouItem['tone'] } | null {
   if (items.length === 0) return null;
   const tone = items.some((i) => i.tone === 'bad')
     ? 'bad'
@@ -81,4 +82,89 @@ export function needsYouBadge(
       ? 'warn'
       : 'info';
   return { count: items.length, tone };
+}
+
+/**
+ * One entry of the drawer: a client attention item, or one the server computed (contract
+ * 2.35.0). An ask of hers to the owner carries its node id, so it can be answered inline.
+ */
+export interface NeedsYouItem {
+  key: string;
+  tone: AttentionItem['tone'];
+  title: string;
+  detail: string;
+  to: string;
+  action: string;
+  /** Her ask to the owner, answerable in place (`ask_answer`). */
+  askId?: string;
+}
+
+const SEVERITY_TONE: Record<string, AttentionItem['tone']> = {
+  alert: 'bad',
+  warn: 'warn',
+  info: 'info',
+};
+
+/** Where a server attention item is decided, and the link's label. */
+export function attentionTarget(i: Pick<ServerAttentionItem, 'kind' | 'ref'>): {
+  to: string;
+  action: string;
+} {
+  const id = i.ref?.id;
+  switch (i.kind) {
+    case 'owner_ask':
+      return { to: '/mind/curiosities', action: 'Open' };
+    case 'capability_request':
+    case 'capability_gap':
+      return { to: '/mind/capabilities', action: 'Decide' };
+    case 'content_review':
+      return {
+        to: id !== undefined ? `/content?content=${encodeURIComponent(id)}` : '/content',
+        action: 'Review',
+      };
+    case 'stale_commitment':
+      return { to: '/mind/commitments', action: 'Decide' };
+    case 'merge':
+      return { to: '/memory?tab=merges', action: 'Decide' };
+    case 'budget':
+      return { to: '/costs', action: 'Open Costs' };
+    case 'backup':
+      return { to: '/backup', action: 'Open Backup' };
+    case 'update':
+      return { to: '/update', action: 'Review' };
+    case 'persona_request':
+      return { to: '/persona', action: 'Review' };
+    case 'analysis_warning':
+      return { to: '/health', action: 'Open Health' };
+    default:
+      return i.ref?.type === 'node' && id !== undefined
+        ? { to: `/mind/explore?node=${encodeURIComponent(id)}`, action: 'Open' }
+        : { to: '/health', action: 'Open' };
+  }
+}
+
+/**
+ * The drawer's entries from the server's list, most serious first (the server's order kept within
+ * a tone); `offline` from the client goes first when the daemon does not answer.
+ */
+export function serverNeedsYouItems(
+  attention: ServerAttention,
+  offline: NeedsYouItem | null = null,
+): NeedsYouItem[] {
+  const items: NeedsYouItem[] = attention.items.map((i) => {
+    const target = attentionTarget(i);
+    return {
+      key: i.id,
+      tone: SEVERITY_TONE[i.severity] ?? 'info',
+      title: i.title,
+      detail: i.detail ?? '',
+      ...target,
+      ...(i.kind === 'owner_ask' && i.ref !== null ? { askId: i.ref.id } : {}),
+    };
+  });
+  const sorted = items
+    .map((item, n) => ({ item, n }))
+    .sort((a, b) => TONE_ORDER[a.item.tone] - TONE_ORDER[b.item.tone] || a.n - b.n)
+    .map((x) => x.item);
+  return offline !== null ? [offline, ...sorted] : sorted;
 }
