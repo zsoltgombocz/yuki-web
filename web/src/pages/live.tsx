@@ -262,7 +262,7 @@ export function LivePage() {
         </div>
       )}
 
-      {s !== undefined && <ModeControls mode={s.mode} />}
+      {s !== undefined && <ModeControls mode={s.mode} initiative={s.initiative} now={now} />}
 
       {fronts2.data !== undefined && fronts2.data.items.length > 0 ? (
         <section aria-label="Fronts" className="flex flex-col gap-1.5">

@@ -238,17 +238,37 @@ export function liveLine(e: LiveEvent): TimelineEntry {
   };
 }
 
-/** A server conversation with the last messages stitched from the turns of its lane. */
+/** A server conversation with its last messages. */
 export interface ServerConversation {
   c: ConversationItem;
   messages: LiveMessage[];
 }
 
-/** The server's active conversations, each with the stitched messages of its lane (if any). */
+/** A conversation's `recent` messages as card messages (the speaker's name from its people). */
+export function recentMessages(c: ConversationItem): LiveMessage[] {
+  const names = new Map(c.people.map((p) => [p.id, p.name ?? p.id]));
+  return (c.recent ?? []).map((m, i) => ({
+    key: `${c.lane}:${String(i)}:${m.at}`,
+    at: m.at,
+    from: m.role === 'yuki' ? 'her' : 'them',
+    who:
+      m.role === 'yuki' ? null : m.personId !== null ? (names.get(m.personId) ?? m.personId) : null,
+    text: m.text,
+    runId: c.lastRunId ?? '',
+  }));
+}
+
+/**
+ * The server's active conversations, each with its last messages: the core's `recent` (2.35.0),
+ * else the messages stitched from the turns of its lane (an older core).
+ */
 export function withMessages(
   items: readonly ConversationItem[],
   stitched: readonly LiveConversation[],
 ): ServerConversation[] {
   const byLane = new Map(stitched.map((s) => [s.lane, s.messages]));
-  return items.map((c) => ({ c, messages: byLane.get(c.lane) ?? [] }));
+  return items.map((c) => ({
+    c,
+    messages: c.recent !== undefined ? recentMessages(c) : (byLane.get(c.lane) ?? []),
+  }));
 }

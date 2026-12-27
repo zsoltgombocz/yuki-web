@@ -35,6 +35,19 @@ import {
 const router = (el: React.ReactElement): string =>
   renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>);
 
+const stitched = (
+  c: { lane: string; laneName: string; lastMessageAt: string },
+  m: { key: string; at: string; from: 'them'; who: string; text: string; runId: string },
+) => ({
+  lane: c.lane,
+  laneName: c.laneName,
+  people: [],
+  lastAt: c.lastMessageAt,
+  lastRunId: 'r1',
+  turns: 1,
+  messages: [m],
+});
+
 describe('the live timeline', () => {
   it('parses only `live` events that match the contract', () => {
     const e = liveEvent();
@@ -101,6 +114,17 @@ describe('the live timeline', () => {
     );
     expect(out[0]?.messages).toEqual([m]);
     expect(withMessages([{ ...c, lane: 'other' }], [])[0]?.messages).toEqual([]);
+    // The core's recent messages win over the stitched ones (2.35.0).
+    const recent = [
+      { at: iso(NOW - 120_000), role: 'user', personId: MORGAN, text: 'are you there?' },
+      { at: iso(NOW - 60_000), role: 'yuki', personId: null, text: 'always' },
+    ];
+    const withRecent = withMessages([{ ...c, recent }], [])[0]?.messages ?? [];
+    expect(withRecent.map((x) => [x.from, x.who, x.text])).toEqual([
+      ['them', 'Morgan', 'are you there?'],
+      ['her', null, 'always'],
+    ]);
+    expect(withMessages([{ ...c, recent: [] }], [{ ...stitched(c, m) }])[0]?.messages).toEqual([]);
   });
 });
 
@@ -215,6 +239,19 @@ describe('People and Health', () => {
     expect(html).toContain('automatic');
   });
 
+  it('shows today’s steps when the core counts them, and nothing for an older core', () => {
+    const html = router(
+      <HealthActivityView
+        data={{ ...activity(), today: { day: '2026-12-27', steps: 42, deferred: 3 } }}
+        now={NOW}
+      />,
+    );
+    expect(html).toContain('Today (2026-12-27)');
+    expect(html).toContain('42 steps');
+    expect(html).toContain('3 held back');
+    expect(router(<HealthActivityView data={activity()} now={NOW} />)).not.toContain('Today (');
+  });
+
   it('renders the stimulus queue and the next wake', () => {
     const html = router(
       <StimuliCard
@@ -318,7 +355,7 @@ describe('monitor actions and downloads in the browser', () => {
   it('pauses for an hour and goes quiet with exactly the mode params', async () => {
     const s = fakeServer({});
     act(() => {
-      root.render(wrap(<ModeControls mode="private" />, client()));
+      root.render(wrap(<ModeControls mode="private" now={NOW} />, client()));
     });
     await waitFor(() => {
       expect(button('Pause 1 h')).toBeDefined();
@@ -333,6 +370,48 @@ describe('monitor actions and downloads in the browser', () => {
       csrf: 'csrf-1',
     });
     expect(REQ_ID).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('shows the pause with its end and offers Resume only while paused', async () => {
+    const s = fakeServer({});
+    act(() => {
+      root.render(
+        wrap(
+          <ModeControls
+            mode="private"
+            initiative={{ paused: true, until: iso(NOW + H), quiet: false }}
+            now={NOW}
+          />,
+          client(),
+        ),
+      );
+    });
+    await waitFor(() => {
+      expect(button('Resume')).toBeDefined();
+    });
+    expect(container.textContent).toMatch(/paused until \d\d:\d\d (today|tomorrow) \(in 1 h/);
+    expect(button('Pause 1 h')).toBeUndefined();
+    await click('Resume');
+    await waitFor(() => {
+      expect(s.posts).toHaveLength(1);
+    });
+    expect(s.posts[0]?.body).toEqual({ paused: false });
+    act(() => {
+      root.render(
+        wrap(
+          <ModeControls
+            mode="private"
+            initiative={{ paused: false, until: null, quiet: true }}
+            now={NOW}
+          />,
+          client(),
+        ),
+      );
+    });
+    expect(button('Resume')).toBeUndefined();
+    expect(button('Pause 1 h')).toBeDefined();
+    expect(button('End quiet')).toBeDefined();
+    expect(container.textContent).toContain('she is quiet');
   });
 
   it('downloads the analysis anonymized by default, and not when unticked', async () => {

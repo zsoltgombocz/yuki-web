@@ -17,7 +17,8 @@ import { ErrorState } from './ui';
 /*
  * Health's activity of the one mind (`GET /health/activity`, contract 2.35.0): steps, steps that
  * called a model, model calls, model errors and cost per hour of the last day; the history of
- * every background job over a week; and the last doctor check the daemon knows of.
+ * every background job over a week; the last doctor check the daemon knows of; and today's step
+ * count (a number to watch, not a cap) when the core sends it.
  */
 
 const SERIES: { key: keyof Omit<ActivityHour, 'hour'>; label: string; money?: boolean }[] = [
@@ -42,6 +43,20 @@ export function HealthActivityView({ data, now }: { data: HealthActivity; now: n
       <header>
         <h2 className="y-card-title">Her loop, per hour</h2>
         <p className="mt-0.5 text-[12px] text-muted">The last {data.hours.length} hours</p>
+        {data.today !== undefined && data.today !== null && (
+          <p className="mt-1 text-[12.5px] tabular-nums" aria-label="Today">
+            Today ({data.today.day}):{' '}
+            <span className="font-semibold">
+              {formatInt(data.today.steps)} {data.today.steps === 1 ? 'step' : 'steps'}
+            </span>
+            {data.today.deferred > 0 && (
+              <span className="text-muted">
+                {' '}
+                · {formatInt(data.today.deferred)} held back (night, pause or a moved wake)
+              </span>
+            )}
+          </p>
+        )}
       </header>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         {SERIES.map((s) => (

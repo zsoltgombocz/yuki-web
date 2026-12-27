@@ -28630,7 +28630,7 @@
       "get": {
         "operationId": "streamTalk",
         "summary": "The session's talk page live: her replies, its messages and her avatar signals",
-        "description": "Talk token and `x-talk-session`. Server-sent events: `event: message` and `event: stage`, each `data:` one TalkStreamEvent. A new stream first gets the current stage state. Only the session person's lane, plus background behaviors that carry no content (sleep, reading, writing).",
+        "description": "Talk token and `x-talk-session`. Server-sent events: `event: message`, `event: stage`, `event: delta` (a checked clause of a reply still being written) and `event: retract` (pieces of a reply held at the end, to remove), each `data:` one TalkStreamEvent. A new stream first gets the current stage state. Only the session person's lane, plus background behaviors that carry no content (sleep, reading, writing).",
         "parameters": [],
         "responses": {
           "200": {
@@ -28801,7 +28801,9 @@
                                         "dismiss",
                                         "point",
                                         "hair_flip",
-                                        "eye_roll"
+                                        "eye_roll",
+                                        "cheer",
+                                        "tease"
                                       ]
                                     },
                                     "utteranceId": {
@@ -28923,10 +28925,44 @@
                       },
                       "required": ["type", "event"],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "delta"
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "The reply being written (the id its `message` gets)."
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "The next checked clause."
+                        }
+                      },
+                      "required": ["type", "id", "text"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "retract"
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "The reply whose pieces (`delta`) were shown but must go: it was held at the end."
+                        }
+                      },
+                      "required": ["type", "id"],
+                      "additionalProperties": false
                     }
                   ],
                   "title": "TalkStreamEvent",
-                  "description": "SSE `event: message` carries `message`, `event: stage` carries a stage signal `{seq, at, signal}`."
+                  "description": "SSE `event: message` carries `message`, `event: stage` carries a stage signal `{seq, at, signal}`, `event: delta` a checked clause of a reply still being written (since 2.35.0; the whole reply follows as a `message` with the same id, which replaces the pieces), `event: retract` the id of a reply whose pieces must be removed because the whole reply was held at the end (since 2.35.0; no `message` follows)."
                 }
               }
             }
@@ -30939,22 +30975,14 @@
                           "type": "object",
                           "propertyNames": {
                             "type": "string",
-                            "enum": [
-                              "happy",
-                              "angry",
-                              "sad",
-                              "relaxed",
-                              "surprised",
-                              "smug",
-                              "halfLidded",
-                              "pout",
-                              "blush",
-                              "browRaise"
-                            ]
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[\\w .-]+$"
                           },
                           "additionalProperties": {
                             "type": "number"
-                          }
+                          },
+                          "description": "Expression weights by name: the presets (happy, angry, sad, relaxed, surprised, smug, halfLidded, pout, blush, browRaise) or any expression the model carries."
                         },
                         "posture": {
                           "type": "string",
@@ -31035,22 +31063,14 @@
                             "type": "object",
                             "propertyNames": {
                               "type": "string",
-                              "enum": [
-                                "happy",
-                                "angry",
-                                "sad",
-                                "relaxed",
-                                "surprised",
-                                "smug",
-                                "halfLidded",
-                                "pout",
-                                "blush",
-                                "browRaise"
-                              ]
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "pattern": "^[\\w .-]+$"
                             },
                             "additionalProperties": {
                               "type": "number"
-                            }
+                            },
+                            "description": "Expression weights by name: the presets (happy, angry, sad, relaxed, surprised, smug, halfLidded, pout, blush, browRaise) or any expression the model carries."
                           },
                           "posture": {
                             "type": "string",
@@ -31106,7 +31126,9 @@
                           "dismiss",
                           "point",
                           "hair_flip",
-                          "eye_roll"
+                          "eye_roll",
+                          "cheer",
+                          "tease"
                         ]
                       },
                       "additionalProperties": {
@@ -31131,7 +31153,9 @@
                         "dismiss",
                         "point",
                         "hair_flip",
-                        "eye_roll"
+                        "eye_roll",
+                        "cheer",
+                        "tease"
                       ]
                     },
                     "ambient": {
@@ -31159,9 +31183,21 @@
                         "enum": ["sleep", "pondering", "new_thought", "reading", "writing", "bored"]
                       },
                       "additionalProperties": {
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
                       },
-                      "description": "The model's animation clip for a background behavior."
+                      "description": "The model's animation clip for a background behavior, or a list of up to 16 to pick from (a list since 2.35.0)."
                     },
                     "sleep": {
                       "type": "boolean"
@@ -31940,10 +31976,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           },
           {
@@ -32024,6 +32060,41 @@
                                 },
                                 "score": {
                                   "type": ["number", "null"]
+                                },
+                                "type": {
+                                  "description": "The node type; null when the audience may not see it or it is gone.",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "curiosity",
+                                        "opinion",
+                                        "project",
+                                        "habit",
+                                        "spark",
+                                        "note",
+                                        "content",
+                                        "commitment",
+                                        "deliverable",
+                                        "situation",
+                                        "fact",
+                                        "impression",
+                                        "ask",
+                                        "result",
+                                        "capability",
+                                        "gap",
+                                        "episode",
+                                        "person"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "description": "The node title; null when the audience may not see it or it is gone.",
+                                  "type": ["string", "null"]
                                 }
                               },
                               "required": ["id", "section", "score"],
@@ -32040,6 +32111,41 @@
                                 },
                                 "score": {
                                   "type": ["number", "null"]
+                                },
+                                "type": {
+                                  "description": "The node type; null when the audience may not see it or it is gone.",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "curiosity",
+                                        "opinion",
+                                        "project",
+                                        "habit",
+                                        "spark",
+                                        "note",
+                                        "content",
+                                        "commitment",
+                                        "deliverable",
+                                        "situation",
+                                        "fact",
+                                        "impression",
+                                        "ask",
+                                        "result",
+                                        "capability",
+                                        "gap",
+                                        "episode",
+                                        "person"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "description": "The node title; null when the audience may not see it or it is gone.",
+                                  "type": ["string", "null"]
                                 }
                               },
                               "required": ["id", "score"],
@@ -32458,10 +32564,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           },
           {
@@ -32538,6 +32644,41 @@
                               "nodeId": {
                                 "type": ["string", "null"]
                               },
+                              "nodeType": {
+                                "description": "The node type; null when the audience may not see it or it is gone.",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "curiosity",
+                                      "opinion",
+                                      "project",
+                                      "habit",
+                                      "spark",
+                                      "note",
+                                      "content",
+                                      "commitment",
+                                      "deliverable",
+                                      "situation",
+                                      "fact",
+                                      "impression",
+                                      "ask",
+                                      "result",
+                                      "capability",
+                                      "gap",
+                                      "episode",
+                                      "person"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "nodeTitle": {
+                                "description": "The node title; null when the audience may not see it or it is gone.",
+                                "type": ["string", "null"]
+                              },
                               "personId": {
                                 "type": ["string", "null"]
                               }
@@ -32563,6 +32704,41 @@
                                         },
                                         "score": {
                                           "type": "number"
+                                        },
+                                        "type": {
+                                          "description": "The node type; null when the audience may not see it or it is gone.",
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "curiosity",
+                                                "opinion",
+                                                "project",
+                                                "habit",
+                                                "spark",
+                                                "note",
+                                                "content",
+                                                "commitment",
+                                                "deliverable",
+                                                "situation",
+                                                "fact",
+                                                "impression",
+                                                "ask",
+                                                "result",
+                                                "capability",
+                                                "gap",
+                                                "episode",
+                                                "person"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "title": {
+                                          "description": "The node title; null when the audience may not see it or it is gone.",
+                                          "type": ["string", "null"]
                                         }
                                       },
                                       "required": ["id", "score"],
@@ -32579,6 +32755,41 @@
                                         },
                                         "score": {
                                           "type": "number"
+                                        },
+                                        "type": {
+                                          "description": "The node type; null when the audience may not see it or it is gone.",
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "curiosity",
+                                                "opinion",
+                                                "project",
+                                                "habit",
+                                                "spark",
+                                                "note",
+                                                "content",
+                                                "commitment",
+                                                "deliverable",
+                                                "situation",
+                                                "fact",
+                                                "impression",
+                                                "ask",
+                                                "result",
+                                                "capability",
+                                                "gap",
+                                                "episode",
+                                                "person"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "title": {
+                                          "description": "The node title; null when the audience may not see it or it is gone.",
+                                          "type": ["string", "null"]
                                         }
                                       },
                                       "required": ["id", "score"],
@@ -32617,6 +32828,53 @@
                                 "outcome": {
                                   "description": "What happened when it ran (a code).",
                                   "type": ["string", "null"]
+                                },
+                                "nodes": {
+                                  "description": "The nodes the action names (`nodeId`, `nodeIds`, `askId`) with their type and title.",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "curiosity",
+                                              "opinion",
+                                              "project",
+                                              "habit",
+                                              "spark",
+                                              "note",
+                                              "content",
+                                              "commitment",
+                                              "deliverable",
+                                              "situation",
+                                              "fact",
+                                              "impression",
+                                              "ask",
+                                              "result",
+                                              "capability",
+                                              "gap",
+                                              "episode",
+                                              "person"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "title": {
+                                        "type": ["string", "null"]
+                                      }
+                                    },
+                                    "required": ["id", "type", "title"],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": ["action", "accepted", "reason", "outcome"],
@@ -33011,10 +33269,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           }
         ],
@@ -33473,10 +33731,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           }
         ],
@@ -33544,6 +33802,10 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "needsDecision": {
+                            "description": "Waits for the owner: she asked for it or lacks it (requested, missing), raised it, or it blocks an open node; false once the owner decided and nothing moved since.",
+                            "type": "boolean"
                           },
                           "visibility": {
                             "oneOf": [
@@ -33629,6 +33891,10 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "needsDecision": {
+                            "description": "Waits for the owner: she asked for it or lacks it (requested, missing), raised it, or it blocks an open node; false once the owner decided and nothing moved since.",
+                            "type": "boolean"
                           },
                           "visibility": {
                             "oneOf": [
@@ -34023,10 +34289,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           },
           {
@@ -34069,7 +34335,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -34152,6 +34437,13 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -34537,10 +34829,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           }
         ],
@@ -34569,7 +34861,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -34652,6 +34963,13 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -34719,7 +35037,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -34802,6 +35139,13 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -34869,7 +35213,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -34952,6 +35315,13 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -35019,7 +35389,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -35102,6 +35491,13 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -35169,7 +35565,26 @@
                           },
                           "type": {
                             "type": "string",
-                            "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -35253,6 +35668,13 @@
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                           },
+                          "allowed": {
+                            "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "visibility": {
                             "oneOf": [
                               {
@@ -35319,7 +35741,26 @@
                             },
                             "type": {
                               "type": "string",
-                              "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                              "enum": [
+                                "curiosity",
+                                "opinion",
+                                "project",
+                                "habit",
+                                "spark",
+                                "note",
+                                "content",
+                                "commitment",
+                                "deliverable",
+                                "situation",
+                                "fact",
+                                "impression",
+                                "ask",
+                                "result",
+                                "capability",
+                                "gap",
+                                "episode",
+                                "person"
+                              ]
                             },
                             "title": {
                               "type": "string"
@@ -35402,6 +35843,13 @@
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "allowed": {
+                              "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             },
                             "visibility": {
                               "oneOf": [
@@ -36250,10 +36698,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           },
           {
@@ -36264,6 +36712,17 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1000
+            }
+          },
+          {
+            "name": "messages",
+            "in": "query",
+            "required": false,
+            "description": "How many of the last messages each item carries (default 5, 0: none).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
             }
           }
         ],
@@ -36329,6 +36788,33 @@
                           },
                           "lastMood": {
                             "type": ["string", "null"]
+                          },
+                          "recent": {
+                            "description": "The last messages (`messages` of the query, default 5), oldest first, each one only when the audience may see it.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": ["user", "yuki"]
+                                },
+                                "personId": {
+                                  "type": ["string", "null"]
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "description": "The message text, at most 200 characters."
+                                }
+                              },
+                              "required": ["at", "role", "personId", "text"],
+                              "additionalProperties": false
+                            }
                           },
                           "visibility": {
                             "oneOf": [
@@ -36697,10 +37183,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           }
         ],
@@ -37301,6 +37787,37 @@
                         }
                       ],
                       "description": "The last doctor check the daemon knows of; null when none."
+                    },
+                    "today": {
+                      "description": "The loop's step count of the local day (a number to watch, not a cap); null when the loop does not run.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "day": {
+                              "type": "string",
+                              "description": "The local day (YYYY-MM-DD) the counts are for."
+                            },
+                            "steps": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Decision steps of the loop today."
+                            },
+                            "deferred": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Stimuli held back today (the night, a pause, a moved wake)."
+                            }
+                          },
+                          "required": ["day", "steps", "deferred"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": ["hours", "jobs", "doctor"],
@@ -37618,10 +38135,10 @@
             "name": "audience",
             "in": "query",
             "required": false,
-            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). Absent: the owner, everything.",
+            "description": "Narrow the read to what an audience may see: `public`, or a PersonId (what a DM with that person may show). An id without a colon is a person id as stored or a talk session id, read as that session's person; an unknown one is refused (400). Absent: the owner, everything.",
             "schema": {
               "type": "string",
-              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60})$"
+              "pattern": "^(public|[A-Za-z0-9_.-]{1,40}:[A-Za-z0-9_.:-]{1,60}|[A-Za-z0-9_.-]{1,100})$"
             }
           },
           {
@@ -38137,7 +38654,26 @@
                                   },
                                   "type": {
                                     "type": "string",
-                                    "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                                    "enum": [
+                                      "curiosity",
+                                      "opinion",
+                                      "project",
+                                      "habit",
+                                      "spark",
+                                      "note",
+                                      "content",
+                                      "commitment",
+                                      "deliverable",
+                                      "situation",
+                                      "fact",
+                                      "impression",
+                                      "ask",
+                                      "result",
+                                      "capability",
+                                      "gap",
+                                      "episode",
+                                      "person"
+                                    ]
                                   },
                                   "title": {
                                     "type": "string"
@@ -38221,6 +38757,13 @@
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                                   },
+                                  "allowed": {
+                                    "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
                                   "visibility": {
                                     "oneOf": [
                                       {
@@ -38300,7 +38843,21 @@
                                     "type": "string"
                                   },
                                   "kind": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": [
+                                      "spawned_from",
+                                      "related_to",
+                                      "revised_by",
+                                      "triggered_by",
+                                      "answered_by",
+                                      "about_person",
+                                      "fulfils",
+                                      "produced",
+                                      "supersedes",
+                                      "blocked_by",
+                                      "concerns",
+                                      "derived_from"
+                                    ]
                                   },
                                   "visibility": {
                                     "oneOf": [
@@ -38363,7 +38920,26 @@
                                   },
                                   "type": {
                                     "type": "string",
-                                    "description": "commitment | deliverable | situation | fact | impression | curiosity | ask | result | capability | gap | episode | person | content | spark | opinion | project | habit | note | …"
+                                    "enum": [
+                                      "curiosity",
+                                      "opinion",
+                                      "project",
+                                      "habit",
+                                      "spark",
+                                      "note",
+                                      "content",
+                                      "commitment",
+                                      "deliverable",
+                                      "situation",
+                                      "fact",
+                                      "impression",
+                                      "ask",
+                                      "result",
+                                      "capability",
+                                      "gap",
+                                      "episode",
+                                      "person"
+                                    ]
                                   },
                                   "title": {
                                     "type": "string"
@@ -38447,6 +39023,13 @@
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                                   },
+                                  "allowed": {
+                                    "description": "The statuses `mind_transition` may move it to now, from its type's move table (`/mind/nodes`; empty: none).",
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
                                   "visibility": {
                                     "oneOf": [
                                       {
@@ -38526,7 +39109,21 @@
                                     "type": "string"
                                   },
                                   "kind": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": [
+                                      "spawned_from",
+                                      "related_to",
+                                      "revised_by",
+                                      "triggered_by",
+                                      "answered_by",
+                                      "about_person",
+                                      "fulfils",
+                                      "produced",
+                                      "supersedes",
+                                      "blocked_by",
+                                      "concerns",
+                                      "derived_from"
+                                    ]
                                   },
                                   "visibility": {
                                     "oneOf": [
@@ -38619,6 +39216,41 @@
                               "nodeId": {
                                 "type": ["string", "null"]
                               },
+                              "nodeType": {
+                                "description": "The node type; null when the audience may not see it or it is gone.",
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "curiosity",
+                                      "opinion",
+                                      "project",
+                                      "habit",
+                                      "spark",
+                                      "note",
+                                      "content",
+                                      "commitment",
+                                      "deliverable",
+                                      "situation",
+                                      "fact",
+                                      "impression",
+                                      "ask",
+                                      "result",
+                                      "capability",
+                                      "gap",
+                                      "episode",
+                                      "person"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "nodeTitle": {
+                                "description": "The node title; null when the audience may not see it or it is gone.",
+                                "type": ["string", "null"]
+                              },
                               "personId": {
                                 "type": ["string", "null"]
                               }
@@ -38644,6 +39276,41 @@
                                         },
                                         "score": {
                                           "type": "number"
+                                        },
+                                        "type": {
+                                          "description": "The node type; null when the audience may not see it or it is gone.",
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "curiosity",
+                                                "opinion",
+                                                "project",
+                                                "habit",
+                                                "spark",
+                                                "note",
+                                                "content",
+                                                "commitment",
+                                                "deliverable",
+                                                "situation",
+                                                "fact",
+                                                "impression",
+                                                "ask",
+                                                "result",
+                                                "capability",
+                                                "gap",
+                                                "episode",
+                                                "person"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "title": {
+                                          "description": "The node title; null when the audience may not see it or it is gone.",
+                                          "type": ["string", "null"]
                                         }
                                       },
                                       "required": ["id", "score"],
@@ -38660,6 +39327,41 @@
                                         },
                                         "score": {
                                           "type": "number"
+                                        },
+                                        "type": {
+                                          "description": "The node type; null when the audience may not see it or it is gone.",
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "curiosity",
+                                                "opinion",
+                                                "project",
+                                                "habit",
+                                                "spark",
+                                                "note",
+                                                "content",
+                                                "commitment",
+                                                "deliverable",
+                                                "situation",
+                                                "fact",
+                                                "impression",
+                                                "ask",
+                                                "result",
+                                                "capability",
+                                                "gap",
+                                                "episode",
+                                                "person"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "title": {
+                                          "description": "The node title; null when the audience may not see it or it is gone.",
+                                          "type": ["string", "null"]
                                         }
                                       },
                                       "required": ["id", "score"],
@@ -38698,6 +39400,53 @@
                                 "outcome": {
                                   "description": "What happened when it ran (a code).",
                                   "type": ["string", "null"]
+                                },
+                                "nodes": {
+                                  "description": "The nodes the action names (`nodeId`, `nodeIds`, `askId`) with their type and title.",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "curiosity",
+                                              "opinion",
+                                              "project",
+                                              "habit",
+                                              "spark",
+                                              "note",
+                                              "content",
+                                              "commitment",
+                                              "deliverable",
+                                              "situation",
+                                              "fact",
+                                              "impression",
+                                              "ask",
+                                              "result",
+                                              "capability",
+                                              "gap",
+                                              "episode",
+                                              "person"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "title": {
+                                        "type": ["string", "null"]
+                                      }
+                                    },
+                                    "required": ["id", "type", "title"],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": ["action", "accepted", "reason", "outcome"],
@@ -38822,6 +39571,41 @@
                                 },
                                 "score": {
                                   "type": ["number", "null"]
+                                },
+                                "type": {
+                                  "description": "The node type; null when the audience may not see it or it is gone.",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "curiosity",
+                                        "opinion",
+                                        "project",
+                                        "habit",
+                                        "spark",
+                                        "note",
+                                        "content",
+                                        "commitment",
+                                        "deliverable",
+                                        "situation",
+                                        "fact",
+                                        "impression",
+                                        "ask",
+                                        "result",
+                                        "capability",
+                                        "gap",
+                                        "episode",
+                                        "person"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "description": "The node title; null when the audience may not see it or it is gone.",
+                                  "type": ["string", "null"]
                                 }
                               },
                               "required": ["id", "section", "score"],
@@ -38838,6 +39622,41 @@
                                 },
                                 "score": {
                                   "type": ["number", "null"]
+                                },
+                                "type": {
+                                  "description": "The node type; null when the audience may not see it or it is gone.",
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "curiosity",
+                                        "opinion",
+                                        "project",
+                                        "habit",
+                                        "spark",
+                                        "note",
+                                        "content",
+                                        "commitment",
+                                        "deliverable",
+                                        "situation",
+                                        "fact",
+                                        "impression",
+                                        "ask",
+                                        "result",
+                                        "capability",
+                                        "gap",
+                                        "episode",
+                                        "person"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "title": {
+                                  "description": "The node title; null when the audience may not see it or it is gone.",
+                                  "type": ["string", "null"]
                                 }
                               },
                               "required": ["id", "score"],
@@ -39002,7 +39821,27 @@
                             "type": "string"
                           },
                           "type": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "curiosity",
+                              "opinion",
+                              "project",
+                              "habit",
+                              "spark",
+                              "note",
+                              "content",
+                              "commitment",
+                              "deliverable",
+                              "situation",
+                              "fact",
+                              "impression",
+                              "ask",
+                              "result",
+                              "capability",
+                              "gap",
+                              "episode",
+                              "person"
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -39262,6 +40101,10 @@
                                   }
                                 ]
                               },
+                              "needsDecision": {
+                                "description": "Waits for the owner: she asked for it or lacks it (requested, missing), raised it, or it blocks an open node; false once the owner decided and nothing moved since.",
+                                "type": "boolean"
+                              },
                               "visibility": {
                                 "oneOf": [
                                   {
@@ -39346,6 +40189,10 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              "needsDecision": {
+                                "description": "Waits for the owner: she asked for it or lacks it (requested, missing), raised it, or it blocks an open node; false once the owner decided and nothing moved since.",
+                                "type": "boolean"
                               },
                               "visibility": {
                                 "oneOf": [
@@ -40243,6 +41090,35 @@
                     },
                     "traces": {
                       "type": "boolean"
+                    },
+                    "initiative": {
+                      "description": "Whether her own initiative runs now (since 2.35.0).",
+                      "type": "object",
+                      "properties": {
+                        "paused": {
+                          "type": "boolean",
+                          "description": "Her own initiative (the loop and background jobs) is paused; replies still go."
+                        },
+                        "until": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When a timed pause ends; null while not paused or paused until resumed."
+                        },
+                        "quiet": {
+                          "type": "boolean",
+                          "description": "No message of her own goes: the daemon is in quiet mode (`mode` is quiet) or the owner made her quiet for a while."
+                        }
+                      },
+                      "required": ["paused", "until", "quiet"],
+                      "additionalProperties": false
                     },
                     "persona": {
                       "type": "object",

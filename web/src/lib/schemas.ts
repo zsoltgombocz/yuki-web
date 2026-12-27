@@ -367,6 +367,14 @@ export const runnerJobSchema = z.object({
 });
 export type RunnerJob = z.infer<typeof runnerJobSchema>;
 
+/** `status.initiative`: her own initiative paused or quiet, and when a timed pause ends. */
+export const initiativeSchema = z.object({
+  paused: z.boolean(),
+  until: z.string().nullable(),
+  quiet: z.boolean(),
+});
+export type Initiative = z.infer<typeof initiativeSchema>;
+
 export const statusSchema = z.object({
   contractVersion: z.string(),
   /** The core release (contract 2.7.0). */
@@ -384,6 +392,11 @@ export const statusSchema = z.object({
   budget: budgetSchema,
   logStore: z.boolean(),
   traces: z.boolean(),
+  /**
+   * Whether her own initiative runs now (contract 2.35.0; absent on an older core): paused (until
+   * `until`, or until resumed when null) and quiet (no message of her own goes).
+   */
+  initiative: initiativeSchema.optional(),
   /**
    * The persona the daemon loaded and its active clean start (contract 2.9.0; absent on an older
    * core).

@@ -32,6 +32,11 @@ export const mindNodeItemSchema = z.object({
   people: z.array(z.object({ personId: z.string(), role: z.string() })),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /**
+   * The statuses `mind_transition` may move it to now (2.35.0 `/mind/nodes`; absent on an older
+   * core and in other reads: the board falls back to its own table).
+   */
+  allowed: z.array(z.string()).optional(),
   visibility: visibilitySchema,
 });
 export type MindNodeItem = z.infer<typeof mindNodeItemSchema>;
@@ -43,11 +48,28 @@ export const mindNodeListSchema = z.object({
 });
 export type MindNodeList = z.infer<typeof mindNodeListSchema>;
 
+/**
+ * A node's type and title next to its id (null when the audience may not see it or it is gone;
+ * absent on an older core).
+ */
+const named = {
+  type: z.string().nullable().optional(),
+  title: z.string().nullable().optional(),
+};
+
 /** One item the State block showed. */
 export const stateItemSchema = z.object({
   id: z.string(),
   section: z.string().nullable(),
   score: z.number().nullable(),
+  ...named,
+});
+
+/** One item the State block left out. */
+export const stateLeftOutSchema = z.object({
+  id: z.string(),
+  score: z.number().nullable(),
+  ...named,
 });
 
 /** One State block as it was sent with a run. */
@@ -61,7 +83,7 @@ export const stateBlockRecordSchema = z.object({
   tokens: z.number(),
   text: z.string(),
   items: z.array(stateItemSchema),
-  leftOut: z.array(z.object({ id: z.string(), score: z.number().nullable() })),
+  leftOut: z.array(stateLeftOutSchema),
   visibility: visibilitySchema,
 });
 export type StateBlockRecord = z.infer<typeof stateBlockRecordSchema>;
@@ -79,10 +101,15 @@ export const stepActionSchema = z.object({
   accepted: z.boolean(),
   reason: z.string().nullable(),
   outcome: z.string().nullable(),
+  /** The nodes the action names, with their type and title (absent on an older core). */
+  nodes: z
+    .array(z.object({ id: z.string(), type: z.string().nullable(), title: z.string().nullable() }))
+    .optional(),
 });
 export type StepAction = z.infer<typeof stepActionSchema>;
 
-const scored = z.object({ id: z.string(), score: z.number() });
+/** One item of a step's working set. */
+export const workingSetItemSchema = z.object({ id: z.string(), score: z.number(), ...named });
 
 /** One step of her loop. */
 export const mindStepSchema = z.object({
@@ -94,10 +121,16 @@ export const mindStepSchema = z.object({
     priority: z.number(),
     dueAt: z.string().nullable(),
     nodeId: z.string().nullable(),
+    /** The stimulus node's type (absent on an older core). */
+    nodeType: z.string().nullable().optional(),
+    /** The stimulus node's title (absent on an older core). */
+    nodeTitle: z.string().nullable().optional(),
     personId: z.string().nullable(),
   }),
   thought: z.string().nullable(),
-  workingSet: z.object({ items: z.array(scored), leftOut: z.array(scored) }).nullable(),
+  workingSet: z
+    .object({ items: z.array(workingSetItemSchema), leftOut: z.array(workingSetItemSchema) })
+    .nullable(),
   actions: z.array(stepActionSchema),
   runId: z.string().nullable(),
   costUsd: z.number().nullable(),
@@ -148,6 +181,8 @@ export const capabilityItemSchema = z.object({
   failCount: z.number(),
   lastError: z.string().nullable(),
   lastUsedAt: z.string().nullable(),
+  /** Waits for the owner's decision (absent on an older core: the status decides). */
+  needsDecision: z.boolean().optional(),
   visibility: visibilitySchema,
 });
 export type CapabilityItem = z.infer<typeof capabilityItemSchema>;
@@ -161,6 +196,8 @@ export const gapItemSchema = z.object({
   count: z.number(),
   firstAt: z.string(),
   lastAt: z.string(),
+  /** Waits for the owner's decision (absent on an older core: the status decides). */
+  needsDecision: z.boolean().optional(),
   visibility: visibilitySchema,
 });
 export type GapItem = z.infer<typeof gapItemSchema>;
@@ -201,6 +238,15 @@ export type FrontItem = z.infer<typeof frontItemSchema>;
 export const frontsSchema = z.object({ items: z.array(frontItemSchema), live: z.boolean() });
 export type Fronts = z.infer<typeof frontsSchema>;
 
+/** One recent message of a conversation (at most 200 characters). */
+export const conversationMessageSchema = z.object({
+  at: z.string(),
+  role: z.string(),
+  personId: z.string().nullable(),
+  text: z.string(),
+});
+export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+
 /** One conversation. */
 export const conversationItemSchema = z.object({
   lane: z.string(),
@@ -213,6 +259,11 @@ export const conversationItemSchema = z.object({
   messages24h: z.number(),
   lastRunId: z.string().nullable(),
   lastMood: z.string().nullable(),
+  /**
+   * The last messages, oldest first, each only when the audience may see it (absent on an older
+   * core: the page stitches them from the turns).
+   */
+  recent: z.array(conversationMessageSchema).optional(),
   visibility: visibilitySchema,
 });
 export type ConversationItem = z.infer<typeof conversationItemSchema>;
@@ -271,11 +322,21 @@ export const doctorSummarySchema = z.object({
 });
 export type DoctorSummary = z.infer<typeof doctorSummarySchema>;
 
+/** The loop's counts of the local day (a number to watch, not a cap). */
+export const activityTodaySchema = z.object({
+  day: z.string(),
+  steps: z.number(),
+  deferred: z.number(),
+});
+export type ActivityToday = z.infer<typeof activityTodaySchema>;
+
 /** `GET /health/activity`. */
 export const healthActivitySchema = z.object({
   hours: z.array(activityHourSchema),
   jobs: z.array(jobHistorySchema),
   doctor: doctorSummarySchema.nullable(),
+  /** Today's loop counts; null when the loop does not run, absent on an older core. */
+  today: activityTodaySchema.nullable().optional(),
 });
 export type HealthActivity = z.infer<typeof healthActivitySchema>;
 
@@ -513,10 +574,44 @@ export interface NodeMove {
 }
 
 /**
- * The moves the board offers for a node. The core's move table decides; a move it refuses comes
- * back as `invalid_transition` with its message.
+ * The moves the board offers for a node: the statuses the core's `allowed` names (in the board's
+ * order, with its labels), or the board's own table when the core does not send `allowed`. A move
+ * the core refuses comes back as `invalid_transition` with its message.
  */
-export function nodeMoves(n: Pick<MindNodeItem, 'type' | 'status'>): NodeMove[] {
+export function nodeMoves(n: Pick<MindNodeItem, 'type' | 'status' | 'allowed'>): NodeMove[] {
+  const table = tableMoves(n);
+  if (n.allowed === undefined) return table;
+  const allowed = n.allowed;
+  const known = table.filter((m) => allowed.includes(m.to));
+  const extra = allowed.filter((to) => !table.some((m) => m.to === to)).map((to) => moveFor(to));
+  return [...known, ...extra];
+}
+
+/** Statuses that end a node: moving there asks to confirm first. */
+const ENDING = new Set(['dropped', 'expired', 'cancelled', 'abandoned']);
+
+const MOVE_LABELS: Record<string, string> = {
+  open: 'Reopen',
+  in_progress: 'Start',
+  waiting: 'Waiting',
+  fulfilled: 'Finished',
+  delivered: 'Mark delivered',
+  closed: 'Close',
+  dropped: 'Drop',
+  expired: 'Expire',
+  parked: 'Park',
+  ongoing: 'It started',
+  ended: 'It ended',
+};
+
+/** A move the core allows that the board's table does not name: a plain label. */
+function moveFor(to: string): NodeMove {
+  const label = MOVE_LABELS[to] ?? to.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+  return ENDING.has(to) ? { label, to, confirm: true } : { label, to };
+}
+
+/** The board's own move table, for a core that does not send `allowed`. */
+function tableMoves(n: Pick<MindNodeItem, 'type' | 'status'>): NodeMove[] {
   const drop: NodeMove = { label: 'Drop', to: 'dropped', confirm: true };
   if (n.type === 'deliverable')
     return n.status === 'ready' || n.status === 'offered'
@@ -661,36 +756,44 @@ export function capabilityTone(status: string): 'ok' | 'warn' | 'bad' | 'run' | 
   return 'quiet';
 }
 
-/** Whether the owner can decide a capability (she asked for it, or it is missing). */
-export function capabilityDecidable(c: Pick<CapabilityItem, 'status'>): boolean {
+/**
+ * Whether the owner can decide a capability: the core's `needsDecision`, else she asked for it or
+ * it is missing.
+ */
+export function capabilityDecidable(c: Pick<CapabilityItem, 'status' | 'needsDecision'>): boolean {
+  if (c.needsDecision !== undefined) return c.needsDecision;
   return c.status === 'requested' || c.status === 'missing';
 }
 
-/** Whether the owner can decide a gap (not resolved or declined yet). */
-export function gapDecidable(g: Pick<GapItem, 'status'>): boolean {
+/** Whether the owner can decide a gap: the core's `needsDecision`, else not resolved or declined yet. */
+export function gapDecidable(g: Pick<GapItem, 'status' | 'needsDecision'>): boolean {
+  if (g.needsDecision !== undefined) return g.needsDecision;
   return g.status === 'observed' || g.status === 'raised';
 }
 
 /** Capabilities in the order the page lists them: needing a decision, degraded, missing, rest. */
 export function sortCapabilities(items: readonly CapabilityItem[]): CapabilityItem[] {
   const rank: Record<string, number> = { requested: 0, degraded: 1, missing: 2, available: 3 };
-  return [...items].sort(
-    (a, b) => (rank[a.status] ?? 4) - (rank[b.status] ?? 4) || a.name.localeCompare(b.name),
-  );
+  const r = (c: CapabilityItem): number => (c.needsDecision === true ? -1 : (rank[c.status] ?? 4));
+  return [...items].sort((a, b) => r(a) - r(b) || a.name.localeCompare(b.name));
 }
 
 // ── steps ──
 
 /** An action in words: `deliver (n1, n2) to discord:1`, `wake_at 30 min: why`. */
-export function actionWords(a: Record<string, unknown>): string {
+export function actionWords(
+  a: Record<string, unknown>,
+  titles: ReadonlyMap<string, string> = new Map(),
+): string {
+  const name = (id: string): string => titles.get(id) ?? id;
   const kind = typeof a.kind === 'string' ? a.kind : 'action';
   const parts: string[] = [kind.replaceAll('_', ' ')];
   const nodeIds = Array.isArray(a.nodeIds)
     ? a.nodeIds.filter((x): x is string => typeof x === 'string')
     : [];
-  if (typeof a.nodeId === 'string') parts.push(a.nodeId);
-  if (nodeIds.length > 0) parts.push(nodeIds.join(', '));
-  if (typeof a.askId === 'string') parts.push(a.askId);
+  if (typeof a.nodeId === 'string') parts.push(name(a.nodeId));
+  if (nodeIds.length > 0) parts.push(nodeIds.map(name).join(', '));
+  if (typeof a.askId === 'string') parts.push(name(a.askId));
   if (typeof a.personId === 'string') parts.push(`for ${a.personId}`);
   if (typeof a.minutes === 'number') parts.push(`in ${spanWords(a.minutes * MIN)}`);
   const why =
@@ -702,6 +805,13 @@ export function actionWords(a: Record<string, unknown>): string {
           ? a.brief
           : null;
   return why !== null ? `${parts.join(' ')}: ${why}` : parts.join(' ');
+}
+
+/** The titles of the nodes an action names (`nodes`), by id; empty on an older core. */
+export function actionTitles(a: Pick<StepAction, 'nodes'>): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const n of a.nodes ?? []) if (n.title !== null && n.title !== '') m.set(n.id, n.title);
+  return m;
 }
 
 /** A step's verdict: every action accepted, some refused, or no action. */

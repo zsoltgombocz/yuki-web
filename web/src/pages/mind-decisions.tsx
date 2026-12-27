@@ -10,6 +10,7 @@ import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { formatDuration } from '../lib/format';
 import {
+  actionTitles,
   actionWords,
   mind2Keys,
   mindStepPageSchema,
@@ -26,6 +27,45 @@ import { useNow, usePeople } from '../lib/shell-data';
  */
 
 const PAGE = 50;
+
+type WorkingSetItem = NonNullable<MindStep['workingSet']>['items'][number];
+
+/** Working-set items as links, by title where the core sent one (else the id). */
+function WorkingSetList({ label, items }: { label: string; items: readonly WorkingSetItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <p className="break-words">
+      <span className="font-semibold">{label}:</span>{' '}
+      {items.map((i, k) => (
+        <span key={i.id}>
+          {k > 0 && ' · '}
+          <Link
+            to={nodeHref(i.id)}
+            title={`${i.id} · ${i.score.toFixed(2)}`}
+            className={(i.title ?? null) !== null ? '' : 'font-mono'}
+          >
+            {i.title ?? i.id}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** What the step saw: the working set and what was left out, folded. */
+function WorkingSet({ ws }: { ws: NonNullable<MindStep['workingSet']> }) {
+  return (
+    <details className="mt-1 pl-[4.5rem] text-[11.5px] text-subtle">
+      <summary className="cursor-pointer">
+        working set {ws.items.length} · left out {ws.leftOut.length}
+      </summary>
+      <div className="mt-1 flex flex-col gap-0.5">
+        <WorkingSetList label="Working set" items={ws.items} />
+        <WorkingSetList label="Left out" items={ws.leftOut} />
+      </div>
+    </details>
+  );
+}
 
 function StepRow({
   s,
@@ -46,8 +86,14 @@ function StepRow({
         <span className="y-chip">{s.stimulus.kind.replaceAll('_', ' ')}</span>
         <span className="text-muted">priority {s.stimulus.priority}</span>
         {s.stimulus.nodeId !== null && (
-          <Link to={nodeHref(s.stimulus.nodeId)} className="font-mono text-[11.5px]">
-            {s.stimulus.nodeId}
+          <Link
+            to={nodeHref(s.stimulus.nodeId)}
+            className={
+              (s.stimulus.nodeTitle ?? null) !== null ? 'break-words' : 'font-mono text-[11.5px]'
+            }
+            title={s.stimulus.nodeId}
+          >
+            {s.stimulus.nodeTitle ?? s.stimulus.nodeId}
           </Link>
         )}
         {s.stimulus.personId !== null && (
@@ -74,7 +120,7 @@ function StepRow({
                 tone={a.accepted ? 'ok' : 'bad'}
                 label={a.accepted ? 'accepted' : 'refused'}
               />
-              <span className="break-words">{actionWords(a.action)}</span>
+              <span className="break-words">{actionWords(a.action, actionTitles(a))}</span>
               {a.reason !== null && (
                 <span className="font-mono text-[11.5px] text-bad-fg">{a.reason}</span>
               )}
@@ -87,11 +133,7 @@ function StepRow({
           ))}
         </ul>
       )}
-      {s.workingSet !== null && (
-        <p className="mt-1 pl-[4.5rem] text-[11.5px] text-subtle">
-          working set {s.workingSet.items.length} · left out {s.workingSet.leftOut.length}
-        </p>
-      )}
+      {s.workingSet !== null && <WorkingSet ws={s.workingSet} />}
     </li>
   );
 }

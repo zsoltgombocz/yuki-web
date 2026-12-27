@@ -53,6 +53,41 @@
                 },
                 "score": {
                   "type": ["number", "null"]
+                },
+                "type": {
+                  "description": "The node type; null when the audience may not see it or it is gone.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "curiosity",
+                        "opinion",
+                        "project",
+                        "habit",
+                        "spark",
+                        "note",
+                        "content",
+                        "commitment",
+                        "deliverable",
+                        "situation",
+                        "fact",
+                        "impression",
+                        "ask",
+                        "result",
+                        "capability",
+                        "gap",
+                        "episode",
+                        "person"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "description": "The node title; null when the audience may not see it or it is gone.",
+                  "type": ["string", "null"]
                 }
               },
               "required": ["id", "section", "score"],
@@ -69,6 +104,41 @@
                 },
                 "score": {
                   "type": ["number", "null"]
+                },
+                "type": {
+                  "description": "The node type; null when the audience may not see it or it is gone.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "curiosity",
+                        "opinion",
+                        "project",
+                        "habit",
+                        "spark",
+                        "note",
+                        "content",
+                        "commitment",
+                        "deliverable",
+                        "situation",
+                        "fact",
+                        "impression",
+                        "ask",
+                        "result",
+                        "capability",
+                        "gap",
+                        "episode",
+                        "person"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "description": "The node title; null when the audience may not see it or it is gone.",
+                  "type": ["string", "null"]
                 }
               },
               "required": ["id", "score"],

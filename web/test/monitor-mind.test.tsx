@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activityHourSchema,
+  activityTodaySchema,
   analysisExportUrl,
   analysisRangeProblem,
   attentionItemSchema,
@@ -15,6 +16,7 @@ import {
   commitmentBoard,
   commitmentColumn,
   conversationItemSchema,
+  conversationMessageSchema,
   conversationsSchema,
   curiosityGroups,
   doctorSummarySchema,
@@ -34,13 +36,20 @@ import {
   mindStepSchema,
   mindStimuliSchema,
   nodeMoves,
+  actionTitles,
+  actionWords,
+  capabilityDecidable,
+  gapDecidable,
   personNowSchema,
   situationGroups,
   spanWords,
   staleReason,
   stateBlockRecordSchema,
+  stateItemSchema,
+  stateLeftOutSchema,
   stepActionSchema,
   stimulusItemSchema,
+  workingSetItemSchema,
 } from '../src/lib/mind2';
 import {
   askAnswerBody,
@@ -78,8 +87,8 @@ import {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('monitor contract mirror (2.35.0)', () => {
+  const item = (doc: string, key = 'items') => prop(load(doc), key).items ?? {};
   it('reads every key of the generated monitor documents', () => {
-    const item = (doc: string, key = 'items') => prop(load(doc), key).items ?? {};
     expect(load('mind-node-list.schema.json')['x-contract-version']).toBe('2.35.0');
     expect(keysOf(load('mind-node-list.schema.json'))).toEqual(zodKeys(mindNodeListSchema));
     expect(keysOf(item('mind-node-list.schema.json'))).toEqual(zodKeys(mindNodeItemSchema));
@@ -110,6 +119,27 @@ describe('monitor contract mirror (2.35.0)', () => {
     expect(keysOf(prop(ha, 'jobs').items ?? {})).toEqual(zodKeys(jobHistorySchema));
     expect(keysOf(objectOf(prop(ha, 'doctor')))).toEqual(zodKeys(doctorSummarySchema));
     expect(keysOf(load('live-event.schema.json'))).toEqual(zodKeys(liveEventSchema));
+  });
+
+  it('reads the nested fields 2.35.0 added (titles, allowed moves, recent messages, today)', () => {
+    const block = item('mind-state.schema.json');
+    expect(keysOf(prop(block, 'items').items ?? {})).toEqual(zodKeys(stateItemSchema));
+    expect(keysOf(prop(block, 'leftOut').items ?? {})).toEqual(zodKeys(stateLeftOutSchema));
+    const s = item('mind-step-page.schema.json');
+    const ws = objectOf(prop(s, 'workingSet'));
+    expect(keysOf(prop(ws, 'items').items ?? {})).toEqual(zodKeys(workingSetItemSchema));
+    expect(keysOf(prop(ws, 'leftOut').items ?? {})).toEqual(zodKeys(workingSetItemSchema));
+    const named = prop(prop(s, 'actions').items, 'nodes').items ?? {};
+    expect(keysOf(named)).toEqual(zodKeys(stepActionSchema.shape.nodes.unwrap().element));
+    const conv = item('conversations.schema.json');
+    expect(keysOf(prop(conv, 'recent').items ?? {})).toEqual(zodKeys(conversationMessageSchema));
+    const today = objectOf(prop(load('health-activity.schema.json'), 'today'));
+    expect(keysOf(today)).toEqual(zodKeys(activityTodaySchema));
+    // Optional here so an older core still parses.
+    expect(mindNodeItemSchema.safeParse({ ...node(), allowed: undefined }).success).toBe(true);
+    expect(capabilityItemSchema.shape.needsDecision.safeParse(undefined).success).toBe(true);
+    expect(conversationItemSchema.shape.recent.safeParse(undefined).success).toBe(true);
+    expect(healthActivitySchema.shape.today.safeParse(undefined).success).toBe(true);
   });
 
   it('parses the fixtures with the viewer schemas', () => {
@@ -185,6 +215,45 @@ describe('commitments board', () => {
       'open',
       'dropped',
     ]);
+  });
+
+  it('follows the core’s allowed moves when it sends them', () => {
+    const n = { type: 'commitment', status: 'open' };
+    expect(nodeMoves({ ...n, allowed: ['dropped'] }).map((m) => m.to)).toEqual(['dropped']);
+    expect(nodeMoves({ ...n, allowed: [] })).toEqual([]);
+    const extra = nodeMoves({ ...n, allowed: ['in_progress', 'waiting', 'expired'] });
+    expect(extra.map((m) => [m.to, m.label, m.confirm === true])).toEqual([
+      ['in_progress', 'Start', false],
+      ['waiting', 'Waiting', false],
+      ['expired', 'Expire', true],
+    ]);
+    expect(nodeMoves({ type: 'habit', status: 'active', allowed: ['paused'] })).toEqual([
+      { label: 'Paused', to: 'paused' },
+    ]);
+  });
+
+  it('asks for a capability decision by needsDecision, else by status', () => {
+    expect(capabilityDecidable({ status: 'available', needsDecision: true })).toBe(true);
+    expect(capabilityDecidable({ status: 'requested', needsDecision: false })).toBe(false);
+    expect(capabilityDecidable({ status: 'requested' })).toBe(true);
+    expect(gapDecidable({ status: 'raised', needsDecision: false })).toBe(false);
+    expect(gapDecidable({ status: 'declined', needsDecision: true })).toBe(true);
+    expect(gapDecidable({ status: 'observed' })).toBe(true);
+  });
+
+  it('names the nodes of an action by title where the step sends them', () => {
+    const a = {
+      action: { kind: 'deliver', nodeIds: ['n1', 'n2'] },
+      accepted: true,
+      reason: null,
+      outcome: null,
+      nodes: [
+        { id: 'n1', type: 'deliverable', title: 'Tide table' },
+        { id: 'n2', type: null, title: null },
+      ],
+    };
+    expect(actionWords(a.action, actionTitles(a))).toBe('deliver Tide table, n2');
+    expect(actionWords(a.action)).toBe('deliver n1, n2');
   });
 
   it('groups situations and curiosities', () => {
@@ -345,6 +414,27 @@ describe('the Mind pages', () => {
     ],
   };
 
+  it('Now shows the titles the State block carries, also for nodes the list lacks', async () => {
+    fakeServer({
+      '/api/v1/mind/state': {
+        items: [
+          stateBlock({
+            leftOut: [{ id: 'n9', score: 0.1, type: 'fact', title: 'Morgan likes boats' }],
+          }),
+        ],
+        available: true,
+      },
+      '/api/v1/mind/nodes': { items: [], nextCursor: null },
+      '/api/v1/people': people,
+    });
+    act(() => {
+      root.render(wrap(<MindNowPage />, client(), '/mind'));
+    });
+    await waitFor(() => {
+      expect(container.textContent).toContain('Morgan likes boats');
+    });
+  });
+
   it('Now renders the State fixture as text and the picker changes the request audience', async () => {
     const s = fakeServer({
       '/api/v1/mind/state': { items: [stateBlock()], available: true },
@@ -481,6 +571,7 @@ describe('the Mind pages', () => {
         items: [
           capability(),
           capability({ id: 'cap_web', name: 'Web', status: 'requested', introduction: null }),
+          capability({ id: 'cap_voice', name: 'Voice', status: 'missing', needsDecision: false }),
         ],
         gaps: [gap()],
       },
@@ -494,6 +585,8 @@ describe('the Mind pages', () => {
     expect(container.textContent).toContain('7 ok');
     expect(container.textContent).toContain('1 failed');
     expect(container.textContent).toContain('video_render');
+    // A missing capability the core says needs no decision has no buttons.
+    expect(container.querySelectorAll('[aria-label="Voice"] button')).toHaveLength(0);
     // The requested capability is listed first: its Grant is the first one.
     await click('Grant');
     await waitFor(() => {
@@ -504,6 +597,34 @@ describe('the Mind pages', () => {
       body: { id: 'cap_web', decision: 'grant' },
       csrf: 'csrf-1',
     });
+  });
+
+  it('Decisions shows node titles where the core sends them', async () => {
+    const titled = step({
+      stimulus: { ...step().stimulus, nodeType: 'commitment', nodeTitle: 'Send the tide table' },
+      workingSet: {
+        items: [{ id: 'n1', score: 0.9, type: 'commitment', title: 'Send the tide table' }],
+        leftOut: [{ id: 'n9', score: 0.1, type: null, title: null }],
+      },
+      actions: [
+        {
+          action: { kind: 'commitment_step', nodeId: 'n1' },
+          accepted: true,
+          reason: null,
+          outcome: 'ran',
+          nodes: [{ id: 'n1', type: 'commitment', title: 'Send the tide table' }],
+        },
+      ],
+    });
+    fakeServer({ '/api/v1/mind/steps': { items: [titled], nextCursor: null } });
+    act(() => {
+      root.render(wrap(<MindDecisionsPage />, client(), '/mind/decisions'));
+    });
+    await waitFor(() => {
+      expect(container.textContent).toContain('commitment step Send the tide table');
+    });
+    expect(container.textContent).toContain('Working set: Send the tide table');
+    expect(container.textContent).toContain('Left out: n9');
   });
 
   it('Decisions renders the steps with accepted and refused actions and filters refused ones', async () => {

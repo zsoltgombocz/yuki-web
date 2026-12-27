@@ -67,6 +67,7 @@ import {
   CONTENT_FILTER_ACTIONS,
   CONTENT_FILTER_LAYERS,
   runnerJobSchema,
+  initiativeSchema,
   statusSchema,
   traceSchema,
 } from '../src/lib/schemas';
@@ -458,6 +459,15 @@ describe('status: the scheduler and the runner queue', () => {
     expect(now.required).toEqual(expect.arrayContaining(['scheduler', 'queue']));
     expect(zodNow.shape.queue.safeParse(undefined).success).toBe(true);
     expect(zodNow.shape.scheduler.safeParse(undefined).success).toBe(true);
+  });
+});
+
+describe('status: her initiative', () => {
+  it('reads initiative with the contract keys, optional for older cores', () => {
+    const doc = prop(load('status.schema.json'), 'initiative');
+    expect(keysOf(doc)).toEqual(zodKeys(initiativeSchema));
+    expect(statusSchema.shape.initiative.unwrap()).toBe(initiativeSchema);
+    expect(statusSchema.shape.initiative.safeParse(undefined).success).toBe(true);
   });
 });
 

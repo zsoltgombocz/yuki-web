@@ -149,7 +149,7 @@ function StateBlockView({
                     id={i.id}
                     score={i.score}
                     max={max}
-                    title={titles.get(i.id)}
+                    title={i.title ?? titles.get(i.id)}
                   />
                 ))}
               </ul>
@@ -169,7 +169,7 @@ function StateBlockView({
                     id={i.id}
                     score={i.score}
                     max={max}
-                    title={titles.get(i.id)}
+                    title={i.title ?? titles.get(i.id)}
                   />
                 ))}
               </ul>

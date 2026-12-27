@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import {
   frontLabel,
   frontState,
+  momentWords,
   spanWords,
   whenWords,
   type ConversationItem,
@@ -10,6 +11,7 @@ import {
 } from '../lib/mind2';
 import { modeSetBody, MONITOR_PATHS } from '../lib/monitor-actions';
 import type { LiveMessage } from '../lib/live';
+import type { Initiative } from '../lib/schemas';
 import { LaneChip } from './kit/chips';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
@@ -46,7 +48,7 @@ export function FrontTileView({ f, now }: { f: FrontItem; now: number }) {
   );
 }
 
-/** One active conversation from the server, with its last messages when the turns have them. */
+/** One active conversation from the server, with its last messages (the core's or the turns'). */
 export function ServerConversationCard({
   c,
   messages,
@@ -151,38 +153,78 @@ export function StimuliCard({ data, now }: { data: MindStimuli; now: number }) {
   );
 }
 
-/** Pause or resume her own initiative, and quiet mode for an hour or back to private. */
-export function ModeControls({ mode }: { mode: string | null }) {
+/** What the initiative line says: paused (until when) and quiet, or running. */
+export function initiativeWords(i: Initiative, now: number): string {
+  const parts: string[] = [];
+  if (i.paused)
+    parts.push(
+      i.until !== null
+        ? `Her initiative is paused until ${momentWords(Date.parse(i.until), now)} (${whenWords(i.until, now)})`
+        : 'Her initiative is paused until you resume it',
+    );
+  else parts.push('Her initiative runs');
+  if (i.quiet) parts.push('she is quiet: no message of her own goes');
+  return `${parts.join('; ')}.`;
+}
+
+/**
+ * Pause or resume her own initiative, and quiet mode for an hour or back to private. With the
+ * core's `initiative` (2.35.0) it shows the current pause and quiet state and offers Resume only
+ * while paused; an older core gets both buttons.
+ */
+export function ModeControls({
+  mode,
+  initiative,
+  now,
+}: {
+  mode: string | null;
+  initiative?: Initiative | undefined;
+  now: number;
+}) {
   const req = useMonitorRequest();
   const send = (body: ReturnType<typeof modeSetBody>): void => {
     req.send(MONITOR_PATHS.mode, body);
   };
+  const paused = initiative?.paused;
+  const quiet = initiative !== undefined ? initiative.quiet : mode === 'quiet';
   return (
     <div className="flex flex-col gap-1.5">
+      {initiative !== undefined && (
+        <p
+          className={`text-[12.5px] ${initiative.paused || initiative.quiet ? 'text-warn-fg' : 'text-muted'}`}
+          aria-label="Initiative state"
+        >
+          {initiativeWords(initiative, now)}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1.5" aria-label="Her initiative">
-        <button
-          type="button"
-          className="y-btn"
-          data-size="sm"
-          disabled={req.busy}
-          onClick={() => {
-            send(modeSetBody({ paused: true, minutes: 60 }));
-          }}
-        >
-          Pause 1 h
-        </button>
-        <button
-          type="button"
-          className="y-btn"
-          data-size="sm"
-          disabled={req.busy}
-          onClick={() => {
-            send(modeSetBody({ paused: false }));
-          }}
-        >
-          Resume
-        </button>
-        {mode === 'quiet' ? (
+        {paused !== true && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            disabled={req.busy}
+            onClick={() => {
+              send(modeSetBody({ paused: true, minutes: 60 }));
+            }}
+          >
+            Pause 1 h
+          </button>
+        )}
+        {paused !== false && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            disabled={req.busy}
+            onClick={() => {
+              send(modeSetBody({ paused: false }));
+            }}
+          >
+            Resume
+          </button>
+        )}
+        {quiet ? (
           <button
             type="button"
             className="y-btn"
