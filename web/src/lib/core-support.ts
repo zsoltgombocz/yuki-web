@@ -2,7 +2,7 @@ import { ApiError } from './api';
 
 /*
  * The people, memory, search and count routes came with contract 2.13.0. yuki-web still supports
- * older cores (`yukiContract` ^2.10.0): on those the routes answer 404, and the pages say which
+ * older cores (it supported `yukiContract` ^2.10.0 when they came): on those the routes answer 404, and the pages say which
  * release they need instead of failing.
  */
 

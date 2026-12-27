@@ -12,6 +12,14 @@ Contract version: **2.31.0** (also in every schema as `x-contract-version`, in `
 
 A change that needs any of that is a new major version; `pnpm contracts:freeze` then starts its baseline.
 
+## Hand-written ahead of the core (content, contract 2.34.0)
+
+yuki-web builds the Content page before yuki-core ships contract 2.34.0, so these documents are written by hand from the content design and carry `"x-hand-written"` with `"x-contract-version": "2.34.0"`. They keep the file names the core's generator will use and are replaced by the core's generated files when that release lands:
+
+- `content-list.schema.json` (`GET /content?status=&kind=&limit=`: items and a count per status) and `content-detail.schema.json` (`GET /content/{id}`: the item with its mind links, versions with their checks, approvals, history and the moves the owner can make);
+- the admin params `content-new-params.schema.json`, `content-decide-params.schema.json`, `content-approve-params.schema.json`, `content-edit-params.schema.json` and `content-publish-params.schema.json`;
+- in `admin-request.schema.json` the actions `content_new`, `content_decide`, `content_approve`, `content_edit` and `content_publish`, in `admin-result.schema.json` the codes `unknown_content`, `not_allowed` and `content_failed`, and in `openapi.json` the two GET routes (their operations carry the same marks; `info.version` still names the last copied release).
+
 ## Files
 
 | File                                                                                                   | What it describes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

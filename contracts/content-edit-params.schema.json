@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuki-core.local/contracts/v1/content-edit-params.schema.json",
+  "x-contract-version": "2.34.0",
+  "x-hand-written": "Hand-written in yuki-web from the content design ahead of yuki-core; replaced by the core's generated file when contract 2.34.0 lands.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "baseVersionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "posts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    "targetUrl": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "imageBrief": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  },
+  "required": ["id", "baseVersionId", "posts"],
+  "additionalProperties": false,
+  "title": "ContentEditParams"
+}

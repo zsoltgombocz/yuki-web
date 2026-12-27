@@ -16,7 +16,10 @@ import { z } from 'zod';
  * `production-new-params.schema.json` (`production_new`), and
  * `mind-revert-params.schema.json` (`mind_revert`), and
  * `influence-label-params.schema.json` (`influence_label`), and
- * `talk-revoke-params.schema.json` (`talk_revoke`). A test
+ * `talk-revoke-params.schema.json` (`talk_revoke`), and the content actions of contract 2.34.0
+ * (`content-new-params.schema.json`, `content-decide-params.schema.json`,
+ * `content-approve-params.schema.json`, `content-edit-params.schema.json` and
+ * `content-publish-params.schema.json`; written by hand until the core's generated files land). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -142,6 +145,11 @@ export const adminActionSchema = z.enum([
   'production_new',
   'mind_revert',
   'talk_revoke',
+  'content_new',
+  'content_decide',
+  'content_approve',
+  'content_edit',
+  'content_publish',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -198,6 +206,9 @@ export const adminResultCodeSchema = z.enum([
   'unknown_person',
   'not_found',
   'talk_failed',
+  'unknown_content',
+  'not_allowed',
+  'content_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -543,3 +554,125 @@ export const mindRevertParamsSchema = z.strictObject({
   eventId: z.number().int().positive().max(MIND_EVENT_ID_MAX),
 });
 export type MindRevertParams = z.infer<typeof mindRevertParamsSchema>;
+
+/** A content item, version or approval id as the content actions take it. */
+export const CONTENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The kinds the owner can start as a new content item (videos start on the Productions page). */
+export const CONTENT_NEW_KINDS = ['post', 'thread', 'reply'] as const;
+/** The platforms a content item can target. */
+export const CONTENT_PLATFORMS = ['x'] as const;
+/** The longest title of a `content_new`. */
+export const CONTENT_TITLE_MAX = 120;
+/** The longest pitch of a `content_new`. */
+export const CONTENT_PITCH_MAX = 600;
+/** What the owner decides about a content item. */
+export const CONTENT_DECISIONS = ['accept', 'defer', 'reject', 'changes', 'withdraw'] as const;
+/** The longest note of a `content_decide`. */
+export const CONTENT_NOTE_MAX = 2000;
+/** Most posts in one version (a thread). */
+export const CONTENT_MAX_POSTS = 25;
+/** Longest text of one post the owner can send (the length check against X's limit is the core's). */
+export const CONTENT_POST_MAX = 4000;
+/** Longest target URL (the post a reply answers). */
+export const CONTENT_URL_MAX = 2048;
+/** Longest image brief. */
+export const CONTENT_IMAGE_BRIEF_MAX = 1000;
+/** A publication URL: a post on X, https on x.com or twitter.com. */
+export const CONTENT_PUBLISH_URL = /^https:\/\/(?:x\.com|twitter\.com)\/\S+$/;
+/** The hosts a publication URL may have. */
+export const CONTENT_PUBLISH_HOSTS = ['x.com', 'twitter.com'] as const;
+
+const contentId = z.string().regex(CONTENT_ID);
+const contentPlatforms = z.array(z.enum(CONTENT_PLATFORMS)).min(1).max(1);
+
+/**
+ * `content_new` params: a content item on the owner's own topic (a post, thread or reply for X),
+ * its title and what it should be about. Root answers `content <id>: drafting` (the owner asked,
+ * so she drafts it), `content_failed` when the mind store refuses it. It does not restart the
+ * daemon.
+ */
+export const contentNewParamsSchema = z.strictObject({
+  kind: z.enum(CONTENT_NEW_KINDS),
+  platforms: contentPlatforms,
+  title: z.string().min(1).max(CONTENT_TITLE_MAX),
+  pitch: z.string().min(1).max(CONTENT_PITCH_MAX),
+});
+export type ContentNewParams = z.infer<typeof contentNewParamsSchema>;
+
+/**
+ * `content_decide` params: the item, the owner's decision and an optional note. Accepting starts
+ * drafting an idea, deferring keeps it for later, rejecting ends it, asking for changes sends the
+ * note back to her for the next version (so `changes` needs a note that is not blank), and
+ * withdrawing revokes an approval (the item waits for review again). Root answers
+ * `unknown_content`, `not_allowed` for a decision the item's status does not allow, and
+ * `content_failed` when the mind store refuses it.
+ */
+export const contentDecideParamsSchema = z
+  .strictObject({
+    id: contentId,
+    decision: z.enum(CONTENT_DECISIONS),
+    note: z.string().max(CONTENT_NOTE_MAX).optional(),
+  })
+  .refine((p) => p.decision !== 'changes' || (p.note !== undefined && p.note.trim() !== ''), {
+    error: 'asking for changes needs a note',
+  });
+export type ContentDecideParams = z.infer<typeof contentDecideParamsSchema>;
+
+/**
+ * `content_approve` params: the item, and the exact version and hash the owner read. Approving
+ * declassifies the version (only the owner's approval makes a private draft public). Root
+ * answers `stale` when the version or its hash is no longer the one waiting for review.
+ */
+export const contentApproveParamsSchema = z.strictObject({
+  id: contentId,
+  versionId: contentId,
+  hash: sha256Hex,
+});
+export type ContentApproveParams = z.infer<typeof contentApproveParamsSchema>;
+
+/**
+ * `content_edit` params: the owner's own text as a new version, written against `baseVersionId`
+ * (root answers `stale` when that is no longer the current version). The new version is checked
+ * again; any approval is revoked.
+ */
+export const contentEditParamsSchema = z.strictObject({
+  id: contentId,
+  baseVersionId: contentId,
+  posts: z
+    .array(z.strictObject({ text: z.string().min(1).max(CONTENT_POST_MAX) }))
+    .min(1)
+    .max(CONTENT_MAX_POSTS),
+  targetUrl: z.string().min(1).max(CONTENT_URL_MAX).optional(),
+  imageBrief: z.string().min(1).max(CONTENT_IMAGE_BRIEF_MAX).optional(),
+});
+export type ContentEditParams = z.infer<typeof contentEditParamsSchema>;
+
+/** Whether a URL is a post on X: https, host exactly x.com or twitter.com. */
+export function isXPostUrl(url: string): boolean {
+  if (!CONTENT_PUBLISH_URL.test(url)) return false;
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === 'https:' &&
+      u.username === '' &&
+      u.password === '' &&
+      u.port === '' &&
+      (CONTENT_PUBLISH_HOSTS as readonly string[]).includes(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `content_publish` params: the owner posted the approved text by hand and records where. Root
+ * re-hashes the approved version, checks the approval is not revoked and the version is public,
+ * and answers `stale` otherwise; recording it again returns the existing publication.
+ */
+export const contentPublishParamsSchema = z.strictObject({
+  id: contentId,
+  approvalId: contentId,
+  platform: z.enum(CONTENT_PLATFORMS),
+  url: z.string().max(CONTENT_URL_MAX).refine(isXPostUrl, { error: 'not a post on X' }),
+});
+export type ContentPublishParams = z.infer<typeof contentPublishParamsSchema>;

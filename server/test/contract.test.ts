@@ -23,11 +23,11 @@ describe('satisfiesRange', () => {
     expect(satisfiesRange(v, r)).toBe(expected);
   });
 
-  it('package.json declares yukiContract ^2.10.0', () => {
+  it('package.json declares yukiContract ^2.34.0 (the Content page needs contract 2.34.0)', () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { yukiContract: string };
-    expect(pkg.yukiContract).toBe('^2.10.0');
+    expect(pkg.yukiContract).toBe('^2.34.0');
   });
 });
 

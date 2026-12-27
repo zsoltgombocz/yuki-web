@@ -8,6 +8,11 @@ import {
   backupRunParamsSchema,
   configApplyParamsSchema,
   configRollbackParamsSchema,
+  contentApproveParamsSchema,
+  contentDecideParamsSchema,
+  contentEditParamsSchema,
+  contentNewParamsSchema,
+  contentPublishParamsSchema,
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
   influenceLabelParamsSchema,
@@ -108,6 +113,16 @@ const PRODUCTION_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const PRODUCTIONS_NOT_CONFIGURED_MESSAGE =
   'Reviewing productions from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A content request without a result older than this no longer blocks another for the same item. */
+const CONTENT_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The largest body of a content request (an edit carries a whole thread). */
+const CONTENT_MAX_BODY_BYTES = 512 * 1024;
+
+/** The content endpoints' answer when the admin directory is not configured. */
+export const CONTENT_NOT_CONFIGURED_MESSAGE =
+  'Deciding content from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** An undo without a result older than this no longer blocks another of the same event. */
 const MIND_REVERT_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -168,7 +183,9 @@ export interface AdminRoutesDeps {
  * and can be reverted from its history), deciding one of her video ideas (no step-up: nothing is
  * produced automatically, and a deferred idea stays open), starting or reviewing a production (no
  * step-up: nothing is published by her, starting only begins research, and approving only
- * freezes the script), a new production on the owner's own topic (no step-up, like a review), undoing one
+ * freezes the script), a new production on the owner's own topic (no step-up, like a review), the
+ * content requests (a new item, a decision, an approval, an edit, a recorded publication; no
+ * step-up: nothing is published by her, the owner posts by hand), undoing one
  * change of her mind (no step-up: the undo is itself an event, so nothing is lost), running the
  * doctor (no step-up: it only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
@@ -1152,6 +1169,194 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** The item id of a stored content request other than `content_new` (its params are JSON text). */
+  const contentIdOf = (params: string): string | null => {
+    try {
+      const json: unknown = JSON.parse(params);
+      const parsed = z.object({ id: z.string() }).safeParse(json);
+      return parsed.success ? parsed.data.id : null;
+    } catch {
+      // Never written by this server; such a row cannot name an item.
+      return null;
+    }
+  };
+
+  /** The content actions that name an item; one of them at a time per item waits for root. */
+  const CONTENT_ITEM_ACTIONS = [
+    'content_decide',
+    'content_approve',
+    'content_edit',
+    'content_publish',
+  ] as const satisfies readonly AdminAction[];
+
+  /** Whether a request of this action whose params match is still waiting for root. */
+  const waitingFor = async (
+    action: AdminAction,
+    matches: (params: string) => boolean,
+  ): Promise<boolean> => {
+    for (const r of requests.listByAction(action, 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > CONTENT_BUSY_MAX_AGE_MS) continue;
+      if (!matches(r.params)) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  /** Whether any request about this content item is still waiting for root. */
+  const contentWaiting = async (id: string): Promise<boolean> => {
+    for (const action of CONTENT_ITEM_ACTIONS)
+      if (await waitingFor(action, (p) => contentIdOf(p) === id)) return true;
+    return false;
+  };
+
+  /** The title of a stored `content_new` request (its params are JSON text). */
+  const contentTitleOf = (params: string): string | null => {
+    try {
+      const parsed = contentNewParamsSchema.safeParse(JSON.parse(params));
+      return parsed.success ? parsed.data.title : null;
+    } catch {
+      // Never written by this server; such a row cannot name a title.
+      return null;
+    }
+  };
+
+  /** One content route: what it files, how its params are checked and what the audit line says. */
+  interface ContentRoute {
+    action: AdminAction;
+    usage: string;
+    parse: (body: unknown) => { params: unknown; id: string; detail: string } | null;
+  }
+  const contentRoute = <T extends { id: string }>(
+    action: AdminAction,
+    schema: z.ZodType<T>,
+    usage: string,
+    detail: (p: T) => string,
+  ): ContentRoute => ({
+    action,
+    usage,
+    parse: (body) => {
+      const r = schema.safeParse(body);
+      return r.success ? { params: r.data, id: r.data.id, detail: detail(r.data) } : null;
+    },
+  });
+  const CONTENT_ROUTES = new Map<string, ContentRoute>([
+    [
+      'POST /admin/content/decide',
+      contentRoute(
+        'content_decide',
+        contentDecideParamsSchema,
+        'A content decision takes exactly { id, decision: accept | defer | reject | changes | withdraw, note? } (changes needs a note, at most 2000 characters).',
+        // The note stays out of the audit line (free text of the owner).
+        (p) => `${p.decision} ${p.id}`,
+      ),
+    ],
+    [
+      'POST /admin/content/approve',
+      contentRoute(
+        'content_approve',
+        contentApproveParamsSchema,
+        'An approval takes exactly { id, versionId, hash } of the version you read (the hash is 64 lowercase hex characters).',
+        (p) => `${p.id} ${p.versionId}`,
+      ),
+    ],
+    [
+      'POST /admin/content/edit',
+      contentRoute(
+        'content_edit',
+        contentEditParamsSchema,
+        'An edit takes exactly { id, baseVersionId, posts: [{ text }], targetUrl?, imageBrief? } (1 to 25 posts of at most 4000 characters).',
+        // The text stays out of the audit line.
+        (p) => `${p.id} on ${p.baseVersionId}`,
+      ),
+    ],
+    [
+      'POST /admin/content/publish',
+      contentRoute(
+        'content_publish',
+        contentPublishParamsSchema,
+        'Recording a post takes exactly { id, approvalId, platform: x, url } with the https URL of the post on x.com or twitter.com.',
+        (p) => `${p.id} ${p.platform}`,
+      ),
+    ],
+  ]);
+
+  /**
+   * `POST /admin/content/new|decide|approve|edit|publish`: the owner's content requests. None
+   * needs a step-up: nothing is published by her (the owner posts the approved text by hand and
+   * records the URL), an approval only declassifies the exact version the owner read, and every
+   * change is a new version or event; the session, CSRF token and same-origin checks still apply.
+   * One request per item waits for root at a time.
+   */
+  const content = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    const isNew = route === 'POST /admin/content/new';
+    const spec = CONTENT_ROUTES.get(route) ?? null;
+    if (!isNew && spec === null) return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', CONTENT_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown(), CONTENT_MAX_BODY_BYTES);
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    if (isNew) {
+      const parsed = contentNewParamsSchema.safeParse(body.value);
+      if (!parsed.success) {
+        auditRefused(meta, 'content_new', '(invalid_params)');
+        sendError(
+          res,
+          400,
+          'invalid_params',
+          'A new content item takes exactly { kind: post | thread | reply, platforms: [x], title, pitch } (a title of 1 to 120 characters, what it should be about in 1 to 600).',
+        );
+        return true;
+      }
+      const title = parsed.data.title;
+      if (await waitingFor('content_new', (p) => contentTitleOf(p) === title)) {
+        auditRefused(meta, 'content_new', '(busy)');
+        sendError(
+          res,
+          409,
+          'busy',
+          'An item with this title is already waiting for the server. Wait for its result.',
+        );
+        return true;
+      }
+      // Neither the title nor the pitch goes into the audit line (free text of the owner).
+      insertRequest(res, meta, 'content_new', parsed.data, parsed.data.kind);
+      return true;
+    }
+    if (spec === null) return false;
+    const parsed = spec.parse(body.value);
+    if (parsed === null) {
+      auditRefused(meta, spec.action, '(invalid_params)');
+      sendError(res, 400, 'invalid_params', spec.usage);
+      return true;
+    }
+    if (await contentWaiting(parsed.id)) {
+      auditRefused(meta, spec.action, `(busy) ${parsed.id}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A request about this item is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    insertRequest(res, meta, spec.action, parsed.params, parsed.detail);
+    return true;
+  };
+
   /** The event id of a stored `mind_revert` request (its params are JSON text). */
   const revertEventOf = (params: string): number | null => {
     try {
@@ -1646,6 +1851,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await labels(req, res, route, meta)) return;
       if (await talk(req, res, route, meta)) return;
       if (await productions(req, res, route, meta)) return;
+      if (await content(req, res, route, meta)) return;
       if (await mind(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;
 
@@ -1699,6 +1905,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/ideas/decide' ||
         p === '/admin/productions/review' ||
         p === '/admin/productions/new' ||
+        p === '/admin/content/new' ||
+        p === '/admin/content/decide' ||
+        p === '/admin/content/approve' ||
+        p === '/admin/content/edit' ||
+        p === '/admin/content/publish' ||
         p === '/admin/mind/revert' ||
         p === '/admin/talk/revoke' ||
         p === '/admin/doctor/run' ||

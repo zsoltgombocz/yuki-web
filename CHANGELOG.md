@@ -7,6 +7,16 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+Supports yuki-core contract `^2.34.0` (raised from `^2.10.0`: the Content page needs the content routes and actions).
+
+### Added
+
+- Content requests: `POST /admin/content/new`, `/decide`, `/approve`, `/edit` and `/publish` file the admin requests `content_new` (`{ kind: post | thread | reply, platforms: [x], title ≤ 120, pitch ≤ 600 }`), `content_decide` (`{ id, decision: accept | defer | reject | changes | withdraw, note? }`, a note is required for changes), `content_approve` (`{ id, versionId, hash }`), `content_edit` (`{ id, baseVersionId, posts: [{ text }], targetUrl?, imageBrief? }`) and `content_publish` (`{ id, approvalId, platform: x, url }`, only an https URL on x.com or twitter.com). No authenticator code: she publishes nothing, you post by hand. One request per item waits for the server at a time (409 `busy`), the audit line leaves out every text and URL, and the results `stale`, `unknown_content`, `not_allowed` and `content_failed` are shown with their message. The proxy allows `GET /api/v1/content` (with `status`, `kind`, `limit`) and `GET /api/v1/content/{id}`.
+
+### Changed
+
+- **Breaking:** needs yuki-core with contract 2.34.0 or later.
+
 ## [0.19.2] - 2026-12-25
 
 ### Added

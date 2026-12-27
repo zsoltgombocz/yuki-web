@@ -17,8 +17,8 @@ yuki-core release (and the yuki-web release it pins) the same way, with automati
 
 ## Requirements
 
-- A host running yuki-core with contract **2.10.0 or later in the 2.x line**
-  (`yukiContract: ^2.10.0` in `package.json`). `yukictl status` shows the core's contract.
+- A host running yuki-core with contract **2.34.0 or later in the 2.x line**
+  (`yukiContract: ^2.34.0` in `package.json`). `yukictl status` shows the core's contract.
 - Node.js 24 (the same Node the daemon uses).
 - Linux x64 for the release tarball. Other platforms can build from source.
 
@@ -785,7 +785,7 @@ form-action 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-ref
   output contains an inline script or style.
 - **Contract check:** at start and every minute (every 5 seconds while the core is unreachable or incompatible) yuki-web reads the core's `GET /api/v1/status`.
   When its `contractVersion` is outside `yukiContract`, yuki-web keeps running but serves only an
-  error page (`yuki-core contract X, this yuki-web supports ^2.10.0: update yuki-web`), logs it,
+  error page (`yuki-core contract X, this yuki-web supports ^2.34.0: update yuki-web`), logs it,
   and `/healthz` reports `compatible: false`.
 - **Logs:** JSON lines on stdout (the journal): requests with method, path, status and duration.
   Never tokens, passwords, cookies or request bodies.

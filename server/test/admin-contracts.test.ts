@@ -12,6 +12,19 @@ import {
   configApplyParamsSchema,
   configHistorySchema,
   configRollbackParamsSchema,
+  CONTENT_DECISIONS,
+  CONTENT_ID,
+  CONTENT_MAX_POSTS,
+  CONTENT_NEW_KINDS,
+  CONTENT_NOTE_MAX,
+  CONTENT_PITCH_MAX,
+  CONTENT_POST_MAX,
+  CONTENT_TITLE_MAX,
+  contentApproveParamsSchema,
+  contentDecideParamsSchema,
+  contentEditParamsSchema,
+  contentNewParamsSchema,
+  contentPublishParamsSchema,
   doctorRunParamsSchema,
   EPOCH_ID_MAX,
   IDEA_DECISIONS,
@@ -112,8 +125,6 @@ const historyId = '20261215T143005Z-1a2b3c';
 describe('admin contract mirror', () => {
   it('copies contract 2.31.0', () => {
     for (const f of [
-      'admin-request.schema.json',
-      'admin-result.schema.json',
       'persona-apply-params.schema.json',
       'persona-rollback-params.schema.json',
       'persona-history.schema.json',
@@ -157,6 +168,130 @@ describe('admin contract mirror', () => {
       'influence-label-params.schema.json',
     ])
       expect(load(f)['x-contract-version']).toBe('2.31.0');
+  });
+
+  it('has the content documents of contract 2.34.0, written by hand until the core generates them', () => {
+    // The admin request and result gained the content actions and codes on top of 2.31.0.
+    for (const f of [
+      'admin-request.schema.json',
+      'admin-result.schema.json',
+      'content-list.schema.json',
+      'content-detail.schema.json',
+      'content-new-params.schema.json',
+      'content-decide-params.schema.json',
+      'content-approve-params.schema.json',
+      'content-edit-params.schema.json',
+      'content-publish-params.schema.json',
+    ]) {
+      const doc = load(f) as Node & { 'x-hand-written'?: string };
+      expect(doc['x-contract-version']).toBe('2.34.0');
+      expect(doc['x-hand-written']).toMatch(/hand-written/i);
+    }
+  });
+
+  it('mirrors the content actions, their params and result codes', () => {
+    const actions = prop(load('admin-request.schema.json'), 'action').enum ?? [];
+    for (const a of [
+      'content_new',
+      'content_decide',
+      'content_approve',
+      'content_edit',
+      'content_publish',
+    ]) {
+      expect(actions).toContain(a);
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    }
+    for (const c of [
+      'ok',
+      'stale',
+      'invalid_request',
+      'unknown_content',
+      'not_allowed',
+      'content_failed',
+    ]) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+
+    const add = load('content-new-params.schema.json');
+    expectSameShape(add, contentNewParamsSchema);
+    expect(prop(add, 'kind').enum).toEqual([...CONTENT_NEW_KINDS]);
+    expect(prop(add, 'title').maxLength).toBe(CONTENT_TITLE_MAX);
+    expect(prop(add, 'pitch').maxLength).toBe(CONTENT_PITCH_MAX);
+    const okNew = (v: unknown): boolean => contentNewParamsSchema.safeParse(v).success;
+    const base = { kind: 'post', platforms: ['x'], title: 'Tides', pitch: 'why they turn' };
+    expect(okNew(base)).toBe(true);
+    expect(okNew({ ...base, title: 't'.repeat(120), pitch: 'p'.repeat(600) })).toBe(true);
+    expect(okNew({ ...base, title: 't'.repeat(121) })).toBe(false);
+    expect(okNew({ ...base, pitch: 'p'.repeat(601) })).toBe(false);
+    expect(okNew({ ...base, title: '' })).toBe(false);
+    expect(okNew({ ...base, kind: 'short_video' })).toBe(false);
+    expect(okNew({ ...base, platforms: [] })).toBe(false);
+    expect(okNew({ ...base, platforms: ['tiktok'] })).toBe(false);
+    expect(okNew({ ...base, totpCode: '1' })).toBe(false);
+
+    const decide = load('content-decide-params.schema.json');
+    expectSameShape(decide, contentDecideParamsSchema);
+    expect(prop(decide, 'id').pattern).toBe(CONTENT_ID.source);
+    expect(prop(decide, 'decision').enum).toEqual([...CONTENT_DECISIONS]);
+    expect(prop(decide, 'note').maxLength).toBe(CONTENT_NOTE_MAX);
+    const okDecide = (v: unknown): boolean => contentDecideParamsSchema.safeParse(v).success;
+    for (const d of CONTENT_DECISIONS.filter((x) => x !== 'changes'))
+      expect(okDecide({ id: 'c_1', decision: d })).toBe(true);
+    expect(okDecide({ id: 'c_1', decision: 'changes', note: 'shorter' })).toBe(true);
+    expect(okDecide({ id: 'c_1', decision: 'changes' })).toBe(false);
+    expect(okDecide({ id: 'c_1', decision: 'changes', note: '  ' })).toBe(false);
+    expect(okDecide({ id: 'c_1', decision: 'changes', note: 'x'.repeat(2001) })).toBe(false);
+    expect(okDecide({ id: 'c_1', decision: 'approve' })).toBe(false);
+    expect(okDecide({ id: 'c/1', decision: 'reject' })).toBe(false);
+
+    const approve = load('content-approve-params.schema.json');
+    expectSameShape(approve, contentApproveParamsSchema);
+    expect(prop(approve, 'hash').pattern).toBe('^[0-9a-f]{64}$');
+    const okApprove = (v: unknown): boolean => contentApproveParamsSchema.safeParse(v).success;
+    expect(okApprove({ id: 'c1', versionId: 'v1', hash: sha })).toBe(true);
+    expect(okApprove({ id: 'c1', versionId: 'v1', hash: 'A'.repeat(64) })).toBe(false);
+    expect(okApprove({ id: 'c1', versionId: 'v1' })).toBe(false);
+    expect(okApprove({ id: 'c1', hash: sha })).toBe(false);
+
+    const edit = load('content-edit-params.schema.json');
+    expectSameShape(edit, contentEditParamsSchema);
+    expect(prop(edit, 'posts').maxItems).toBe(CONTENT_MAX_POSTS);
+    expect(prop(prop(edit, 'posts').items ?? {}, 'text').maxLength).toBe(CONTENT_POST_MAX);
+    const okEdit = (v: unknown): boolean => contentEditParamsSchema.safeParse(v).success;
+    const e = { id: 'c1', baseVersionId: 'v2', posts: [{ text: 'hello' }] };
+    expect(okEdit(e)).toBe(true);
+    expect(okEdit({ ...e, targetUrl: 'https://x.com/a/status/1', imageBrief: 'chibi' })).toBe(true);
+    expect(okEdit({ ...e, baseVersionId: undefined })).toBe(false);
+    expect(okEdit({ ...e, posts: [] })).toBe(false);
+    expect(okEdit({ ...e, posts: [{ text: '' }] })).toBe(false);
+    expect(okEdit({ ...e, posts: Array.from({ length: 26 }, () => ({ text: 'a' })) })).toBe(false);
+
+    const publish = load('content-publish-params.schema.json');
+    expectSameShape(publish, contentPublishParamsSchema);
+    expect(prop(publish, 'platform').enum).toEqual(['x']);
+    const okPublish = (url: string): boolean =>
+      contentPublishParamsSchema.safeParse({ id: 'c1', approvalId: 'a1', platform: 'x', url })
+        .success;
+    const pattern = new RegExp(prop(publish, 'url').pattern ?? '^$');
+    for (const url of [
+      'https://x.com/someone/status/1874000000000000000',
+      'https://twitter.com/someone/status/1?s=20',
+    ]) {
+      expect(okPublish(url)).toBe(true);
+      expect(pattern.test(url)).toBe(true);
+    }
+    for (const url of [
+      'http://x.com/someone/status/1',
+      'https://evil.com/x.com/status/1',
+      'https://x.com.evil.com/status/1',
+      'https://x.com@evil.com/status/1',
+      'https://notx.com/status/1',
+      'https://x.com:8443/someone/status/1',
+      'https://www.youtube.com/watch?v=1',
+      'x.com/someone/status/1',
+    ])
+      expect(okPublish(url)).toBe(false);
   });
 
   it('mirrors the mind_revert action, its params and result codes', () => {

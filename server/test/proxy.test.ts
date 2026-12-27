@@ -83,6 +83,12 @@ describe('proxy allowlist', () => {
     );
     expect(matchProxyRoute('/api/v1/productions/01JPROD1/review')).toBeNull();
     expect(matchProxyRoute('/api/v1/productions/..%2Fetc')).toBeNull();
+    expect(matchProxyRoute('/api/v1/content')?.template).toBe('/api/v1/content');
+    expect(matchProxyRoute('/api/v1/content/01JCONT1')?.template).toBe('/api/v1/content/{id}');
+    expect(matchProxyRoute('/api/v1/content/01JCONT1/versions')).toBeNull();
+    expect(matchProxyRoute('/api/v1/content/..%2Fetc')).toBeNull();
+    expect(matchProxyRoute('/api/v1/content/a.b')).toBeNull();
+    expect(matchProxyRoute('/api/v1/content/')).toBeNull();
     expect(matchProxyRoute('/api/v1/analysis')?.template).toBe('/api/v1/analysis');
     expect(matchProxyRoute('/api/v1/analysis/x')).toBeNull();
   });
@@ -235,6 +241,9 @@ describe('proxy forwarding', () => {
     '/api/v1/mind/ideas',
     '/api/v1/productions',
     '/api/v1/productions/01JPROD1',
+    '/api/v1/content',
+    '/api/v1/content?status=review&kind=thread&limit=200',
+    '/api/v1/content/01JCONT1',
   ])('proxies %s with its query and passes the 404 of an older core through', async (path) => {
     h.setUpstream(() => Response.json({ ok: true }));
     const r = await req(h.port, 'GET', path, { headers: { cookie } });
