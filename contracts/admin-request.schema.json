@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yuki-core.local/contracts/v1/admin-request.schema.json",
-  "x-contract-version": "2.34.0",
+  "x-contract-version": "2.35.0",
   "type": "object",
   "properties": {
     "id": {
@@ -40,7 +40,11 @@
         "content_decide",
         "content_approve",
         "content_edit",
-        "content_publish"
+        "content_publish",
+        "mind_transition",
+        "capability_decide",
+        "ask_answer",
+        "mode_set"
       ]
     },
     "params": {
@@ -62,6 +66,5 @@
   },
   "required": ["id", "action", "params", "requested_by", "created_at", "status"],
   "additionalProperties": false,
-  "title": "AdminRequest",
-  "x-hand-written": "The content_* actions are hand-written ahead of yuki-core contract 2.34.0."
+  "title": "AdminRequest"
 }

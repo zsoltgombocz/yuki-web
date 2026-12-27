@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.31.0');
+    expect(openapi.info.version).toBe('2.35.0');
     // The /api/v1/talk/ routes take only the talk app's own token, never the owner's.
     const gets = Object.entries(openapi.paths)
       .filter(([p, ops]) => 'get' in ops && !p.startsWith('/api/v1/talk/'))
@@ -551,5 +551,94 @@ describe('proxy forwarding', () => {
     });
     const sent = h.fetchCalls.at(-1)!.init?.headers as Record<string, string>;
     expect(sent['last-event-id']).toBeUndefined();
+  });
+
+  it('allowlists the monitor routes of contract 2.35.0 with their kinds and safe parameters', () => {
+    const json = [
+      '/api/v1/mind/state',
+      '/api/v1/mind/steps',
+      '/api/v1/mind/stimuli',
+      '/api/v1/mind/capabilities',
+      '/api/v1/mind/nodes',
+      '/api/v1/fronts',
+      '/api/v1/conversations',
+      '/api/v1/attention',
+      '/api/v1/health/activity',
+    ];
+    for (const p of json) expect(matchProxyRoute(p)).toEqual({ template: p, kind: 'json' });
+    expect(matchProxyRoute('/api/v1/live/stream')?.kind).toBe('sse');
+    expect(matchProxyRoute('/api/v1/export/analysis')?.kind).toBe('download');
+    expect(matchProxyRoute('/api/v1/people/discord:123456789012345678/now')?.template).toBe(
+      '/api/v1/people/{id}/now',
+    );
+    expect(matchProxyRoute('/api/v1/people/web.owner/now')?.template).toBe(
+      '/api/v1/people/{id}/now',
+    );
+    expect(matchProxyRoute('/api/v1/people/../now')).toBeNull();
+    expect(matchProxyRoute('/api/v1/people/a%2Fb/now')).toBeNull();
+    expect(matchProxyRoute('/api/v1/mind/state/x')).toBeNull();
+    expect(matchProxyRoute('/api/v1/attention/1')).toBeNull();
+  });
+
+  it('streams the live timeline with its four-part Last-Event-ID and drops any other id', async () => {
+    const encoder = new TextEncoder();
+    h.setUpstream(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode('id: 1-2-3-5\nevent: live\ndata: {"source":"message"}\n\n'),
+              );
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    );
+    const r = await req(h.port, 'GET', '/api/v1/live/stream?audience=public', {
+      headers: { cookie, 'last-event-id': '1-2-3-4' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers['x-accel-buffering']).toBe('no');
+    expect(r.body).toContain('id: 1-2-3-5');
+    expect(h.fetchCalls[0]!.url).toContain('/api/v1/live/stream?audience=public');
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>)['last-event-id']).toBe(
+      '1-2-3-4',
+    );
+    for (const bad of ['7', '1-2-3', '1-2-3-4-5', 'a-b-c-d']) {
+      await req(h.port, 'GET', '/api/v1/live/stream', {
+        headers: { cookie, 'last-event-id': bad },
+      });
+      const sent = h.fetchCalls.at(-1)!.init?.headers as Record<string, string>;
+      expect(sent['last-event-id']).toBeUndefined();
+    }
+  });
+
+  it('streams the analysis bundle as a download with its query', async () => {
+    const doc = gzipSync(Buffer.from(JSON.stringify({ bundleVersion: 1, anonymized: true })));
+    h.setUpstream(
+      () =>
+        new Response(doc, {
+          headers: {
+            'content-type': 'application/gzip',
+            'content-disposition': 'attachment; filename="yuki-analysis-2026-12-20.json.gz"',
+          },
+        }),
+    );
+    const r = await req(
+      h.port,
+      'GET',
+      '/api/v1/export/analysis?from=2026-12-20&to=2026-12-21&anonymize=true',
+      { headers: { cookie } },
+    );
+    expect(r.status).toBe(200);
+    expect(r.headers['content-disposition']).toContain('yuki-analysis-2026-12-20.json.gz');
+    expect(h.fetchCalls[0]!.url).toContain(
+      '/api/v1/export/analysis?from=2026-12-20&to=2026-12-21&anonymize=true',
+    );
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
+      'application/gzip',
+    );
   });
 });

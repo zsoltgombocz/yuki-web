@@ -1,8 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yuki-core.local/contracts/v1/content-list.schema.json",
-  "x-contract-version": "2.34.0",
-  "x-hand-written": "Hand-written in yuki-web from the content design ahead of yuki-core; replaced by the core's generated file when contract 2.34.0 lands.",
+  "x-contract-version": "2.35.0",
   "type": "object",
   "properties": {
     "items": {
@@ -21,7 +20,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["x"]
+              "enum": ["x", "tiktok", "instagram", "youtube_shorts", "youtube"]
             }
           },
           "title": {
@@ -47,7 +46,7 @@
           },
           "origin": {
             "type": "string",
-            "description": "own_thought | owner | conversation | migrated | … (more may come)."
+            "description": "Where the idea came from: own_thought | owner | conversation | migrated | …"
           },
           "source": {
             "type": "object",
@@ -57,6 +56,7 @@
                 "enum": ["mind_project", "mind_curiosity", "owner", "chat", "migrated"]
               },
               "nodeId": {
+                "description": "The mind node it came from, if any.",
                 "type": ["string", "null"]
               }
             },
@@ -65,28 +65,25 @@
           },
           "label": {
             "type": "string",
-            "enum": ["public", "private"]
+            "enum": ["public", "private"],
+            "description": "The item's label: private while it holds text written in the owner's DM and not yet approved."
           },
           "currentVersion": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of the newest version; 0 before the first one."
           },
           "attention": {
             "type": "boolean",
-            "description": "The item needs the owner (new, or waiting for a decision)."
+            "description": "It waits for the owner: an idea, a version in review, ready to post, or failed."
           },
           "costUsd": {
-            "type": "number"
+            "type": "number",
+            "description": "Model spend of every run that worked on it."
           },
           "productionId": {
+            "description": "The production behind a video item (the Productions page).",
             "type": ["string", "null"]
           },
           "publications": {
@@ -95,7 +92,8 @@
               "type": "object",
               "properties": {
                 "platform": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["x", "tiktok", "instagram", "youtube_shorts", "youtube"]
                 },
                 "url": {
                   "type": "string"
@@ -139,7 +137,8 @@
           "createdAt",
           "updatedAt"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "title": "ContentSummary"
       }
     },
     "counts": {
@@ -208,7 +207,8 @@
         "rejected",
         "failed"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Items per status (every item, whatever the filters)."
     }
   },
   "required": ["items", "counts"],

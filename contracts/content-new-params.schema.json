@@ -1,8 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yuki-core.local/contracts/v1/content-new-params.schema.json",
-  "x-contract-version": "2.34.0",
-  "x-hand-written": "Hand-written in yuki-web from the content design ahead of yuki-core; replaced by the core's generated file when contract 2.34.0 lands.",
+  "x-contract-version": "2.35.0",
   "type": "object",
   "properties": {
     "kind": {
@@ -10,14 +9,13 @@
       "enum": ["post", "thread", "reply"]
     },
     "platforms": {
+      "minItems": 1,
+      "maxItems": 1,
       "type": "array",
       "items": {
         "type": "string",
         "enum": ["x"]
-      },
-      "minItems": 1,
-      "maxItems": 1,
-      "uniqueItems": true
+      }
     },
     "title": {
       "type": "string",
@@ -27,7 +25,8 @@
     "pitch": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 600
+      "maxLength": 600,
+      "description": "What it should be about."
     }
   },
   "required": ["kind", "platforms", "title", "pitch"],

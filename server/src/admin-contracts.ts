@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * zod mirror of yuki-core's admin contracts (contract 2.31.0): `contracts/admin-request.schema.json`,
+ * zod mirror of yuki-core's admin contracts (contract 2.35.0): `contracts/admin-request.schema.json`,
  * `persona-apply-params.schema.json`, `persona-rollback-params.schema.json`,
  * `update-params.schema.json`, `admin-result.schema.json`, `persona-history.schema.json`,
  * `releases.schema.json`, `voicelab-params.schema.json`, `voicelab-variants.schema.json`,
@@ -19,7 +19,9 @@ import { z } from 'zod';
  * `talk-revoke-params.schema.json` (`talk_revoke`), and the content actions of contract 2.34.0
  * (`content-new-params.schema.json`, `content-decide-params.schema.json`,
  * `content-approve-params.schema.json`, `content-edit-params.schema.json` and
- * `content-publish-params.schema.json`; written by hand until the core's generated files land). A test
+ * `content-publish-params.schema.json`), and the monitor actions of contract 2.35.0
+ * (`mind-transition-params.schema.json`, `capability-decide-params.schema.json`,
+ * `ask-answer-params.schema.json` and `mode-set-params.schema.json`). A test
  * checks this mirror against the copied JSON Schemas. Root re-validates every request; this is
  * the web's own gate.
  */
@@ -150,6 +152,10 @@ export const adminActionSchema = z.enum([
   'content_approve',
   'content_edit',
   'content_publish',
+  'mind_transition',
+  'capability_decide',
+  'ask_answer',
+  'mode_set',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -209,6 +215,8 @@ export const adminResultCodeSchema = z.enum([
   'unknown_content',
   'not_allowed',
   'content_failed',
+  'invalid_transition',
+  'mind_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -676,3 +684,67 @@ export const contentPublishParamsSchema = z.strictObject({
   url: z.string().max(CONTENT_URL_MAX).refine(isXPostUrl, { error: 'not a post on X' }),
 });
 export type ContentPublishParams = z.infer<typeof contentPublishParamsSchema>;
+
+/** A mind node id as the monitor actions take it (a commitment, an ask, a capability, a gap). */
+export const MIND_NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A node status as `mind_transition` names it (`open`, `in_progress`, `delivered`, …). */
+export const MIND_STATUS = /^[a-z_]{1,30}$/;
+/** The longest reason of a `mind_transition`. */
+export const MIND_REASON_MAX = 300;
+/** What the owner decides about a capability she asked for, or a gap. */
+export const CAPABILITY_DECISIONS = ['grant', 'decline', 'defer'] as const;
+/** The longest note of a `capability_decide`. */
+export const CAPABILITY_NOTE_MAX = 500;
+/** The longest answer of an `ask_answer`. */
+export const ASK_ANSWER_MAX = 4000;
+/** The daemon modes `mode_set` can switch to. */
+export const DAEMON_MODES = ['private', 'stream', 'quiet'] as const;
+/** The longest a `mode_set` change may last, in minutes (a week). */
+export const MODE_MAX_MINUTES = 7 * 24 * 60;
+
+const mindNodeId = z.string().regex(MIND_NODE_ID);
+const mindStatus = z.string().regex(MIND_STATUS);
+
+/**
+ * `mind_transition` params: move one node of her mind to another status, as the owner (close a
+ * commitment, mark it delivered, park a curiosity). `from` is the status the owner saw: root
+ * answers `stale` when the node has moved since, `invalid_transition` when the node's type does
+ * not allow the move, `mind_failed` when the mind store refuses it.
+ */
+export const mindTransitionParamsSchema = z.strictObject({
+  nodeId: mindNodeId,
+  to: mindStatus,
+  from: mindStatus.optional(),
+  reason: z.string().min(1).max(MIND_REASON_MAX).optional(),
+});
+export type MindTransitionParams = z.infer<typeof mindTransitionParamsSchema>;
+
+/** `capability_decide` params: grant, decline or defer a capability she asked for, or a gap. */
+export const capabilityDecideParamsSchema = z.strictObject({
+  id: mindNodeId,
+  decision: z.enum(CAPABILITY_DECISIONS),
+  note: z.string().min(1).max(CAPABILITY_NOTE_MAX).optional(),
+});
+export type CapabilityDecideParams = z.infer<typeof capabilityDecideParamsSchema>;
+
+/** `ask_answer` params: the owner's answer to one of her asks (it closes the ask). */
+export const askAnswerParamsSchema = z.strictObject({
+  askId: mindNodeId,
+  text: z.string().min(1).max(ASK_ANSWER_MAX),
+});
+export type AskAnswerParams = z.infer<typeof askAnswerParamsSchema>;
+
+/**
+ * `mode_set` params: the daemon's mode, or a pause of her own initiative (replies still go), for
+ * `minutes` or until changed again. At least one of `mode` and `paused`.
+ */
+export const modeSetParamsSchema = z
+  .strictObject({
+    mode: z.enum(DAEMON_MODES).optional(),
+    paused: z.boolean().optional(),
+    minutes: z.number().int().min(1).max(MODE_MAX_MINUTES).optional(),
+  })
+  .refine((p) => p.mode !== undefined || p.paused !== undefined, {
+    error: 'mode or paused is required',
+  });
+export type ModeSetParams = z.infer<typeof modeSetParamsSchema>;

@@ -17,13 +17,19 @@ export interface ProxyRoute {
    * `discord:…` and may hold a dot).
    */
   param?: string;
+  /**
+   * The pattern a `Last-Event-ID` must match to go upstream (SSE only; default: a whole number).
+   * The merged live timeline's ids are four numbers joined by dashes.
+   */
+  lastEventId?: RegExp;
 }
 
 /**
  * A person id: like the core's own pattern (letters, digits, `_`, `:`, `.`, `-`), but never only
- * dots, so it cannot step out of the path.
+ * dots (also when a path segment follows, as in `/people/{id}/now`), so it cannot step out of
+ * the path.
  */
-const PERSON_PARAM = '(?!\\.+$)[A-Za-z0-9_:.-]{1,100}';
+const PERSON_PARAM = '(?!\\.+(?:/|$))[A-Za-z0-9_:.-]{1,100}';
 
 /** The GET routes of `openapi.json`. Everything else under /api is 404. */
 export const PROXY_ROUTES: readonly ProxyRoute[] = [
@@ -66,6 +72,22 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/merges', kind: 'json' },
   { template: '/api/v1/analysis', kind: 'json' },
   { template: '/api/v1/talk-sessions', kind: 'json' },
+  { template: '/api/v1/mind/state', kind: 'json' },
+  { template: '/api/v1/mind/steps', kind: 'json' },
+  { template: '/api/v1/mind/stimuli', kind: 'json' },
+  { template: '/api/v1/mind/capabilities', kind: 'json' },
+  { template: '/api/v1/mind/nodes', kind: 'json' },
+  { template: '/api/v1/people/{id}/now', kind: 'json', param: PERSON_PARAM },
+  { template: '/api/v1/fronts', kind: 'json' },
+  { template: '/api/v1/conversations', kind: 'json' },
+  { template: '/api/v1/attention', kind: 'json' },
+  { template: '/api/v1/health/activity', kind: 'json' },
+  {
+    template: '/api/v1/live/stream',
+    kind: 'sse',
+    lastEventId: /^\d{1,15}-\d{1,15}-\d{1,15}-\d{1,15}$/,
+  },
+  { template: '/api/v1/export/analysis', kind: 'download' },
 ];
 
 /** A path parameter: ids are ULID-like or numeric Discord ids; nothing that could change the path. */
@@ -139,7 +161,8 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
       };
       if (route.kind === 'sse') {
         const last = header(req, 'last-event-id');
-        if (last !== undefined && /^\d{1,16}$/.test(last)) headers['last-event-id'] = last;
+        if (last !== undefined && (route.lastEventId ?? /^\d{1,16}$/).test(last))
+          headers['last-event-id'] = last;
       }
 
       const controller = new AbortController();

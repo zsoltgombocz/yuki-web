@@ -4,6 +4,18 @@ import type { z } from 'zod';
 import {
   ADMIN_REQUEST_ID,
   adminRequestSchema,
+  ASK_ANSWER_MAX,
+  askAnswerParamsSchema,
+  CAPABILITY_DECISIONS,
+  CAPABILITY_NOTE_MAX,
+  capabilityDecideParamsSchema,
+  DAEMON_MODES,
+  MIND_NODE_ID,
+  MIND_REASON_MAX,
+  MIND_STATUS,
+  mindTransitionParamsSchema,
+  MODE_MAX_MINUTES,
+  modeSetParamsSchema,
   adminResultSchema,
   backupRunParamsSchema,
   CONFIG_HISTORY_ID,
@@ -123,7 +135,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.31.0', () => {
+  it('copies contract 2.35.0', () => {
     for (const f of [
       'persona-apply-params.schema.json',
       'persona-rollback-params.schema.json',
@@ -166,12 +178,15 @@ describe('admin contract mirror', () => {
       'production-new-params.schema.json',
       'mind-revert-params.schema.json',
       'influence-label-params.schema.json',
+      'mind-transition-params.schema.json',
+      'capability-decide-params.schema.json',
+      'ask-answer-params.schema.json',
+      'mode-set-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.31.0');
+      expect(load(f)['x-contract-version']).toBe('2.35.0');
   });
 
-  it('has the content documents of contract 2.34.0, written by hand until the core generates them', () => {
-    // The admin request and result gained the content actions and codes on top of 2.31.0.
+  it('has the content documents as the core generates them (no hand-written copies left)', () => {
     for (const f of [
       'admin-request.schema.json',
       'admin-result.schema.json',
@@ -184,8 +199,8 @@ describe('admin contract mirror', () => {
       'content-publish-params.schema.json',
     ]) {
       const doc = load(f) as Node & { 'x-hand-written'?: string };
-      expect(doc['x-contract-version']).toBe('2.34.0');
-      expect(doc['x-hand-written']).toMatch(/hand-written/i);
+      expect(doc['x-contract-version']).toBe('2.35.0');
+      expect(doc['x-hand-written']).toBeUndefined();
     }
   });
 
@@ -292,6 +307,51 @@ describe('admin contract mirror', () => {
       'x.com/someone/status/1',
     ])
       expect(okPublish(url)).toBe(false);
+  });
+
+  it('mirrors the monitor actions of contract 2.35.0, their params and result codes', () => {
+    const actions = prop(load('admin-request.schema.json'), 'action').enum ?? [];
+    for (const a of ['mind_transition', 'capability_decide', 'ask_answer', 'mode_set']) {
+      expect(actions).toContain(a);
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    }
+    for (const c of ['invalid_transition', 'mind_failed', 'stale']) {
+      expect(prop(load('admin-result.schema.json'), 'code').enum).toContain(c);
+      expect(adminResultSchema.shape.code.safeParse(c).success).toBe(true);
+    }
+
+    const transition = load('mind-transition-params.schema.json');
+    expectSameShape(transition, mindTransitionParamsSchema);
+    expect(prop(transition, 'nodeId').pattern).toBe(MIND_NODE_ID.source);
+    expect(prop(transition, 'to').pattern).toBe(MIND_STATUS.source);
+    expect(prop(transition, 'from').pattern).toBe(MIND_STATUS.source);
+    expect(prop(transition, 'reason').maxLength).toBe(MIND_REASON_MAX);
+    const okT = (v: unknown): boolean => mindTransitionParamsSchema.safeParse(v).success;
+    expect(okT({ nodeId: 'n_1', to: 'in_progress' })).toBe(true);
+    expect(okT({ nodeId: 'n_1', to: 'closed', from: 'open', reason: 'done' })).toBe(true);
+    expect(okT({ nodeId: 'n_1', to: 'Closed' })).toBe(false);
+    expect(okT({ nodeId: 'n/1', to: 'closed' })).toBe(false);
+    expect(okT({ nodeId: 'n_1', to: 'closed', reason: '' })).toBe(false);
+
+    const decide = load('capability-decide-params.schema.json');
+    expectSameShape(decide, capabilityDecideParamsSchema);
+    expect(prop(decide, 'decision').enum).toEqual([...CAPABILITY_DECISIONS]);
+    expect(prop(decide, 'note').maxLength).toBe(CAPABILITY_NOTE_MAX);
+
+    const answer = load('ask-answer-params.schema.json');
+    expectSameShape(answer, askAnswerParamsSchema);
+    expect(prop(answer, 'text').maxLength).toBe(ASK_ANSWER_MAX);
+    expect(prop(answer, 'text').minLength).toBe(1);
+
+    const mode = load('mode-set-params.schema.json');
+    expectSameShape(mode, modeSetParamsSchema);
+    expect(prop(mode, 'mode').enum).toEqual([...DAEMON_MODES]);
+    expect(prop(mode, 'minutes').maximum).toBe(MODE_MAX_MINUTES);
+    const okM = (v: unknown): boolean => modeSetParamsSchema.safeParse(v).success;
+    expect(okM({ paused: true })).toBe(true);
+    expect(okM({ mode: 'quiet', minutes: 30 })).toBe(true);
+    expect(okM({ minutes: 30 })).toBe(false);
+    expect(okM({ paused: true, minutes: 0 })).toBe(false);
   });
 
   it('mirrors the mind_revert action, its params and result codes', () => {

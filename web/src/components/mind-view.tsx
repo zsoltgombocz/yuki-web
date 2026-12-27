@@ -8,6 +8,7 @@ import {
   drawerText,
   formatScore,
   MIND_MIN_CORE,
+  LEGEND_TYPES,
   MIND_NODE_TYPES,
   personName,
   relativeTime,
@@ -209,7 +210,9 @@ export function MindLegend({
       role="group"
       aria-label="Node types"
     >
-      {MIND_NODE_TYPES.map((t) => {
+      {MIND_NODE_TYPES.filter(
+        (t) => LEGEND_TYPES.includes(t) || (counts.get(t) ?? 0) > 0 || selected.includes(t),
+      ).map((t) => {
         const on = selected.length === 0 || selected.includes(t);
         const style = typeStyle(t);
         return (

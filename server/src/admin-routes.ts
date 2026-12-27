@@ -19,6 +19,10 @@ import {
   talkRevokeParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
+  mindTransitionParamsSchema,
+  capabilityDecideParamsSchema,
+  askAnswerParamsSchema,
+  modeSetParamsSchema,
   productionNewParamsSchema,
   productionReviewParamsSchema,
   personaApplyParamsSchema,
@@ -130,6 +134,13 @@ const MIND_REVERT_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 export const MIND_REVERT_NOT_CONFIGURED_MESSAGE =
   'Undoing a change of her mind from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
 
+/** A monitor request without a result older than this no longer blocks another for the same node. */
+const MONITOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/** The monitor actions' answer when the admin directory is not configured. */
+export const MONITOR_NOT_CONFIGURED_MESSAGE =
+  'Acting on her mind from the web is not configured: YUKI_ADMIN_DIR is not set. Run `sudo yukictl web enable` again on the server (or set it in .env for local development).';
+
 /** A `doctor_run` request without a result older than this no longer blocks a new one (root expires it). */
 const DOCTOR_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -186,7 +197,9 @@ export interface AdminRoutesDeps {
  * freezes the script), a new production on the owner's own topic (no step-up, like a review), the
  * content requests (a new item, a decision, an approval, an edit, a recorded publication; no
  * step-up: nothing is published by her, the owner posts by hand), undoing one
- * change of her mind (no step-up: the undo is itself an event, so nothing is lost), running the
+ * change of her mind (no step-up: the undo is itself an event, so nothing is lost), the monitor
+ * moves (a node transition, a capability decision, an answer to her ask, a mode change or pause;
+ * no step-up), running the
  * doctor (no step-up: it only reads), and the request status. The
  * caller has already checked the session and, for writes (POST, PUT), the CSRF token and the
  * origin.
@@ -1428,6 +1441,154 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     return true;
   };
 
+  /** One monitor route: what it files, how its params are checked and what the audit line says. */
+  interface MonitorRoute {
+    action: AdminAction;
+    usage: string;
+    /** The params, the key one request at a time waits on, and the audit detail (no free text). */
+    parse: (body: unknown) => { params: unknown; key: string; detail: string } | null;
+    /** The same key of a stored request of this action (its params are JSON text). */
+    keyOf: (params: unknown) => string | null;
+  }
+  const monitorRoute = <T>(
+    action: AdminAction,
+    schema: z.ZodType<T>,
+    usage: string,
+    key: (p: T) => string,
+    detail: (p: T) => string,
+  ): MonitorRoute => ({
+    action,
+    usage,
+    parse: (body) => {
+      const r = schema.safeParse(body);
+      return r.success ? { params: r.data, key: key(r.data), detail: detail(r.data) } : null;
+    },
+    keyOf: (params) => {
+      const r = schema.safeParse(params);
+      return r.success ? key(r.data) : null;
+    },
+  });
+  const MONITOR_ROUTES = new Map<string, MonitorRoute>([
+    [
+      'POST /admin/mind/transition',
+      monitorRoute(
+        'mind_transition',
+        mindTransitionParamsSchema,
+        'Moving a node takes exactly { nodeId, to, from?, reason? } (statuses are lowercase words with _, a reason at most 300 characters).',
+        (p) => p.nodeId,
+        // The reason stays out of the audit line (free text of the owner).
+        (p) => `${p.nodeId} ${p.from ?? '?'} -> ${p.to}`,
+      ),
+    ],
+    [
+      'POST /admin/capabilities/decide',
+      monitorRoute(
+        'capability_decide',
+        capabilityDecideParamsSchema,
+        'A capability decision takes exactly { id, decision: grant | decline | defer, note? } (a note of at most 500 characters).',
+        (p) => p.id,
+        // The note stays out of the audit line.
+        (p) => `${p.decision} ${p.id}`,
+      ),
+    ],
+    [
+      'POST /admin/asks/answer',
+      monitorRoute(
+        'ask_answer',
+        askAnswerParamsSchema,
+        'An answer takes exactly { askId, text } (1 to 4000 characters).',
+        (p) => p.askId,
+        // The answer stays out of the audit line.
+        (p) => p.askId,
+      ),
+    ],
+    [
+      'POST /admin/mode',
+      monitorRoute(
+        'mode_set',
+        modeSetParamsSchema,
+        'A mode change takes exactly { mode?: private | stream | quiet, paused?: true | false, minutes? } with mode or paused (minutes 1 to 10080).',
+        // One mode change at a time.
+        () => 'mode',
+        (p) =>
+          [
+            p.mode !== undefined ? `mode=${p.mode}` : '',
+            p.paused !== undefined ? `paused=${String(p.paused)}` : '',
+            p.minutes !== undefined ? `minutes=${String(p.minutes)}` : '',
+          ]
+            .filter((x) => x !== '')
+            .join(' '),
+      ),
+    ],
+  ]);
+
+  /** Whether a request of this monitor route with the same key is still waiting for root. */
+  const monitorWaiting = async (spec: MonitorRoute, key: string): Promise<boolean> => {
+    for (const r of requests.listByAction(spec.action, 20)) {
+      const created = Date.parse(r.createdAt);
+      if (!Number.isFinite(created) || clock.now() - created > MONITOR_BUSY_MAX_AGE_MS) continue;
+      let json: unknown;
+      try {
+        json = JSON.parse(r.params);
+      } catch {
+        // Never written by this server; such a row cannot name a node.
+        continue;
+      }
+      if (spec.keyOf(json) !== key) continue;
+      if (files === null) return true;
+      const result = await files.readResult(r.id);
+      if (result.ok && result.value === null) return true;
+    }
+    return false;
+  };
+
+  /**
+   * `POST /admin/mind/transition`, `/admin/capabilities/decide`, `/admin/asks/answer` and
+   * `/admin/mode`: the owner's moves on the monitor pages. None needs a step-up: a transition is
+   * an event of her mind (revertible), a capability decision only records the owner's answer (the
+   * capability modules are installed by code), an answer is the owner's own words to her, and a
+   * mode change or pause is undone the same way; the session, CSRF token and same-origin checks
+   * still apply. One request per node (one mode change) waits for root at a time. Audit lines
+   * carry ids, statuses and decisions, never the owner's text.
+   */
+  const monitor = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    meta: ClientMeta,
+  ): Promise<boolean> => {
+    const spec = MONITOR_ROUTES.get(route);
+    if (spec === undefined) return false;
+    if (files === null) {
+      req.resume();
+      sendError(res, 503, 'admin_not_configured', MONITOR_NOT_CONFIGURED_MESSAGE);
+      return true;
+    }
+    const body = await readJsonBody(req, z.unknown());
+    if (!body.ok) {
+      sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    const parsed = spec.parse(body.value);
+    if (parsed === null) {
+      auditRefused(meta, spec.action, '(invalid_params)');
+      sendError(res, 400, 'invalid_params', spec.usage);
+      return true;
+    }
+    if (await monitorWaiting(spec, parsed.key)) {
+      auditRefused(meta, spec.action, `(busy) ${parsed.key}`);
+      sendError(
+        res,
+        409,
+        'busy',
+        'A request about this is already waiting for the server. Wait for its result.',
+      );
+      return true;
+    }
+    insertRequest(res, meta, spec.action, parsed.params, parsed.detail);
+    return true;
+  };
+
   /** Whether a doctor run is still waiting for root. */
   const doctorWaiting = async (): Promise<boolean> => {
     for (const r of requests.listByAction('doctor_run', 5)) {
@@ -1853,6 +2014,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       if (await productions(req, res, route, meta)) return;
       if (await content(req, res, route, meta)) return;
       if (await mind(req, res, route, meta)) return;
+      if (await monitor(req, res, route, meta)) return;
       if (await doctor(req, res, route, meta)) return;
 
       if (route === 'GET /admin/requests') {
@@ -1911,6 +2073,10 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/content/edit' ||
         p === '/admin/content/publish' ||
         p === '/admin/mind/revert' ||
+        p === '/admin/mind/transition' ||
+        p === '/admin/capabilities/decide' ||
+        p === '/admin/asks/answer' ||
+        p === '/admin/mode' ||
         p === '/admin/talk/revoke' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
