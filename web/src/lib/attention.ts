@@ -9,14 +9,23 @@ import type { Status } from './schemas';
 /*
  * What needs the owner's attention, from data the console already reads: the daemon's status
  * (budget, heartbeat balance, reachability), the backup state, the open promises and root's
- * release list. The same items feed the Overview's "Needs your attention" card, the thin alert
+ * release list. The same items feed the "Needs you" drawer and the Live page, the thin alert
  * strip under the top bar (only when something is wrong) and the sidebar badges.
  */
 
 /** One thing to look at. */
 export interface AttentionItem {
   /** Stable key (also used to dismiss it in the alert strip). */
-  key: 'offline' | 'budget' | 'budget-near' | 'heartbeat' | 'backup' | 'promises' | 'update';
+  key:
+    | 'offline'
+    | 'budget'
+    | 'budget-near'
+    | 'heartbeat'
+    | 'backup'
+    | 'promises'
+    | 'update'
+    | 'content'
+    | 'merges';
   tone: 'bad' | 'warn' | 'info';
   title: string;
   detail: string;
@@ -90,8 +99,8 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       tone: 'bad',
       title: 'yuki-core is not answering',
       detail: 'The daemon did not answer the status request. Pages that read it show errors.',
-      to: '/',
-      action: 'Overview',
+      to: '/health',
+      action: 'Open Health',
     });
   }
   if (status !== undefined && budgetExceeded(status)) {
