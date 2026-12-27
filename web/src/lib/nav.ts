@@ -89,10 +89,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: '/logs', label: 'Logs', icon: 'logs' },
       { to: '/memory', label: 'Memory & merges', icon: 'memory' },
       { to: '/jobs', label: 'Jobs', icon: 'jobs' },
-      // Kept here until the mind's own decision view replaces it.
       { to: '/analysis', label: 'Analysis', icon: 'analysis' },
-      { to: '/promises', label: 'Promises', icon: 'promise' },
-      { to: '/heartbeats', label: 'Heartbeats', icon: 'heart' },
     ],
     subgroups: [
       {
@@ -137,7 +134,20 @@ const OFF_NAV: Readonly<Record<string, { label: string; parent?: { label: string
     // Productions left the navigation (video items on the Content page link to it).
     '/productions': { label: 'Productions', parent: { label: 'Content', to: '/content' } },
     '/messages': { label: 'Message', parent: { label: 'Runs & traces', to: '/runs' } },
+    // Heartbeats left the navigation: the mind's steps are on Mind › Decisions.
+    '/heartbeats': { label: 'Heartbeats', parent: { label: 'Decisions', to: '/mind/decisions' } },
+    // Promises left the navigation: commitments are on Mind › Commitments and each person's page.
+    '/promises': { label: 'Promises', parent: { label: 'Commitments', to: '/mind/commitments' } },
   };
+
+/** The Mind pages under `/mind/` with their labels (the breadcrumb names them). */
+export const MIND_SUBPAGES: Readonly<Record<string, string>> = {
+  commitments: 'Commitments',
+  curiosities: 'Curiosities & results',
+  capabilities: 'Capabilities',
+  decisions: 'Decisions',
+  explore: 'Explore',
+};
 
 /**
  * Addresses that moved. Every page kept its URL in the new navigation (only the labels changed);
@@ -172,6 +182,13 @@ export function breadcrumb(pathname: string): { label: string; to?: string }[] {
     return off.parent !== undefined ? [off.parent, { label: off.label }] : [{ label: off.label }];
   const page = navPages().find((n) => n.to === first);
   if (page === undefined) return [{ label: 'Not found' }];
+  if (first === '/mind') {
+    const sub = parts.length === 2 ? MIND_SUBPAGES[parts[1] ?? ''] : undefined;
+    if (parts.length === 1) return [{ label: 'Mind' }, { label: 'Now' }];
+    return sub !== undefined
+      ? [{ label: 'Mind', to: '/mind' }, { label: sub }]
+      : [{ label: 'Not found' }];
+  }
   if (parts.length === 1) return [{ label: page.label }];
   const last = decodeURIComponent(parts[parts.length - 1] ?? '');
   const item = last.length > 9 ? `${last.slice(0, 8)}…` : last;

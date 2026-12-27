@@ -169,7 +169,7 @@ export function LaneChip({ lane, laneName }: { lane: string | null; laneName: st
 export function NodeChip({ title, type, id }: { title: string; type: string; id?: string }) {
   return (
     <ChipBody
-      to={id !== undefined ? `/mind?node=${encodeURIComponent(id)}` : '/mind'}
+      to={id !== undefined ? `/mind/explore?node=${encodeURIComponent(id)}` : '/mind/explore'}
       title={title}
       label={`Mind ${type}: ${title}`}
     >

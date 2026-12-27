@@ -16,6 +16,11 @@ import { JobsPage } from './pages/jobs';
 import { LoginPage, NoAccountPage } from './pages/login';
 import { LogsPage } from './pages/logs';
 import { MemoryPage } from './pages/memory';
+import { MindCapabilitiesPage } from './pages/mind-capabilities';
+import { MindCommitmentsPage } from './pages/mind-commitments';
+import { MindCuriositiesPage } from './pages/mind-curiosities';
+import { MindDecisionsPage } from './pages/mind-decisions';
+import { MindNowPage } from './pages/mind-now';
 import { MessageRedirectPage } from './pages/message-redirect';
 import { HealthPage } from './pages/health';
 import { LivePage } from './pages/live';
@@ -92,8 +97,13 @@ export function App() {
         <Route path="people/:id" element={<PersonPage />} />
         <Route path="memory" element={<MemoryPage />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="mind" element={<MindNowPage />} />
+        <Route path="mind/commitments" element={<MindCommitmentsPage />} />
+        <Route path="mind/curiosities" element={<MindCuriositiesPage />} />
+        <Route path="mind/capabilities" element={<MindCapabilitiesPage />} />
+        <Route path="mind/decisions" element={<MindDecisionsPage />} />
         <Route
-          path="mind"
+          path="mind/explore"
           element={
             <Suspense fallback={<Spinner />}>
               <MindPage />

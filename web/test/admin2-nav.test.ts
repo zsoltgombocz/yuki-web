@@ -38,13 +38,32 @@ describe('the navigation tree', () => {
       'Memory & merges',
       'Jobs',
       'Analysis',
-      'Promises',
-      'Heartbeats',
     ]);
     expect(advanced?.subgroups?.map((s) => [s.label, s.items.map((i) => i.to)])).toEqual([
       ['System', ['/backup', '/update', '/doctor', '/export']],
     ]);
-    expect(advanced !== undefined && groupItems(advanced).length).toBe(12);
+    expect(advanced !== undefined && groupItems(advanced).length).toBe(10);
+  });
+
+  it('moves Promises and Heartbeats out of the navigation (routes kept) and names the Mind pages', () => {
+    const tos = navPages().map((p) => p.to);
+    expect(tos).not.toContain('/promises');
+    expect(tos).not.toContain('/heartbeats');
+    expect(breadcrumb('/heartbeats')).toEqual([
+      { label: 'Decisions', to: '/mind/decisions' },
+      { label: 'Heartbeats' },
+    ]);
+    expect(breadcrumb('/promises')).toEqual([
+      { label: 'Commitments', to: '/mind/commitments' },
+      { label: 'Promises' },
+    ]);
+    expect(breadcrumb('/mind')).toEqual([{ label: 'Mind' }, { label: 'Now' }]);
+    expect(breadcrumb('/mind/capabilities')).toEqual([
+      { label: 'Mind', to: '/mind' },
+      { label: 'Capabilities' },
+    ]);
+    expect(breadcrumb('/mind/nope')).toEqual([{ label: 'Not found' }]);
+    expect(sectionOf('/mind/decisions')).toBe('Monitor');
   });
 
   it('leaves Search, Account, Costs, Overview and Voicelab out of the navigation', () => {

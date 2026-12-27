@@ -607,7 +607,7 @@ export const STALE_NOTE =
 
 /** The Mind page link of a node. */
 export function mindNodeHref(nodeId: string): string {
-  return `/mind?node=${encodeURIComponent(nodeId)}`;
+  return `/mind/explore?node=${encodeURIComponent(nodeId)}`;
 }
 
 /** The Productions page link of a production. */

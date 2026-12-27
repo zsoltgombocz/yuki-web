@@ -68,7 +68,7 @@ export function searchPagePath(q: string): string {
 
 /** The Mind page with a node selected. */
 export function mindNodePath(id: string): string {
-  return `/mind?node=${encodeURIComponent(id)}`;
+  return `/mind/explore?node=${encodeURIComponent(id)}`;
 }
 
 /**

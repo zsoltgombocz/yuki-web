@@ -29,7 +29,8 @@ import { MindExportButton } from '../components/mind-export-panel';
 import { MindPulse } from '../components/mind-pulse';
 import { MindNodeDetailWithUndo } from '../components/mind-undo';
 import { MindTimelinePanel } from '../components/mind-timeline';
-import { ErrorState, PageHeader, Spinner } from '../components/ui';
+import { ErrorState, Spinner } from '../components/ui';
+import { MindHeader } from '../components/monitor-kit';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
 import { formatInt } from '../lib/format';
@@ -530,9 +531,9 @@ export function MindPage() {
   };
 
   const header = (
-    <PageHeader
-      title="Mind"
-      description={`What ${name} wonders about, believes, works on and keeps doing, as it grows.`}
+    <MindHeader
+      title="Explore"
+      sub={`Every node of ${name}'s mind and how it grows: the graph, the list, habits and the timeline`}
     />
   );
 

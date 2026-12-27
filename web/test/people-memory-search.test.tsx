@@ -232,7 +232,7 @@ describe('global search: the palette model', () => {
     expect(hitHref('messages', hit({ id: '99', runId: '01R' }))).toBe('/runs?run=01R');
     expect(hitHref('messages', hit({ id: '99', runId: null }))).toBe('/messages/99');
     expect(hitHref('promises', hit({ title: 'a&b' }))).toBe('/promises?q=a%26b');
-    expect(hitHref('mindNodes', hit({ id: 'n 1' }))).toBe('/mind?node=n%201');
+    expect(hitHref('mindNodes', hit({ id: 'n 1' }))).toBe('/mind/explore?node=n%201');
   });
 
   it('marks matches case-insensitively without HTML', () => {
@@ -779,7 +779,7 @@ describe('untrusted text in the new views', () => {
     );
     expectInert(html);
     expect(html).toContain('Close');
-    expect(html).toContain('href="/mind?node=n1"');
+    expect(html).toContain('href="/mind/explore?node=n1"');
     expect(html).toContain('href="/memory?memory=t1"');
     expect(html).toContain('href="/memory?memory=pp1"');
     expect(html).toContain('doing this now');

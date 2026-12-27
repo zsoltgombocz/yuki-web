@@ -433,7 +433,7 @@ describe('content rendering', () => {
   it('shows the pitch, a link into the Mind page, checks, cost, history and the moves allowed', () => {
     const html = renderStatic(<ContentItemView detail={detail({ pitch: XSS })} />);
     expect(html).not.toContain('<img');
-    expect(html).toContain('href="/mind?node=n_tides"');
+    expect(html).toContain('href="/mind/explore?node=n_tides"');
     expect(html).toContain('filters passed');
     expect(html).toContain('nothing private');
     expect(html).toContain('length ok');

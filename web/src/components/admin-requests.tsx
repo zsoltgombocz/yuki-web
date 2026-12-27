@@ -59,6 +59,10 @@ const ACTION_LABEL: Record<string, string> = {
   content_approve: 'Content approved',
   content_edit: 'Content edited',
   content_publish: 'Post recorded',
+  mind_transition: 'Node moved',
+  capability_decide: 'Capability decided',
+  ask_answer: 'Ask answered',
+  mode_set: 'Mode changed',
 };
 
 /** A readable name for an admin action. */
