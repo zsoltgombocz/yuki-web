@@ -369,10 +369,9 @@ describe('content data', () => {
     ).toBe('a1');
   });
 
-  it('puts Content in the navigation right after Mind and names its requests', () => {
-    const live = NAV_GROUPS.find((g) => g.label === 'Live')?.items ?? [];
-    const i = live.findIndex((n) => n.to === '/mind');
-    expect(live[i + 1]).toMatchObject({ to: '/content', label: 'Content' });
+  it('puts Content among the monitors and names its requests', () => {
+    const monitors = NAV_GROUPS.find((g) => g.label === 'Monitor')?.items ?? [];
+    expect(monitors).toContainEqual(expect.objectContaining({ to: '/content', label: 'Content' }));
     expect(actionLabel('content_approve')).toBe('Content approved');
     expect(actionLabel('content_publish')).toBe('Post recorded');
     expect(

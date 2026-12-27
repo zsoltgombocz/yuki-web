@@ -618,6 +618,12 @@ html.dark {
   .y-nav-group {
     @apply px-2.5 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-subtle uppercase;
   }
+  .y-nav-section {
+    @apply flex w-full cursor-pointer items-center justify-between rounded-lg hover:text-muted;
+  }
+  .y-nav-sub {
+    @apply px-2.5 pt-2.5 pb-1 text-[11px] font-medium text-subtle;
+  }
   .y-nav-dot {
     @apply absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface;
   }

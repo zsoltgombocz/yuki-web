@@ -190,7 +190,7 @@ describe('global search: the palette model', () => {
     const m = paletteModel('', null, () => 'now');
     expect(m.sections.map((s) => s.title)).toEqual(['Go to']);
     expect(m.items.some((i) => i.label === 'Go to People')).toBe(true);
-    expect(m.items.some((i) => i.label === 'Go to Memory')).toBe(true);
+    expect(m.items.some((i) => i.label === 'Go to Memory & merges')).toBe(true);
   });
 
   it('groups the hits after the go-to actions, in a fixed order, and ends with all results', () => {

@@ -265,11 +265,10 @@ describe('analysis helpers', () => {
     });
   });
 
-  it('is a page of the navigation, after Mind and Content', () => {
+  it('stays a page of the navigation, under Advanced', () => {
     const pages = navPages().map((p) => p.to);
     expect(pages).toContain('/analysis');
-    expect(pages.indexOf('/content')).toBe(pages.indexOf('/mind') + 1);
-    expect(pages.indexOf('/analysis')).toBe(pages.indexOf('/content') + 1);
+    expect(pages.indexOf('/analysis')).toBeGreaterThan(pages.indexOf('/runs'));
   });
 });
 

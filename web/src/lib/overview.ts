@@ -3,7 +3,7 @@ import { localDay } from './format';
 import { daysBetween } from './time';
 
 /*
- * The Overview's numbers, from what the API serves today: conversations and messages from the
+ * The Live page's numbers, from what the API serves today: conversations and messages from the
  * turns list, spend per day from the costs, the heartbeat balance from the status, and a small
  * picture of her mind from the graph.
  */
@@ -105,7 +105,7 @@ export function heartbeatParts(
   return parts;
 }
 
-/** The Overview's first line: "Yuki is well." and how many things need the owner. */
+/** The Live page's first line: "Yuki is well." and how many things need the owner. */
 export function overviewHeadline(name: string, offline: boolean, attention: number): string {
   if (offline) return `${name} is not answering.`;
   const n = ['No', 'One', 'Two', 'Three', 'Four', 'Five'][attention] ?? String(attention);
@@ -138,7 +138,7 @@ function hash(s: string): number {
 }
 
 /**
- * A stable little constellation of the mind's nodes for the Overview: each node at a position
+ * A stable little constellation of the mind's nodes for the Live page: each node at a position
  * derived from its id (the same every time), sized by its score. Not the real layout; the Mind
  * page draws that.
  */
@@ -164,7 +164,7 @@ export function constellation(
     });
 }
 
-/** One row of the Overview's lanes table. */
+/** One row of the lanes table (Doing now and next). */
 export interface LaneRow {
   lane: string;
   laneName: string;

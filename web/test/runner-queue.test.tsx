@@ -5,7 +5,7 @@ import { ActivityList } from '../src/components/activity';
 import { activityTypeLabel } from '../src/lib/activity-feed';
 import { runnerClassLabel, runnerKindLabel } from '../src/lib/overview';
 import { statusSchema, type RunnerJob, type Status } from '../src/lib/schemas';
-import { RightNow, RunnerQueue } from '../src/pages/overview';
+import { RightNow, RunnerQueue } from '../src/components/right-now';
 
 const NOW = Date.parse('2026-12-21T12:00:00.000Z');
 

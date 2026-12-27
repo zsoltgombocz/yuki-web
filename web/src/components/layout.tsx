@@ -1,16 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router';
 import { alertStripItems, attentionItems, navBadges, type NavBadge } from '../lib/attention';
 import { useAuth } from '../lib/auth';
 import { RANGE_OPTIONS, presetRange, rangePreset, type RangePreset } from '../lib/date-range';
 import { formatUptime } from '../lib/format';
+import { needsYouBadge } from '../lib/needs-you';
 import {
   breadcrumb,
+  groupItems,
   NAV_GROUPS,
   PHONE_TABS,
   phoneTab,
+  sectionOf,
   topBarTools,
+  type NavGroup,
   type NavIcon,
+  type NavItem,
 } from '../lib/nav';
 import { usePersonaDirty } from '../lib/persona-draft';
 import { PersonaNameProvider, usePersonaName, useStatus } from '../lib/persona-name';
@@ -24,7 +29,14 @@ import {
 import { useTheme } from '../lib/theme';
 import { AlertStrip } from './alert-strip';
 import { CommandPalette } from './command-palette';
+import { NeedsYouDrawer, useNeedsYou } from './needs-you';
 import {
+  IconAccount,
+  IconAlert,
+  IconChevron,
+  IconKey,
+  IconLock,
+  IconShield,
   IconActivity,
   IconBackup,
   IconCosts,
@@ -57,7 +69,9 @@ import {
 import { isTyping, SearchBox, Select } from './kit/controls';
 
 const ICONS: Record<NavIcon, (p: IconProps) => ReactNode> = {
-  overview: IconOverview,
+  live: IconOverview,
+  health: IconShield,
+  access: IconKey,
   activity: IconActivity,
   runs: IconRuns,
   heart: IconHeart,
@@ -118,6 +132,263 @@ function Badge({ badge, collapsed }: { badge: NavBadge; collapsed: boolean }) {
   );
 }
 
+function NavEntry({
+  item: n,
+  collapsed,
+  badge,
+  personaDirty,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  badge: NavBadge | undefined;
+  personaDirty: boolean;
+  onNavigate: (() => void) | undefined;
+}) {
+  const Icon = ICONS[n.icon];
+  const label = `${n.label}${badge !== undefined ? ` (${badge.title})` : ''}`;
+  if (n.later === true)
+    return (
+      <li>
+        <span
+          className={`y-nav-link ${collapsed ? 'justify-center px-0' : ''}`}
+          aria-disabled="true"
+          title={`${n.label}: coming later`}
+        >
+          <Icon className="size-4 shrink-0" />
+          {!collapsed && (
+            <>
+              {n.label}
+              <span className="y-pill ml-auto" data-tone="later">
+                later
+              </span>
+            </>
+          )}
+          <span className="sr-only">(coming later)</span>
+        </span>
+      </li>
+    );
+  return (
+    <li>
+      <NavLink
+        to={n.to}
+        end={n.to === '/'}
+        className={`y-nav-link relative ${collapsed ? 'justify-center px-0' : ''}`}
+        title={collapsed ? label : badge?.title}
+        aria-label={label}
+        onClick={onNavigate}
+      >
+        <Icon className="size-4 shrink-0" />
+        {!collapsed && n.label}
+        {badge !== undefined && <Badge badge={badge} collapsed={collapsed} />}
+        {n.to === '/persona' && personaDirty && (
+          <span
+            className={collapsed ? 'y-nav-dot bg-warn' : 'ml-auto size-2 rounded-full bg-warn'}
+            title="Unsaved persona changes"
+          >
+            <span className="sr-only">(unsaved changes)</span>
+          </span>
+        )}
+      </NavLink>
+    </li>
+  );
+}
+
+/**
+ * One section of the sidebar. The monitors are always open; a quiet section (Settings, Advanced)
+ * is folded until the owner opens it, and opens by itself on one of its pages. A folded section
+ * still shows a dot when one of its pages has a badge.
+ */
+function NavSection({
+  group: g,
+  first,
+  collapsed,
+  badges,
+  personaDirty,
+  onNavigate,
+}: {
+  group: NavGroup;
+  first: boolean;
+  collapsed: boolean;
+  badges: Record<string, NavBadge>;
+  personaDirty: boolean;
+  onNavigate: (() => void) | undefined;
+}) {
+  const location = useLocation();
+  const here = sectionOf(location.pathname) === g.label;
+  // The owner's own choice wins; until they make one, the section is open on its own pages.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = !g.quiet || (chosen ?? here);
+  const shown = !g.quiet || open || collapsed;
+  const hidden = groupItems(g).some((i) => badges[i.to] !== undefined);
+  const entry = (n: NavItem) => (
+    <NavEntry
+      key={n.to}
+      item={n}
+      collapsed={collapsed}
+      badge={badges[n.to]}
+      personaDirty={personaDirty}
+      onNavigate={onNavigate}
+    />
+  );
+  const id = `nav-section-${g.label.toLowerCase()}`;
+  return (
+    <div className={g.quiet && !collapsed ? 'mt-3 border-t border-line pt-1' : ''}>
+      {collapsed ? (
+        !first && <div className="mx-2 my-2 h-px bg-line" aria-hidden="true" />
+      ) : g.quiet ? (
+        <button
+          type="button"
+          className="y-nav-group y-nav-section"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => {
+            setChosen(!open);
+          }}
+        >
+          <span>{g.label}</span>
+          <span className="flex items-center gap-1.5">
+            {!open && hidden && (
+              <span className="size-1.5 rounded-full bg-warn" aria-hidden="true" />
+            )}
+            <IconChevron className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
+          </span>
+        </button>
+      ) : (
+        <div className="y-nav-group">{g.label}</div>
+      )}
+      {shown && (
+        <div id={id}>
+          <ul className="flex flex-col gap-0.5">{g.items.map(entry)}</ul>
+          {(g.subgroups ?? []).map((sg) => (
+            <div key={sg.label}>
+              {collapsed ? (
+                <div className="mx-3 my-1.5 h-px bg-line" aria-hidden="true" />
+              ) : (
+                <div className="y-nav-sub">{sg.label}</div>
+              )}
+              <ul className="flex flex-col gap-0.5">{sg.items.map(entry)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The user menu at the foot of the sidebar: Account, the theme and Log out. Esc or a click
+ * outside closes it.
+ */
+function UserMenu({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate: (() => void) | undefined;
+}) {
+  const auth = useAuth();
+  const { pref, setPref } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const dark =
+    pref === 'dark' ||
+    (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onDown = (e: MouseEvent): void => {
+      if (box.current !== null && e.target instanceof Node && !box.current.contains(e.target))
+        setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
+  const close = (): void => {
+    setOpen(false);
+    onNavigate?.();
+  };
+  return (
+    <div ref={box} className={`relative border-t border-line py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
+      {open && (
+        <div
+          role="menu"
+          aria-label="User menu"
+          className={`absolute bottom-full z-50 mb-1 flex w-52 flex-col rounded-xl border border-line bg-surface p-1 shadow-xl ${collapsed ? 'left-2' : 'left-3'}`}
+        >
+          <Link role="menuitem" to="/account" className="y-nav-link" onClick={close}>
+            <IconAccount className="size-4 shrink-0" />
+            Account
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            className="y-nav-link w-full"
+            onClick={() => {
+              setPref(dark ? 'light' : 'dark');
+            }}
+          >
+            {dark ? (
+              <IconSun className="size-4 shrink-0" />
+            ) : (
+              <IconMoon className="size-4 shrink-0" />
+            )}
+            {dark ? 'Light theme' : 'Dark theme'}
+          </button>
+          <div className="my-1 h-px bg-line" aria-hidden="true" />
+          <button
+            type="button"
+            role="menuitem"
+            className="y-nav-link w-full"
+            onClick={() => {
+              setError(null);
+              auth.logout().catch((e: unknown) => {
+                setError(e instanceof Error ? e.message : 'Logging out failed.');
+              });
+            }}
+          >
+            <IconLock className="size-4 shrink-0" />
+            Log out
+          </button>
+          {error !== null && (
+            <p className="px-2.5 pb-1 text-[12px] text-bad-fg" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="User menu"
+        title="Account and log out"
+        className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-control-hover ${collapsed ? 'justify-center' : ''}`}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
+          O
+        </span>
+        {!collapsed && (
+          <span className="min-w-0 text-left leading-tight">
+            <span className="block text-[13px] font-medium">Owner</span>
+            <span className="block text-[11px] text-muted">Account · log out</span>
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
 function Sidebar({
   collapsed,
   onCollapse,
@@ -131,10 +402,6 @@ function Sidebar({
 }) {
   const personaDirty = usePersonaDirty();
   const name = usePersonaName();
-  const { pref, setPref } = useTheme();
-  const dark =
-    pref === 'dark' ||
-    (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   return (
     <nav aria-label="Main" className="flex h-full flex-col">
       <div
@@ -179,102 +446,18 @@ function Sidebar({
           </button>
         )}
         {NAV_GROUPS.map((g, gi) => (
-          <div key={g.label}>
-            {collapsed ? (
-              gi > 0 && <div className="mx-2 my-2 h-px bg-line" aria-hidden="true" />
-            ) : (
-              <div className="y-nav-group">{g.label}</div>
-            )}
-            <ul className="flex flex-col gap-0.5">
-              {g.items.map((n) => {
-                const Icon = ICONS[n.icon];
-                const badge = badges[n.to];
-                const label = `${n.label}${badge !== undefined ? ` (${badge.title})` : ''}`;
-                if (n.later === true)
-                  return (
-                    <li key={n.to}>
-                      <span
-                        className={`y-nav-link ${collapsed ? 'justify-center px-0' : ''}`}
-                        aria-disabled="true"
-                        title={`${n.label}: coming later`}
-                      >
-                        <Icon className="size-4 shrink-0" />
-                        {!collapsed && (
-                          <>
-                            {n.label}
-                            <span className="y-pill ml-auto" data-tone="later">
-                              later
-                            </span>
-                          </>
-                        )}
-                        <span className="sr-only">(coming later)</span>
-                      </span>
-                    </li>
-                  );
-                return (
-                  <li key={n.to}>
-                    <NavLink
-                      to={n.to}
-                      end={n.to === '/'}
-                      className={`y-nav-link relative ${collapsed ? 'justify-center px-0' : ''}`}
-                      title={collapsed ? label : badge?.title}
-                      aria-label={label}
-                      onClick={onNavigate}
-                    >
-                      <Icon className="size-4 shrink-0" />
-                      {!collapsed && n.label}
-                      {badge !== undefined && <Badge badge={badge} collapsed={collapsed} />}
-                      {n.to === '/persona' && personaDirty && (
-                        <span
-                          className={
-                            collapsed ? 'y-nav-dot bg-warn' : 'ml-auto size-2 rounded-full bg-warn'
-                          }
-                          title="Unsaved persona changes"
-                        >
-                          <span className="sr-only">(unsaved changes)</span>
-                        </span>
-                      )}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <NavSection
+            key={g.label}
+            group={g}
+            first={gi === 0}
+            collapsed={collapsed}
+            badges={badges}
+            personaDirty={personaDirty}
+            onNavigate={onNavigate}
+          />
         ))}
       </div>
-      <div
-        className={`flex items-center gap-2 border-t border-line py-3 ${collapsed ? 'flex-col px-2' : 'px-3'}`}
-      >
-        <NavLink
-          to="/account"
-          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-control-hover ${collapsed ? 'justify-center' : ''}`}
-          onClick={onNavigate}
-          aria-label="Account"
-          title="Account"
-        >
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
-            O
-          </span>
-          {!collapsed && (
-            <span className="min-w-0 leading-tight">
-              <span className="block text-[13px] font-medium">Owner</span>
-              <span className="block text-[11px] text-muted">Account</span>
-            </span>
-          )}
-        </NavLink>
-        <button
-          type="button"
-          className="y-icon-btn"
-          data-size="sm"
-          aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
-          title={dark ? 'Light theme' : 'Dark theme'}
-          onClick={() => {
-            setPref(dark ? 'light' : 'dark');
-          }}
-        >
-          {dark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
-        </button>
-      </div>
+      <UserMenu collapsed={collapsed} onNavigate={onNavigate} />
     </nav>
   );
 }
@@ -392,14 +575,34 @@ function PageSearch() {
   );
 }
 
+/** The "Needs you" count as a small pill, in the worst tone of what waits. */
+function NeedsYouCount({ badge }: { badge: { count: number; tone: 'bad' | 'warn' | 'info' } }) {
+  return (
+    <span
+      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold text-white ${badge.tone === 'bad' ? 'bg-bad' : badge.tone === 'warn' ? 'bg-warn' : 'bg-brand'}`}
+      aria-hidden="true"
+    >
+      {badge.count}
+    </span>
+  );
+}
+
 /**
- * The phone's bottom bar: Overview, Activity, Runs and Mind one tap away, and More for the full
- * menu. Shown below the large breakpoint, where the sidebar is hidden.
+ * The phone's bottom bar: Live, Mind and Content one tap away, "Needs you" for the drawer and
+ * More for the full menu. Shown below the large breakpoint, where the sidebar is hidden.
  */
-function PhoneTabBar({ onMore, badges }: { onMore: () => void; badges: Record<string, NavBadge> }) {
+function PhoneTabBar({
+  onMore,
+  onNeedsYou,
+  needsYou,
+}: {
+  onMore: () => void;
+  onNeedsYou: () => void;
+  needsYou: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
+}) {
   const location = useLocation();
   const active = phoneTab(location.pathname);
-  const moreBadge = Object.entries(badges).some(([to]) => !PHONE_TABS.some((t) => t.to === to));
+  const tab = 'flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium';
   return (
     <nav
       aria-label="Quick"
@@ -414,7 +617,7 @@ function PhoneTabBar({ onMore, badges }: { onMore: () => void; badges: Record<st
               <Link
                 to={t.to}
                 aria-current={on ? 'page' : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${on ? 'text-brand-fg' : 'text-muted'}`}
+                className={`${tab} ${on ? 'text-brand-fg' : 'text-muted'}`}
               >
                 <Icon className="size-5" />
                 {t.label}
@@ -425,17 +628,30 @@ function PhoneTabBar({ onMore, badges }: { onMore: () => void; badges: Record<st
         <li>
           <button
             type="button"
+            onClick={onNeedsYou}
+            className={`relative w-full ${tab} text-muted`}
+            aria-label={
+              needsYou === null ? 'Needs you: nothing' : `Needs you: ${String(needsYou.count)}`
+            }
+          >
+            <IconAlert className="size-5" />
+            Needs you
+            {needsYou !== null && (
+              <span className="absolute top-1.5 right-[calc(50%-20px)]">
+                <NeedsYouCount badge={needsYou} />
+              </span>
+            )}
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
             onClick={onMore}
             aria-current={active === 'more' ? 'page' : undefined}
-            className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium ${active === 'more' ? 'text-brand-fg' : 'text-muted'}`}
+            className={`w-full ${tab} ${active === 'more' ? 'text-brand-fg' : 'text-muted'}`}
           >
             <IconMore className="size-5" />
             More
-            {moreBadge && (
-              <span className="absolute top-2.5 right-[calc(50%-14px)] size-2 rounded-full bg-warn ring-2 ring-surface">
-                <span className="sr-only">(something needs attention)</span>
-              </span>
-            )}
           </button>
         </li>
       </ul>
@@ -443,7 +659,17 @@ function PhoneTabBar({ onMore, badges }: { onMore: () => void; badges: Record<st
   );
 }
 
-function TopBar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => void }) {
+function TopBar({
+  onMenu,
+  onPalette,
+  onNeedsYou,
+  needsYou,
+}: {
+  onMenu: () => void;
+  onPalette: () => void;
+  onNeedsYou: () => void;
+  needsYou: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
+}) {
   const location = useLocation();
   const crumbs = breadcrumb(location.pathname);
   const tools = topBarTools(location.pathname);
@@ -505,6 +731,19 @@ function TopBar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => vo
           <kbd className="y-kbd">⌘K</kbd>
         </button>
         {tools.dates && <DateRange />}
+        <button
+          type="button"
+          onClick={onNeedsYou}
+          className="y-control hidden items-center gap-2 px-2.5 lg:flex"
+          aria-label={
+            needsYou === null ? 'Needs you: nothing' : `Needs you: ${String(needsYou.count)}`
+          }
+          title="What waits for you"
+        >
+          <IconAlert className="size-4 text-muted" />
+          <span className="text-[12.5px]">Needs you</span>
+          {needsYou !== null && <NeedsYouCount badge={needsYou} />}
+        </button>
         <StatusPill />
       </div>
     </header>
@@ -534,6 +773,12 @@ function useAttention() {
 function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [needsYouOpen, setNeedsYouOpen] = useState(false);
+  const needsYou = useNeedsYou();
+  const needsYouCount = needsYouBadge(needsYou);
+  const closeNeedsYou = useCallback(() => {
+    setNeedsYouOpen(false);
+  }, []);
   const [collapsed, setCollapsed] = useCollapsed();
   const { state } = useAuth();
   const { strip, badges } = useAttention();
@@ -590,6 +835,10 @@ function Shell() {
           onPalette={() => {
             setPalette(true);
           }}
+          onNeedsYou={() => {
+            setNeedsYouOpen(true);
+          }}
+          needsYou={needsYouCount}
         />
         <AlertStrip items={strip} />
         <main
@@ -600,11 +849,15 @@ function Shell() {
         </main>
       </div>
       <PhoneTabBar
-        badges={badges}
+        needsYou={needsYouCount}
+        onNeedsYou={() => {
+          setNeedsYouOpen(true);
+        }}
         onMore={() => {
           setMenuOpen(true);
         }}
       />
+      {needsYouOpen && <NeedsYouDrawer items={needsYou} onClose={closeNeedsYou} />}
       {palette && (
         <CommandPalette
           onClose={() => {
@@ -616,7 +869,10 @@ function Shell() {
   );
 }
 
-/** The app frame: grouped sidebar, top bar with breadcrumb and status, alert strip, content. */
+/**
+ * The app frame: the navigation tree, the top bar with breadcrumb, ⌘K, "Needs you" and status,
+ * the alert strip and the content.
+ */
 export function Layout() {
   return (
     <PersonaNameProvider>

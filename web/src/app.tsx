@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { Layout } from './components/layout';
 import { EmptyState, PageHeader, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
+import { REDIRECTS } from './lib/nav';
 import { AccountPage } from './pages/account';
 import { ActivityPage } from './pages/activity';
 import { AnalysisPage } from './pages/analysis';
@@ -16,7 +17,8 @@ import { LoginPage, NoAccountPage } from './pages/login';
 import { LogsPage } from './pages/logs';
 import { MemoryPage } from './pages/memory';
 import { MessageRedirectPage } from './pages/message-redirect';
-import { OverviewPage } from './pages/overview';
+import { HealthPage } from './pages/health';
+import { LivePage } from './pages/live';
 import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
 import { TalkSessionsPage } from './pages/talk-sessions';
@@ -42,7 +44,7 @@ function NotFound() {
       <EmptyState>
         Nothing here.{' '}
         <Link to="/" className="text-brand-fg underline">
-          Go to the overview
+          Go to Live
         </Link>
         .
       </EmptyState>
@@ -69,7 +71,11 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<OverviewPage />} />
+        <Route index element={<LivePage />} />
+        <Route path="health" element={<HealthPage />} />
+        {Object.entries(REDIRECTS).map(([from, to]) => (
+          <Route key={from} path={from.slice(1)} element={<Navigate to={to} replace />} />
+        ))}
         <Route path="activity" element={<ActivityPage />} />
         <Route path="runs" element={<RunsPage />} />
         <Route path="runs/:id" element={<RunDetailPage />} />

@@ -133,15 +133,27 @@ address without a TLS proxy in front.
 
 ## Using it
 
-The sidebar groups the pages (Live, Memory & people, Operations, Persona) and collapses to icons;
-badges mark stale promises, merge proposals to review, a failed backup and an available update. A thin alert strip appears
+The sidebar is a tree. On top are the five monitors: **Live** (the home page, `/`), **Mind**,
+**People**, **Content** and **Health**. Below them two quiet sections stay folded until you open
+them (or are on one of their pages): **Settings** (Config, Persona, Access, which is the talk
+sessions page) and **Advanced** (Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis,
+Promises, Heartbeats, and the **System** group: Backup, Update, Doctor, Export). Every page kept
+its URL; `/overview` leads to Live. Costs is opened from Health, Productions from Content, Search
+from ⌘K, and Voicelab (no longer in the navigation) still works at `/voicelab`. The sidebar
+collapses to icons; badges mark stale promises, merge proposals to review, a failed backup and an
+available update, and a folded section shows a dot when one of its pages has a badge. Account,
+the theme and **Log out** are in the user menu at the foot of the sidebar.
+
+**Needs you** in the top bar opens a drawer with everything that waits for you, worst first, each
+with a link to where it is decided: the daemon offline, the budget, a failed backup, unbalanced
+heartbeats, stale promises, content items waiting for your review, memory merges proposed, and an
+available update. Its badge counts them in the colour of the worst one. A thin alert strip appears
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
 heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page, search the runs or the
 activity log, or search everything (people, runs, messages, memories, promises and her mind,
 grouped; the arrow keys move through every hit and Enter opens it); "All results" opens the
-Search page. `/` focuses a page's search box. The console is dark first; the theme switch is in
-the sidebar footer. On a phone a bottom bar holds Overview, Activity, Runs and Mind, and More opens
-the full menu.
+Search page. `/` focuses a page's search box. The console is dark first. On a phone a bottom bar
+holds Live, Mind, Content, Needs you (the drawer) and More (the full menu).
 
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
 config apply and rollback, voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
@@ -151,7 +163,8 @@ backup and doctor requests, which need no code, show the same status line.
 
 | Page             | What it shows                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend |
+| Live             | Status strip with today's spend, fronts (lanes), conversations of the last 30 min, doing now and next, timeline  |
+| Health           | Today's spend vs the cap, 7 / 30 day spend, model error rates, tiles for backup, update, failed jobs, doctor     |
 | Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
@@ -203,7 +216,7 @@ the daily chart can also stack the spend **by origin** (chat, inner life, upkeep
 model, `?by=origin`), and a tile shows **today's inner life against its cap** with a meter (amber
 over 80 %, red at the cap). An older core sends neither, and both stay hidden.
 
-The Overview's **Right now** also shows the scheduler (unified or hourly heartbeat) and, with
+Live's **Doing now and next** also shows the scheduler (unified or hourly heartbeat) and, with
 contract 2.25.0, the runner's queue: the running background job first, then the waiting ones by
 priority, each with its kind in words (outreach decision, promise step, habit, research,
 discovery, project step, production), its class (deadline, project, inner life), how long ago it
@@ -211,6 +224,15 @@ was queued; "nothing queued" when it is empty. An
 older core shows neither. The activity log names the runner's `job_dropped` ("job dropped": a
 job that waited past its deadline) entries in words; background work runs beside conversations,
 and `job_preempted` ("job interrupted") entries an earlier core wrote stay readable.
+
+**Live** stitches the conversations from the turns list (each turn carries the message it
+answered and her reply): every lane with a turn in the last 30 minutes, newest first, with its
+last five messages and a link to the newest run. The fronts are the status's lanes (busy ones
+first, then the lanes that moved in the last day). The timeline merges the activity log with her
+latest thoughts and, while the mind graph is loaded, the live mind stream. **Health** is a
+monitor only: it reads the costs (failed calls per model for the error rate), the last day of
+turns (failed and fallback replies), the backup state, root's release list, the jobs and the
+newest doctor run; backing up, updating and running the checks stay on their own pages.
 
 **Export** downloads a day or up to 31 local days (`GET /api/v1/export`) through the proxy into
 the browser and saves it as `yuki-export-<days>.json.gz`: it shows "Preparing…", the bytes received
@@ -412,7 +434,7 @@ ones kept this week. On an older core it lists the closes and drops filed from t
 server's answer.
 
 When the core's status reports that one kind of heartbeat (promise work, roaming, inner life or
-rest) took more than its configured share of the last 24 hours, the Overview and Heartbeats pages
+rest) took more than its configured share of the last 24 hours, the Live page, the Needs-you drawer and the Heartbeats page
 show a warning (for example "Working on promises took 86% of the last 14 heartbeats in 24 h"),
 with a link to the Promises page when promises are the cause, and the top bar shows a small
 "heartbeats unbalanced" link. A core older than contract 2.11.0 reports neither: the Promises
@@ -459,7 +481,7 @@ above the list and the list is read again. The tab and the Memory item in the si
 open count. On an older core the tab says to update yuki-core.
 
 People, Memory, the global search, the counts on Runs and Activity, the person filter on Activity,
-the names on runs and the fuller "right now" on the Overview need yuki-core 0.11.0 (contract
+the names on runs and the fuller "right now" on the Live page need yuki-core 0.11.0 (contract
 2.13.0). On an older core the People, Memory and Search pages say so, the palette keeps the pages
 and the run and activity searches, and the rest shows what it showed before.
 

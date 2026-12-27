@@ -11,7 +11,7 @@ import { releaseKeys, releasesSchema } from './releases';
 import type { People } from './runs';
 
 /*
- * The shared reads behind the app shell (sidebar badges, alert strip) and the Overview. They use
+ * The shared reads behind the app shell (sidebar badges, alert strip) and the Live page. They use
  * the same query keys as their own pages, so a page and the shell share one cached answer. A core
  * that lacks an endpoint (an older contract) answers 404 or 503: the hooks then report no data and
  * the shell simply shows nothing for it.

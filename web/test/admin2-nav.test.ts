@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import {
+  breadcrumb,
+  groupItems,
+  NAV_GROUPS,
+  navPages,
+  PHONE_TABS,
+  phoneTab,
+  redirectOf,
+  REDIRECTS,
+  sectionOf,
+} from '../src/lib/nav';
+
+describe('the navigation tree', () => {
+  it('puts five monitors on top and two quiet sections below', () => {
+    expect(NAV_GROUPS.map((g) => [g.label, g.quiet])).toEqual([
+      ['Monitor', false],
+      ['Settings', true],
+      ['Advanced', true],
+    ]);
+    expect(NAV_GROUPS[0]?.items.map((i) => [i.label, i.to])).toEqual([
+      ['Live', '/'],
+      ['Mind', '/mind'],
+      ['People', '/people'],
+      ['Content', '/content'],
+      ['Health', '/health'],
+    ]);
+  });
+
+  it('keeps Settings to config, persona and access, and Advanced with a System group', () => {
+    const settings = NAV_GROUPS.find((g) => g.label === 'Settings');
+    expect(settings?.items.map((i) => i.label)).toEqual(['Config', 'Persona', 'Access']);
+    const advanced = NAV_GROUPS.find((g) => g.label === 'Advanced');
+    expect(advanced?.items.map((i) => i.label)).toEqual([
+      'Runs & traces',
+      'Activity',
+      'Logs',
+      'Memory & merges',
+      'Jobs',
+      'Analysis',
+      'Promises',
+      'Heartbeats',
+    ]);
+    expect(advanced?.subgroups?.map((s) => [s.label, s.items.map((i) => i.to)])).toEqual([
+      ['System', ['/backup', '/update', '/doctor', '/export']],
+    ]);
+    expect(advanced !== undefined && groupItems(advanced).length).toBe(12);
+  });
+
+  it('leaves Search, Account, Costs, Overview and Voicelab out of the navigation', () => {
+    const tos = navPages().map((p) => p.to);
+    for (const gone of ['/search', '/account', '/costs', '/overview', '/voicelab', '/productions'])
+      expect(tos).not.toContain(gone);
+    expect(new Set(tos).size).toBe(tos.length);
+  });
+
+  it('keeps every old page reachable with a breadcrumb (no page turns into Not found)', () => {
+    const old = [
+      '/activity',
+      '/runs',
+      '/heartbeats',
+      '/mind',
+      '/content',
+      '/analysis',
+      '/promises',
+      '/people',
+      '/talk-sessions',
+      '/memory',
+      '/costs',
+      '/jobs',
+      '/logs',
+      '/backup',
+      '/update',
+      '/settings',
+      '/doctor',
+      '/export',
+      '/persona',
+      '/voicelab',
+      '/productions',
+      '/search',
+      '/account',
+      '/messages/12',
+    ];
+    for (const p of old) expect(breadcrumb(p)).not.toEqual([{ label: 'Not found' }]);
+    expect(breadcrumb('/')).toEqual([{ label: 'Live' }]);
+    expect(breadcrumb('/costs')).toEqual([{ label: 'Health', to: '/health' }, { label: 'Costs' }]);
+    expect(breadcrumb('/runs/01MA9QX4ABCDEF')).toEqual([
+      { label: 'Runs & traces', to: '/runs' },
+      { label: '01MA9QX4…' },
+    ]);
+    expect(breadcrumb('/talk-sessions')).toEqual([{ label: 'Access' }]);
+  });
+
+  it('opens the section of the page shown', () => {
+    expect(sectionOf('/')).toBe('Monitor');
+    expect(sectionOf('/runs/01MA')).toBe('Advanced');
+    expect(sectionOf('/doctor')).toBe('Advanced');
+    expect(sectionOf('/persona')).toBe('Settings');
+    expect(sectionOf('/account')).toBeNull();
+  });
+});
+
+describe('redirects', () => {
+  it('sends the old home name to Live and leaves every page that kept its URL alone', () => {
+    expect(redirectOf('/overview')).toBe('/');
+    expect(redirectOf('/overview/')).toBe('/');
+    expect(redirectOf('/runs')).toBeNull();
+    expect(redirectOf('/')).toBeNull();
+    for (const to of Object.values(REDIRECTS))
+      expect(to === '/' || navPages().some((p) => p.to === to)).toBe(true);
+  });
+});
+
+describe('the phone bar', () => {
+  it('has Live, Mind and Content as links (Needs you and More are buttons)', () => {
+    expect(PHONE_TABS.map((t) => t.label)).toEqual(['Live', 'Mind', 'Content']);
+    expect(phoneTab('/')).toBe('/');
+    expect(phoneTab('/mind')).toBe('/mind');
+    expect(phoneTab('/productions/x')).toBe('/content');
+    expect(phoneTab('/runs')).toBe('more');
+    expect(phoneTab('/health')).toBe('more');
+  });
+});

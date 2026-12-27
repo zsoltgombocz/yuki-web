@@ -382,9 +382,9 @@ describe('production data', () => {
   });
 
   it('leaves the navigation to Content and stays reachable with its own breadcrumb', () => {
-    const live = NAV_GROUPS.find((g) => g.label === 'Live')?.items.map((i) => i.to) ?? [];
-    expect(live.indexOf('/content')).toBe(live.indexOf('/mind') + 1);
-    expect(live).not.toContain('/productions');
+    const all = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to));
+    expect(all).toContain('/content');
+    expect(all).not.toContain('/productions');
     expect(breadcrumb('/productions')).toEqual([
       { label: 'Content', to: '/content' },
       { label: 'Productions' },

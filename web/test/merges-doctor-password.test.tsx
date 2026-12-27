@@ -316,7 +316,7 @@ describe('doctor', () => {
     expect(html).toContain('Failed · 1');
   });
 
-  it('is a page of the Operations group', () => {
+  it('is a page of the navigation (Advanced › System)', () => {
     expect(navPages().some((p) => p.to === '/doctor' && p.label === 'Doctor')).toBe(true);
   });
 });

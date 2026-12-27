@@ -220,31 +220,9 @@ describe('sidebar badges', () => {
 });
 
 describe('navigation', () => {
-  it('groups the pages, People and Memory included', async () => {
-    const { NAV_GROUPS, navPages } = await import('../src/lib/nav');
-    expect(NAV_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
-      ['Live', ['Overview', 'Activity', 'Runs', 'Heartbeats', 'Mind', 'Content', 'Analysis']],
-      ['Memory & people', ['Promises', 'People', 'Talk sessions', 'Memory']],
-      [
-        'Operations',
-        ['Costs', 'Jobs & reminders', 'Logs', 'Backup', 'Update', 'Settings', 'Doctor', 'Export'],
-      ],
-      ['Persona', ['Persona', 'Voicelab']],
-    ]);
-    expect(navPages().some((p) => p.label === 'People')).toBe(true);
-    expect(navPages().some((p) => p.label === 'Memory')).toBe(true);
-  });
-
-  it('builds breadcrumbs and picks the top-bar tools per page', async () => {
-    const { breadcrumb, topBarTools } = await import('../src/lib/nav');
-    expect(breadcrumb('/')).toEqual([{ label: 'Overview' }]);
-    expect(breadcrumb('/runs/01MA9QX4ABCDEF')).toEqual([
-      { label: 'Runs', to: '/runs' },
-      { label: '01MA9QX4…' },
-    ]);
-    expect(breadcrumb('/nowhere')).toEqual([{ label: 'Not found' }]);
-    expect(breadcrumb('/search')).toEqual([{ label: 'Search' }]);
-    expect(breadcrumb('/people')).toEqual([{ label: 'People' }]);
+  // The tree itself is tested in admin2-nav.test.ts.
+  it('picks the top-bar tools per page', async () => {
+    const { topBarTools } = await import('../src/lib/nav');
     expect(topBarTools('/logs')).toEqual({ search: true, dates: true });
     expect(topBarTools('/runs')).toEqual({ search: false, dates: true });
     expect(topBarTools('/mind')).toEqual({ search: false, dates: false });

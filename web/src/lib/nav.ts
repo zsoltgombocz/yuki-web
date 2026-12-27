@@ -1,11 +1,14 @@
 /*
- * The console's navigation: grouped as the owner thinks about it (what is happening now, her
- * memory and the people she knows, keeping the system running, her persona).
+ * The console's navigation, as a tree: five monitors on top (what is happening, her mind, the
+ * people she knows, her content, the health of the system), then two quiet sections the owner
+ * opens on purpose (Settings, and Advanced with the raw lists and the system pages). Account and
+ * Log out live in the user menu; search is the ⌘K palette.
  */
 
 /** Icon names of the navigation (mapped to components by the sidebar). */
 export type NavIcon =
-  | 'overview'
+  | 'live'
+  | 'health'
   | 'activity'
   | 'runs'
   | 'heart'
@@ -15,6 +18,7 @@ export type NavIcon =
   | 'analysis'
   | 'promise'
   | 'people'
+  | 'access'
   | 'memory'
   | 'costs'
   | 'jobs'
@@ -36,72 +40,136 @@ export interface NavItem {
   later?: boolean;
 }
 
-/** A labelled group of entries. */
-export interface NavGroup {
+/** A labelled sub-group inside a section (Advanced › System). */
+export interface NavSubGroup {
   label: string;
   items: NavItem[];
 }
 
+/** A section of the navigation. */
+export interface NavGroup {
+  label: string;
+  /**
+   * A quiet section: folded in the sidebar until the owner opens it (or is on one of its pages),
+   * set apart from the monitors.
+   */
+  quiet: boolean;
+  items: NavItem[];
+  /** Labelled groups under the section's own items. */
+  subgroups?: NavSubGroup[];
+}
+
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
-    label: 'Live',
+    label: 'Monitor',
+    quiet: false,
     items: [
-      { to: '/', label: 'Overview', icon: 'overview' },
-      { to: '/activity', label: 'Activity', icon: 'activity' },
-      { to: '/runs', label: 'Runs', icon: 'runs' },
-      { to: '/heartbeats', label: 'Heartbeats', icon: 'heart' },
+      { to: '/', label: 'Live', icon: 'live' },
       { to: '/mind', label: 'Mind', icon: 'mind' },
-      { to: '/content', label: 'Content', icon: 'content' },
-      { to: '/analysis', label: 'Analysis', icon: 'analysis' },
-    ],
-  },
-  {
-    label: 'Memory & people',
-    items: [
-      { to: '/promises', label: 'Promises', icon: 'promise' },
       { to: '/people', label: 'People', icon: 'people' },
-      { to: '/talk-sessions', label: 'Talk sessions', icon: 'people' },
-      { to: '/memory', label: 'Memory', icon: 'memory' },
+      { to: '/content', label: 'Content', icon: 'content' },
+      { to: '/health', label: 'Health', icon: 'health' },
     ],
   },
   {
-    label: 'Operations',
+    label: 'Settings',
+    quiet: true,
     items: [
-      { to: '/costs', label: 'Costs', icon: 'costs' },
-      { to: '/jobs', label: 'Jobs & reminders', icon: 'jobs' },
-      { to: '/logs', label: 'Logs', icon: 'logs' },
-      { to: '/backup', label: 'Backup', icon: 'backup' },
-      { to: '/update', label: 'Update', icon: 'update' },
-      { to: '/settings', label: 'Settings', icon: 'settings' },
-      { to: '/doctor', label: 'Doctor', icon: 'doctor' },
-      { to: '/export', label: 'Export', icon: 'export' },
-    ],
-  },
-  {
-    label: 'Persona',
-    items: [
+      { to: '/settings', label: 'Config', icon: 'settings' },
       { to: '/persona', label: 'Persona', icon: 'persona' },
-      { to: '/voicelab', label: 'Voicelab', icon: 'voicelab' },
+      { to: '/talk-sessions', label: 'Access', icon: 'access' },
+    ],
+  },
+  {
+    label: 'Advanced',
+    quiet: true,
+    items: [
+      { to: '/runs', label: 'Runs & traces', icon: 'runs' },
+      { to: '/activity', label: 'Activity', icon: 'activity' },
+      { to: '/logs', label: 'Logs', icon: 'logs' },
+      { to: '/memory', label: 'Memory & merges', icon: 'memory' },
+      { to: '/jobs', label: 'Jobs', icon: 'jobs' },
+      // Kept here until the mind's own decision view replaces it.
+      { to: '/analysis', label: 'Analysis', icon: 'analysis' },
+      { to: '/promises', label: 'Promises', icon: 'promise' },
+      { to: '/heartbeats', label: 'Heartbeats', icon: 'heart' },
+    ],
+    subgroups: [
+      {
+        label: 'System',
+        items: [
+          { to: '/backup', label: 'Backup', icon: 'backup' },
+          { to: '/update', label: 'Update', icon: 'update' },
+          { to: '/doctor', label: 'Doctor', icon: 'doctor' },
+          { to: '/export', label: 'Export', icon: 'export' },
+        ],
+      },
     ],
   },
 ];
 
-/** Every page the navigation links to (not the reserved ones). */
-export function navPages(): NavItem[] {
-  return NAV_GROUPS.flatMap((g) => g.items.filter((i) => i.later !== true));
+/** Every entry of a section, its sub-groups included. */
+export function groupItems(g: NavGroup): NavItem[] {
+  return [...g.items, ...(g.subgroups ?? []).flatMap((s) => s.items)];
 }
 
-/** The breadcrumb of a path: its page, then the item shown (`Runs / 01MA9QX4…`). */
+/** Every page the navigation links to (not the reserved ones). */
+export function navPages(): NavItem[] {
+  return NAV_GROUPS.flatMap((g) => groupItems(g).filter((i) => i.later !== true));
+}
+
+/** The first path segment as a route (`/runs/01MA` → `/runs`, `/` → `/`). */
+function firstSegment(pathname: string): string {
+  return `/${pathname.split('/').find((p) => p !== '') ?? ''}`;
+}
+
+/**
+ * Pages reached from a monitor rather than the navigation, with the page they belong to (the
+ * breadcrumb links back there).
+ */
+const OFF_NAV: Readonly<Record<string, { label: string; parent?: { label: string; to: string } }>> =
+  {
+    '/account': { label: 'Account' },
+    // Voicelab left the navigation; its pages still work for anyone who has the link.
+    '/voicelab': { label: 'Voicelab' },
+    '/search': { label: 'Search' },
+    '/costs': { label: 'Costs', parent: { label: 'Health', to: '/health' } },
+    // Productions left the navigation (video items on the Content page link to it).
+    '/productions': { label: 'Productions', parent: { label: 'Content', to: '/content' } },
+    '/messages': { label: 'Message', parent: { label: 'Runs & traces', to: '/runs' } },
+  };
+
+/**
+ * Addresses that moved. Every page kept its URL in the new navigation (only the labels changed);
+ * the old home, the Overview, became Live at `/`, so its name still leads there.
+ */
+export const REDIRECTS: Readonly<Record<string, string>> = {
+  '/overview': '/',
+};
+
+/** Where an old address goes now, or null when the path is a page of its own. */
+export function redirectOf(pathname: string): string | null {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return REDIRECTS[p] ?? null;
+}
+
+/** The section a path belongs to (for folding the quiet sections open), or null. */
+export function sectionOf(pathname: string): string | null {
+  const first = firstSegment(pathname);
+  if (first === '/messages') return 'Advanced';
+  if (first === '/voicelab') return 'Settings';
+  for (const g of NAV_GROUPS) if (groupItems(g).some((i) => i.to === first)) return g.label;
+  return null;
+}
+
+/** The breadcrumb of a path: its page, then the item shown (`Runs & traces / 01MA9QX4…`). */
 export function breadcrumb(pathname: string): { label: string; to?: string }[] {
-  if (pathname === '/') return [{ label: 'Overview' }];
+  if (pathname === '/') return [{ label: 'Live' }];
   const parts = pathname.split('/').filter((p) => p !== '');
-  const first = `/${parts[0] ?? ''}`;
-  if (first === '/account') return [{ label: 'Account' }];
-  if (first === '/search') return [{ label: 'Search' }];
-  if (first === '/messages') return [{ label: 'Runs', to: '/runs' }, { label: 'Message' }];
-  // Productions left the navigation (video items on the Content page link to it).
-  if (first === '/productions')
-    return [{ label: 'Content', to: '/content' }, { label: 'Productions' }];
+  const first = firstSegment(pathname);
+  const off = OFF_NAV[first];
+  if (off !== undefined)
+    return off.parent !== undefined ? [off.parent, { label: off.label }] : [{ label: off.label }];
   const page = navPages().find((n) => n.to === first);
   if (page === undefined) return [{ label: 'Not found' }];
   if (parts.length === 1) return [{ label: page.label }];
@@ -124,21 +192,23 @@ export function topBarTools(pathname: string): { search: boolean; dates: boolean
   }
 }
 
-/** The tabs of the phone's bottom bar; "More" opens the full menu. */
+/**
+ * The link tabs of the phone's bottom bar. After them come "Needs you" (opens the drawer) and
+ * "More" (opens the full menu).
+ */
 export const PHONE_TABS: readonly NavItem[] = [
-  { to: '/', label: 'Overview', icon: 'overview' },
-  { to: '/activity', label: 'Activity', icon: 'activity' },
-  { to: '/runs', label: 'Runs', icon: 'runs' },
+  { to: '/', label: 'Live', icon: 'live' },
   { to: '/mind', label: 'Mind', icon: 'mind' },
+  { to: '/content', label: 'Content', icon: 'content' },
 ];
 
 /**
- * Which bottom-bar tab a path belongs to: its own tab (a run's page counts as Runs), else "more"
- * for every page reached through the menu.
+ * Which bottom-bar tab a path belongs to: its own tab (a Productions page counts as Content),
+ * else "more" for every page reached through the menu.
  */
 export function phoneTab(pathname: string): string {
   if (pathname === '/') return '/';
-  const first = `/${pathname.split('/').find((p) => p !== '') ?? ''}`;
-  if (first === '/messages') return '/runs';
+  const first = firstSegment(pathname);
+  if (first === '/productions') return '/content';
   return PHONE_TABS.some((t) => t.to === first) ? first : 'more';
 }
