@@ -105,6 +105,11 @@ const DONE_LABEL: Record<string, string> = {
   production_review: 'Review recorded',
   production_new: 'Video started',
   mind_revert: 'Undone',
+  content_new: 'Item created',
+  content_decide: 'Decided',
+  content_approve: 'Approved',
+  content_edit: 'New version saved',
+  content_publish: 'Post recorded',
 };
 
 const WAITING_LABEL: Record<string, string> = {
@@ -132,6 +137,11 @@ const WAITING_LABEL: Record<string, string> = {
   production_review: 'recording the review',
   production_new: 'starting the video',
   mind_revert: 'undoing the change',
+  content_new: 'creating the item',
+  content_decide: 'recording the decision',
+  content_approve: 'recording the approval',
+  content_edit: 'saving your version',
+  content_publish: 'recording the post',
 };
 
 /** What the owner reads when the memory store refuses to drop a statement of a lesson. */

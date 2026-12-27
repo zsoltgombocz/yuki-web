@@ -233,7 +233,7 @@ export function ProductionQueue({
         <TableMessage
           icon="empty"
           title="No productions yet"
-          text="An idea you accept (Mind → Ideas) or a new video of your own shows up here. Once you start it, she researches it and writes a script for your review."
+          text="A video idea you accept (on the Content page) or a new video of your own shows up here. Once you start it, she researches it and writes a script for your review."
         />
       </section>
     );

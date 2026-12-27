@@ -11,6 +11,7 @@ export type NavIcon =
   | 'heart'
   | 'mind'
   | 'productions'
+  | 'content'
   | 'analysis'
   | 'promise'
   | 'people'
@@ -50,7 +51,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: '/runs', label: 'Runs', icon: 'runs' },
       { to: '/heartbeats', label: 'Heartbeats', icon: 'heart' },
       { to: '/mind', label: 'Mind', icon: 'mind' },
-      { to: '/productions', label: 'Productions', icon: 'productions' },
+      { to: '/content', label: 'Content', icon: 'content' },
       { to: '/analysis', label: 'Analysis', icon: 'analysis' },
     ],
   },
@@ -98,6 +99,9 @@ export function breadcrumb(pathname: string): { label: string; to?: string }[] {
   if (first === '/account') return [{ label: 'Account' }];
   if (first === '/search') return [{ label: 'Search' }];
   if (first === '/messages') return [{ label: 'Runs', to: '/runs' }, { label: 'Message' }];
+  // Productions left the navigation (video items on the Content page link to it).
+  if (first === '/productions')
+    return [{ label: 'Content', to: '/content' }, { label: 'Productions' }];
   const page = navPages().find((n) => n.to === first);
   if (page === undefined) return [{ label: 'Not found' }];
   if (parts.length === 1) return [{ label: page.label }];

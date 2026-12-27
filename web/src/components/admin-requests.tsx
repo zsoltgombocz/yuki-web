@@ -54,6 +54,11 @@ const ACTION_LABEL: Record<string, string> = {
   production_new: 'New video started',
   mind_revert: 'Change of her mind undone',
   talk_revoke: 'Talk session ended',
+  content_new: 'New content item',
+  content_decide: 'Content decided',
+  content_approve: 'Content approved',
+  content_edit: 'Content edited',
+  content_publish: 'Post recorded',
 };
 
 /** A readable name for an admin action. */
@@ -113,7 +118,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                                 request.action === 'influence_label' ||
                                 request.action === 'talk_revoke' ||
                                 request.action === 'production_review' ||
-                                request.action === 'production_new'
+                                request.action === 'production_new' ||
+                                request.action.startsWith('content_')
                               ? 'Waiting for the server to record the decision (usually within seconds).'
                               : request.action === 'doctor_run'
                                 ? 'Waiting for the server to run the checks (a few seconds, up to a minute).'
@@ -149,6 +155,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'production_new' &&
             r.action !== 'mind_revert' &&
             r.action !== 'talk_revoke' &&
+            !r.action.startsWith('content_') &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
               <>

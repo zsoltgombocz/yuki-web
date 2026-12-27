@@ -21,6 +21,7 @@ import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
 import { TalkSessionsPage } from './pages/talk-sessions';
 import { PersonaPage } from './pages/persona';
+import { ContentPage } from './pages/content';
 import { ProductionsPage } from './pages/productions';
 import { RunDetailPage } from './pages/run-detail';
 import { RunsPage } from './pages/runs';
@@ -93,6 +94,7 @@ export function App() {
             </Suspense>
           }
         />
+        <Route path="content" element={<ContentPage />} />
         <Route path="productions" element={<ProductionsPage />} />
         <Route path="analysis" element={<AnalysisPage />} />
         <Route path="backup" element={<BackupPage />} />

@@ -19,7 +19,7 @@ import {
 import { ApiError } from '../src/lib/api';
 import { AuthProvider } from '../src/lib/auth';
 import type { MindIdea } from '../src/lib/mind-timeline';
-import { NAV_GROUPS } from '../src/lib/nav';
+import { breadcrumb, NAV_GROUPS } from '../src/lib/nav';
 import type { AdminRequest } from '../src/lib/persona';
 import { PersonaNameContext } from '../src/lib/persona-name';
 import {
@@ -381,9 +381,14 @@ describe('production data', () => {
     expect(productionIdFromMessage('video idea n_video: deferred')).toBeNull();
   });
 
-  it('lists Productions in the navigation right after Mind', () => {
+  it('leaves the navigation to Content and stays reachable with its own breadcrumb', () => {
     const live = NAV_GROUPS.find((g) => g.label === 'Live')?.items.map((i) => i.to) ?? [];
-    expect(live.indexOf('/productions')).toBe(live.indexOf('/mind') + 1);
+    expect(live.indexOf('/content')).toBe(live.indexOf('/mind') + 1);
+    expect(live).not.toContain('/productions');
+    expect(breadcrumb('/productions')).toEqual([
+      { label: 'Content', to: '/content' },
+      { label: 'Productions' },
+    ]);
   });
 });
 

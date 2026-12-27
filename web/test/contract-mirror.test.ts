@@ -38,6 +38,25 @@ import {
   scriptPackageSchema,
   scriptSceneSchema,
 } from '../src/lib/productions';
+import {
+  approveBody,
+  CONTENT_MOVES,
+  CONTENT_NEW_KINDS,
+  CONTENT_STATUSES,
+  contentApprovalSchema,
+  contentChecksSchema,
+  contentDetailSchema,
+  contentEventSchema,
+  contentItemSchema,
+  contentLinkSchema,
+  contentListSchema,
+  contentSummarySchema,
+  contentVersionSchema,
+  decideBody,
+  editBody,
+  newContentBody,
+  publishBody,
+} from '../src/lib/content';
 import { configHistorySchema, configViewSchema } from '../src/lib/settings';
 import { closedPromiseSchema, openPromiseListSchema, openPromiseSchema } from '../src/lib/promises';
 import {
@@ -58,6 +77,7 @@ import {
  */
 
 interface Node {
+  anyOf?: Node[];
   type?: string | string[];
   properties?: Record<string, Node>;
   required?: string[];
@@ -183,6 +203,64 @@ describe('read contract mirror', () => {
     expect(prop(params, 'pitch').minLength).toBe(1);
     expect(prop(params, 'pitch').maxLength).toBe(NEW_PITCH_MAX);
     expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_new');
+  });
+
+  it('reads every key of the content list and detail (contract 2.34.0, written by hand for now)', () => {
+    const listDoc = load('content-list.schema.json');
+    expect(listDoc['x-contract-version']).toBe('2.34.0');
+    expect(keysOf(listDoc)).toEqual(zodKeys(contentListSchema));
+    const item = prop(listDoc, 'items').items ?? {};
+    expect(keysOf(item)).toEqual(zodKeys(contentSummarySchema));
+    expect(prop(item, 'status').enum).toEqual([...CONTENT_STATUSES]);
+    expect(keysOf(prop(listDoc, 'counts'))).toEqual([...CONTENT_STATUSES].sort());
+
+    const detailDoc = load('content-detail.schema.json');
+    expect(detailDoc['x-contract-version']).toBe('2.34.0');
+    expect(keysOf(detailDoc)).toEqual(zodKeys(contentDetailSchema));
+    expect(keysOf(prop(detailDoc, 'item'))).toEqual(zodKeys(contentItemSchema));
+    expect(keysOf(prop(prop(detailDoc, 'item'), 'links').items ?? {})).toEqual(
+      zodKeys(contentLinkSchema),
+    );
+    const v = prop(detailDoc, 'versions').items ?? {};
+    expect(keysOf(v)).toEqual(zodKeys(contentVersionSchema));
+    expect(keysOf(prop(v, 'checks').anyOf?.[0] ?? {})).toEqual(zodKeys(contentChecksSchema));
+    expect(keysOf(prop(detailDoc, 'approvals').items ?? {})).toEqual(
+      zodKeys(contentApprovalSchema),
+    );
+    expect(keysOf(prop(detailDoc, 'events').items ?? {})).toEqual(zodKeys(contentEventSchema));
+    expect(prop(detailDoc, 'allowed').items?.enum).toEqual([...CONTENT_MOVES]);
+  });
+
+  it('files the content actions with exactly the keys of their params', () => {
+    const request = prop(load('admin-request.schema.json'), 'action').enum ?? [];
+    for (const a of [
+      'content_new',
+      'content_decide',
+      'content_approve',
+      'content_edit',
+      'content_publish',
+    ])
+      expect(request).toContain(a);
+    expect(prop(load('admin-result.schema.json'), 'code').enum).toEqual(
+      expect.arrayContaining(['stale', 'unknown_content', 'not_allowed', 'content_failed']),
+    );
+    const add = load('content-new-params.schema.json');
+    expect(keysOf(add)).toEqual(Object.keys(newContentBody('post', 't', 'p')).sort());
+    expect(prop(add, 'kind').enum).toEqual([...CONTENT_NEW_KINDS]);
+    const decide = load('content-decide-params.schema.json');
+    expect(keysOf(decide)).toEqual(Object.keys(decideBody('c', 'changes', 'n')).sort());
+    const approve = load('content-approve-params.schema.json');
+    expect(keysOf(approve)).toEqual(
+      Object.keys(approveBody('c', { id: 'v', hash: 'a'.repeat(64) })).sort(),
+    );
+    expect(approve.required?.slice().sort()).toEqual(['hash', 'id', 'versionId']);
+    const edit = load('content-edit-params.schema.json');
+    expect(keysOf(edit)).toEqual(
+      Object.keys(editBody('c', 'v', { posts: ['a'], targetUrl: 'u', imageBrief: 'b' })).sort(),
+    );
+    expect(edit.required?.slice().sort()).toEqual(['baseVersionId', 'id', 'posts']);
+    const publish = load('content-publish-params.schema.json');
+    expect(keysOf(publish)).toEqual(Object.keys(publishBody('c', 'a', 'u')).sort());
   });
 
   it('reads every key of the mind timeline and the video ideas', () => {

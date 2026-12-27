@@ -147,6 +147,12 @@ export const IconProductions = (p: IconProps) => (
     <path d="M16 10l5-3v10l-5-3" />
   </Svg>
 );
+export const IconContent = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 5h16v11H9l-5 4z" />
+    <path d="M8 9h8M8 12h5" />
+  </Svg>
+);
 export const IconMind = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="6" cy="7" r="2" />

@@ -149,29 +149,30 @@ config apply and rollback, voicelab run) looks the same: a clear button, a step-
 the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert, merge,
 backup and doctor requests, which need no code, show the same status line.
 
-| Page             | What it shows                                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend  |
-| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run       |
-| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL    |
-| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                    |
-| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs  |
-| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline; ideas  |
-| Productions      | Her video productions, yours to review or start first; new video; script with marks, sources, fact check; approve |
-| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line          |
-| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model            |
-| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                   |
-| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped               |
-| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs    |
-| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert               |
-| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts                |
-| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export              |
-| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start      |
-| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                   |
-| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                  |
-| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history         |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                            |
-| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                       |
+| Page             | What it shows                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Overview         | Is she OK: stat tiles, right now (runs, job, research, scheduler, queue, lanes), what needs you, activity, spend |
+| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
+| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
+| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
+| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
+| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline        |
+| Content          | Her posts, threads and replies for X: waiting for you, ready to post, out there; versions, checks, approve, post |
+| Productions      | Her video productions (opened from a video item on Content); new video; script, sources, fact check; approve     |
+| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
+| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
+| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
+| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped              |
+| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs   |
+| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
+| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
+| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export             |
+| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
+| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
+| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
+| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history        |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
+| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                      |
 
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
 applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
@@ -529,18 +530,8 @@ labelled public or private to the people it belongs to.
   habits, habits that faded out or were dropped, and strong sparks ("something unusual"). Each entry shows the local
   time, what happened, why (muted), the node (click it to open its details beside the graph) and
   who may see it; **Load more** reads older entries.
-- **Ideas**: her video ideas, open ones first (`GET /api/v1/mind/ideas`, contract 2.22.0), each
-  with its title, pitch, goal, status, when it was proposed and decided, and the status of the
-  project behind it. A proposed or deferred idea offers **Accept**, **Defer** and **Decline**;
-  each files an `idea_decide` request (params `{ id, decision }`) through
-  `POST /admin/ideas/decide`, without an authenticator code but with the session, the CSRF token
-  and a same-origin request, and audited. While a decision about an idea waits for root, another
-  one for it is refused as busy; root answers `unknown_idea` or `idea_failed`, and the outcome
-  stays above the list. Accepting makes the idea one of her projects and, on a core with contract
-  2.23.0, a production on the Productions page: the outcome and the card link to it. With
-  contract 2.25.0 the production waits for you to press **Start** there (the outcome and the card
-  say so); nothing is researched before. Nothing is published automatically. On an older core both tabs say they need
-  yuki-core with contract 2.22.0.
+- Her ideas for posts, threads and videos are decided on the **Content** page (below); the Ideas
+  tab is gone. Her older video ideas come there too, as video items.
 - **Export**: the toolbar's Export button opens a small panel to download what her mind did
   between two local days for analysis (`GET /api/v1/mind/export`, through the proxy like the
   Export page): the graph at the start and at the end, every node's history and itch over time,
@@ -556,9 +547,51 @@ labels are drawn on the canvas). With no nodes yet the page explains how her min
 older than contract 2.12.0 it says that it needs yuki-core 0.10.0; without WebGL the List tab still
 works.
 
+## Content
+
+The Content page (next to Mind; it replaced the Ideas tab and the Productions entry) is where what
+she wants to say out there waits for you (`GET /api/v1/content?status=&kind=&limit=` and
+`GET /api/v1/content/{id}`, through the proxy, contract 2.34.0). A content item is a node of her
+mind: a post, thread or reply for X (a video idea keeps its production). She drafts versions; the
+core checks each one (content filters, a guard against private details, the length for X) before
+it waits for you. Nothing is posted by her: you approve the exact text, post it yourself and
+record the link.
+
+- **Board**: three lanes on top, **Waiting for you** (in review), **Ready to post** (approved:
+  copy the text, a thread joined with `---` lines or post by post, the image to render, and the
+  field for the link of your post) and **Out there** (posted, with links). **Ideas**, **In
+  progress** (drafting, checking, revising) and **Deferred, rejected, failed** are folded below.
+  Each count comes from the core's count per status; items that need you are marked "new" and
+  come first. Filters for kind and source (where the idea came from) show "n of total" while set.
+  An item opens in a drawer (its own URL: `?content=`).
+- **New item**: a kind (post, thread or reply), a title (at most 120 characters) and what it should
+  be about (at most 600), filed as `content_new` through `POST /admin/content/new`; she drafts it.
+- **Item**: the pitch, where it came from with a link into the Mind page, the nodes it links to,
+  its cost and history; a video item links to its production. The versions (hers or yours) with a
+  picker, **Changes since vN** (a diff against the version before), the check badges (filter hits
+  by category, a warning when a check could not run, private details, length) and a live counter
+  of characters per post against X's 280.
+- **Moves**, as the item allows them: **Accept** and **Defer** (an idea), **Approve** (sends
+  exactly the displayed version's id and hash; only the current version, and not while a post is
+  too long; a version written from private context warns that approving makes the text public),
+  **Ask for changes** (a note is required), **Edit** (your text as a new version against the
+  current one, with a counter per post), **Withdraw approval**, **Reject** (asks to confirm) and
+  **Record** the link of your post (only an https link on x.com or twitter.com; anything else is
+  refused before it is sent). They file `content_decide`, `content_approve`, `content_edit` and
+  `content_publish` requests through `POST /admin/content/decide|approve|edit|publish`, without an
+  authenticator code but with the session, the CSRF token and a same-origin request, audited
+  without any text or link. While a request about an item waits for root, another one for it is
+  refused as busy. When root answers `stale` (the item changed since you read it: a new version,
+  or the approval changed), the item is loaded again and the page says why; `unknown_content`,
+  `not_allowed` and `content_failed` are shown with their message.
+
+Every text is the model's or yours and is shown as plain text only; a link opens in a new tab
+without referrer and only when it is http or https. On an older core the page says it needs
+yuki-core with contract 2.34.0.
+
 ## Productions
 
-The Productions page (next to Mind) follows the short videos she makes
+The Productions page (opened from a video item on the Content page; no longer in the navigation) follows the short videos she makes
 (`GET /api/v1/productions` and `GET /api/v1/productions/{id}`, through the proxy, contract
 2.23.0). She proposes video ideas; with contract 2.25.0 research for a video starts only when you
 start it: an accepted idea waits for your **Start**, and **New video** starts one on your own
