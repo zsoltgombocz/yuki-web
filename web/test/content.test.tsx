@@ -12,7 +12,18 @@ import { AuthProvider } from '../src/lib/auth';
 import {
   activeApproval,
   approveBody,
+  byPlannedDay,
   CONTENT_GROUPS,
+  countText,
+  doNowItems,
+  imageBody,
+  imageTypeProblem,
+  latestMetrics,
+  localDay,
+  planBody,
+  planDayProblem,
+  postToday,
+  xIntentUrl,
   contentDetailSchema,
   contentGroupOf,
   contentListSchema,
@@ -539,6 +550,182 @@ describe('content rendering', () => {
   });
 });
 
+describe('posting: planned day, picture, Post on X and numbers', () => {
+  const today = localDay(NOW);
+  const past = '2026-01-02';
+  const later = '2099-12-31';
+
+  it('sorts Ready to post by the planned day (unplanned last) and marks what is due today', () => {
+    const l = list();
+    const ready = [
+      summary({ id: 'r_none', status: 'approved', attention: false }),
+      summary({ id: 'r_later', status: 'approved', attention: false, plannedFor: later }),
+      summary({ id: 'r_today', status: 'approved', attention: false, plannedFor: today }),
+      summary({ id: 'r_past', status: 'approved', attention: false, plannedFor: past }),
+    ];
+    const groups = groupContent({ ...l, items: ready }, { kind: 'all', source: 'all' });
+    expect(groups.find((g) => g.key === 'approved')?.items.map((i) => i.id)).toEqual([
+      'r_past',
+      'r_today',
+      'r_later',
+      'r_none',
+    ]);
+    expect(doNowItems(ready).map((i) => i.id)).toEqual(['r_past', 'r_today', 'r_later', 'r_none']);
+    expect(byPlannedDay({ plannedFor: undefined }, { plannedFor: null })).toBe(0);
+    expect(postToday({ status: 'approved', plannedFor: today }, NOW)).toBe(true);
+    expect(postToday({ status: 'approved', plannedFor: past }, NOW)).toBe(true);
+    expect(postToday({ status: 'approved', plannedFor: later }, NOW)).toBe(false);
+    expect(postToday({ status: 'review', plannedFor: past }, NOW)).toBe(false);
+    expect(postToday({ status: 'approved' }, NOW)).toBe(false);
+    const html = renderStatic(
+      <ContentBoard
+        list={{ ...l, items: ready }}
+        filters={{ kind: 'all', source: 'all' }}
+        now={NOW}
+        selectedId={null}
+        onOpen={() => undefined}
+      />,
+    );
+    expect((html.match(/post today/g) ?? []).length).toBe(2);
+    expect(html).toContain('planned ');
+  });
+
+  it('builds the plan and picture bodies and checks them', () => {
+    expect(planBody('c_1', ' 2026-12-30 ')).toEqual({ id: 'c_1', day: '2026-12-30' });
+    expect(planBody('c_1', null)).toEqual({ id: 'c_1', day: null });
+    expect(planDayProblem('2026-12-30')).toBeNull();
+    expect(planDayProblem('2026-02-30')).toBe('That day does not exist.');
+    expect(planDayProblem('')).toBe('Pick a day.');
+    expect(imageBody('c_1', { mime: 'image/png', data: 'AAAA' })).toEqual({
+      id: 'c_1',
+      image: { mime: 'image/png', data: 'AAAA' },
+    });
+    expect(imageBody('c_1', null)).toEqual({ id: 'c_1', image: null });
+    expect(imageTypeProblem('image/webp')).toBeNull();
+    expect(imageTypeProblem('image/gif')).toContain('PNG, JPEG or WebP');
+  });
+
+  it("opens X's compose page with the first post, encoded, answering the target of a reply", () => {
+    expect(xIntentUrl('hi', 'https://x.com/morgan/status/1874000000000000000')).toBe(
+      'https://x.com/intent/post?text=hi&in_reply_to=1874000000000000000',
+    );
+    expect(xIntentUrl('hi', 'https://example.com/no')).toBe('https://x.com/intent/post?text=hi');
+    expect(xIntentUrl('Tides & moons: 100% #fun\nnext')).toBe(
+      'https://x.com/intent/post?text=Tides%20%26%20moons%3A%20100%25%20%23fun%0Anext',
+    );
+  });
+
+  it('reads the numbers of the first publication that has them', () => {
+    const m = {
+      status: 'ok',
+      impressions: 12_400,
+      likes: 40,
+      reposts: 2,
+      replies: 3,
+      quotes: 0,
+      bookmarks: null,
+      fetchedAt: '2026-12-27T10:00:00.000Z',
+    };
+    expect(latestMetrics({ publications: [] })).toBeNull();
+    expect(
+      latestMetrics({
+        publications: [
+          { platform: 'x', url: 'https://x.com/y/status/1', at: '2026-12-27T09:00:00.000Z' },
+          { platform: 'x', url: 'https://x.com/y/status/2', at: 'x', metrics: m },
+        ],
+      }),
+    ).toEqual(m);
+    expect(countText(999)).toBe('999');
+    expect(countText(12_400)).toBe('12k');
+    expect(countText(1_250)).toBe('1.3k');
+  });
+
+  it('shows Post on X, the rest of a thread, the planned day, the picture and the numbers', () => {
+    const d = detail(
+      {
+        status: 'approved',
+        plannedFor: past,
+        image: {
+          mime: 'image/png',
+          size: 820_000,
+          sha256: 'f'.repeat(64),
+          attachedAt: '2026-12-27T10:00:00.000Z',
+        },
+        publications: [
+          {
+            platform: 'x',
+            url: 'https://x.com/yuki/status/9',
+            at: '2026-12-27T09:00:00.000Z',
+            metrics: {
+              status: 'ok',
+              impressions: 1200,
+              likes: 40,
+              reposts: 5,
+              replies: 3,
+              quotes: 1,
+              bookmarks: null,
+              fetchedAt: '2026-12-27T10:00:00.000Z',
+            },
+          },
+        ],
+      },
+      {
+        approvals: [
+          {
+            id: 'a_1',
+            versionId: 'v_2',
+            hash: HASH2,
+            at: '2026-12-27T11:10:00.000Z',
+            revokedAt: null,
+          },
+        ],
+        allowed: ['withdraw', 'publish', 'edit', 'plan', 'image'],
+      },
+    );
+    const html = renderStatic(<ContentItemView detail={d} />);
+    expect(html).toContain(
+      `href="${xIntentUrl('Tides turn twice a day (v2).').replaceAll('&', '&amp;')}"`,
+    );
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('reply to it with posts 2 to 2');
+    expect(html).toContain('post today');
+    expect(html).toContain('src="/api/v1/content/c_tides/image"');
+    expect(html).toContain('Download the picture');
+    expect(html).toContain('Replace the picture');
+    expect(html).toContain('820 KB');
+    expect(html).toContain('type="date"');
+    expect(html).toContain(`value="${past}"`);
+    expect(html).toMatch(/40<\/span> likes/);
+    expect(html).toMatch(/1200<\/span> views|1\.2k<\/span> views/);
+    expect(html).toMatch(/3<\/span> replies/);
+  });
+
+  it('shows none of it for an older core (no fields, nothing allowed)', () => {
+    const d = detail(
+      { status: 'approved' },
+      {
+        approvals: [
+          {
+            id: 'a_1',
+            versionId: 'v_2',
+            hash: HASH2,
+            at: '2026-12-27T11:10:00.000Z',
+            revokedAt: null,
+          },
+        ],
+        allowed: ['withdraw', 'publish'],
+      },
+    );
+    const html = renderStatic(<ContentItemView detail={d} />);
+    expect(html).not.toContain('aria-label="Posting"');
+    expect(html).not.toContain('/image');
+    expect(html).not.toContain('post today');
+    // Post on X needs only the approved text.
+    expect(html).toContain('Post on X');
+  });
+});
+
 /** Types into a React-controlled field the way a user would. */
 function typeInto(el: HTMLTextAreaElement | HTMLInputElement, value: string): void {
   const proto =
@@ -908,6 +1095,44 @@ describe('content requests from the page', () => {
         platform: 'x',
         url: 'https://x.com/yuki/status/1874',
       },
+      csrf: 'csrf-1',
+    });
+  });
+
+  it('plans the day of an approved item and clears it', async () => {
+    const d = (): ContentDetail =>
+      detail(
+        { status: 'approved', plannedFor: null },
+        {
+          approvals: [
+            {
+              id: 'a_1',
+              versionId: 'v_2',
+              hash: HASH2,
+              at: '2026-12-27T11:10:00.000Z',
+              revokedAt: null,
+            },
+          ],
+          allowed: ['withdraw', 'publish', 'plan', 'image'],
+        },
+      );
+    const s = server({ detail: d });
+    renderItem(client(), d());
+    await session();
+    const form = container.querySelector('form[aria-label="Plan the day"]');
+    const input = form?.querySelector('input[type="date"]');
+    act(() => {
+      if (input instanceof HTMLInputElement) typeInto(input, '2026-12-30');
+    });
+    await act(async () => {
+      form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => {
+        expect(s.posts).toHaveLength(1);
+      });
+    });
+    expect(s.posts[0]).toEqual({
+      url: '/admin/content/plan',
+      body: { id: 'c_tides', day: '2026-12-30' },
       csrf: 'csrf-1',
     });
   });

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "yuki-core observability API",
-    "version": "2.35.0",
+    "version": "2.38.0",
     "description": "Owner-only API of the yuki-core daemon: read-only, except two talk page routes. Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`: the owner token, except the `/api/v1/talk/` routes, which take only the talk app token (and a session in `x-talk-session`, except the Discord login). JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
   },
   "servers": [
@@ -2408,6 +2408,41 @@
                       "required": ["similarity", "threshold", "regenerated"],
                       "additionalProperties": false
                     },
+                    "length": {
+                      "type": "object",
+                      "properties": {
+                        "chars": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "regenerated": {
+                          "type": "boolean"
+                        },
+                        "retryChars": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "kept": {
+                          "type": "string",
+                          "enum": ["first", "shorter"]
+                        },
+                        "shortenRunId": {
+                          "type": "string"
+                        },
+                        "shortenOf": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["chars", "limit", "regenerated"],
+                      "additionalProperties": false
+                    },
                     "contentFilter": {
                       "type": "array",
                       "items": {
@@ -3943,6 +3978,41 @@
                                 }
                               },
                               "required": ["similarity", "threshold", "regenerated"],
+                              "additionalProperties": false
+                            },
+                            "length": {
+                              "type": "object",
+                              "properties": {
+                                "chars": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "limit": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerated": {
+                                  "type": "boolean"
+                                },
+                                "retryChars": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "kept": {
+                                  "type": "string",
+                                  "enum": ["first", "shorter"]
+                                },
+                                "shortenRunId": {
+                                  "type": "string"
+                                },
+                                "shortenOf": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["chars", "limit", "regenerated"],
                               "additionalProperties": false
                             },
                             "contentFilter": {
@@ -10001,6 +10071,41 @@
                             "required": ["similarity", "threshold", "regenerated"],
                             "additionalProperties": false
                           },
+                          "length": {
+                            "type": "object",
+                            "properties": {
+                              "chars": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "limit": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerated": {
+                                "type": "boolean"
+                              },
+                              "retryChars": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "kept": {
+                                "type": "string",
+                                "enum": ["first", "shorter"]
+                              },
+                              "shortenRunId": {
+                                "type": "string"
+                              },
+                              "shortenOf": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["chars", "limit", "regenerated"],
+                            "additionalProperties": false
+                          },
                           "contentFilter": {
                             "type": "array",
                             "items": {
@@ -15678,7 +15783,8 @@
                                   "mind_curiosity",
                                   "owner",
                                   "chat",
-                                  "migrated"
+                                  "migrated",
+                                  "x_mention"
                                 ]
                               },
                               "nodeId": {
@@ -15728,11 +15834,134 @@
                                   "type": "string",
                                   "format": "date-time",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                },
+                                "metrics": {
+                                  "description": "Audience data: the public numbers of the post, read back from the platform (X). Shown to the owner only; never fed into her habits, opinions or persona. Absent or null: not read yet.",
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "status": {
+                                          "type": "string",
+                                          "enum": ["ok", "gone"],
+                                          "description": "`gone`: the post is deleted or not public any more."
+                                        },
+                                        "impressions": {
+                                          "anyOf": [
+                                            {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "likes": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "reposts": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "replies": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "quotes": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "bookmarks": {
+                                          "anyOf": [
+                                            {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "fetchedAt": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                        }
+                                      },
+                                      "required": [
+                                        "status",
+                                        "impressions",
+                                        "likes",
+                                        "reposts",
+                                        "replies",
+                                        "quotes",
+                                        "bookmarks",
+                                        "fetchedAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": ["platform", "url", "at"],
                               "additionalProperties": false
                             }
+                          },
+                          "plannedFor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The local day the owner plans to post it (`content_plan`), since 2.38.0; null: not planned. The owner's own note, not part of her mind."
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "mime": {
+                                    "type": "string",
+                                    "enum": ["image/png", "image/jpeg", "image/webp"]
+                                  },
+                                  "size": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Bytes."
+                                  },
+                                  "sha256": {
+                                    "type": "string"
+                                  },
+                                  "attachedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  }
+                                },
+                                "required": ["mime", "size", "sha256", "attachedAt"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The picture the owner attached (`content_image`), since 2.38.0; the bytes at `GET /api/v1/content/{id}/image`. null: none."
                           },
                           "createdAt": {
                             "type": "string",
@@ -15760,6 +15989,8 @@
                           "costUsd",
                           "productionId",
                           "publications",
+                          "plannedFor",
+                          "image",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -16219,7 +16450,8 @@
                                 "mind_curiosity",
                                 "owner",
                                 "chat",
-                                "migrated"
+                                "migrated",
+                                "x_mention"
                               ]
                             },
                             "nodeId": {
@@ -16269,11 +16501,134 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              "metrics": {
+                                "description": "Audience data: the public numbers of the post, read back from the platform (X). Shown to the owner only; never fed into her habits, opinions or persona. Absent or null: not read yet.",
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "status": {
+                                        "type": "string",
+                                        "enum": ["ok", "gone"],
+                                        "description": "`gone`: the post is deleted or not public any more."
+                                      },
+                                      "impressions": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "likes": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "reposts": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "replies": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "quotes": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "bookmarks": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "fetchedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "status",
+                                      "impressions",
+                                      "likes",
+                                      "reposts",
+                                      "replies",
+                                      "quotes",
+                                      "bookmarks",
+                                      "fetchedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": ["platform", "url", "at"],
                             "additionalProperties": false
                           }
+                        },
+                        "plannedFor": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The local day the owner plans to post it (`content_plan`), since 2.38.0; null: not planned. The owner's own note, not part of her mind."
+                        },
+                        "image": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mime": {
+                                  "type": "string",
+                                  "enum": ["image/png", "image/jpeg", "image/webp"]
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Bytes."
+                                },
+                                "sha256": {
+                                  "type": "string"
+                                },
+                                "attachedAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                }
+                              },
+                              "required": ["mime", "size", "sha256", "attachedAt"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The picture the owner attached (`content_image`), since 2.38.0; the bytes at `GET /api/v1/content/{id}/image`. null: none."
                         },
                         "createdAt": {
                           "type": "string",
@@ -16325,6 +16680,8 @@
                         "costUsd",
                         "productionId",
                         "publications",
+                        "plannedFor",
+                        "image",
                         "createdAt",
                         "updatedAt",
                         "links"
@@ -16599,15 +16956,415 @@
                           "reject",
                           "edit",
                           "withdraw",
-                          "publish"
+                          "publish",
+                          "plan",
+                          "image"
                         ]
                       },
-                      "description": "What the owner may do now (the admin actions that would be accepted)."
+                      "description": "What the owner may do now (the admin actions that would be accepted). `plan` (a planned day, `content_plan`) and `image` (a picture, `content_image`) since 2.38.0."
                     }
                   },
                   "required": ["item", "versions", "approvals", "events", "allowed"],
                   "additionalProperties": false,
                   "title": "ContentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters (unknown parameter, bad value, bad cursor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The talk token (it is only for the talk routes).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A single object larger than max_response_bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/{id}/image": {
+      "get": {
+        "operationId": "getContentImage",
+        "summary": "The picture the owner attached to a content item (since 2.38.0)",
+        "description": "The bytes as the owner uploaded them (`content_image` admin request), with their type (PNG, JPEG or WebP). 404 when the item has no picture.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/png"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/jpeg"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/webp"
                 }
               }
             }
@@ -39715,6 +40472,177 @@
                         "title": "StateBlockRecord"
                       }
                     },
+                    "prompts": {
+                      "type": "object",
+                      "properties": {
+                        "systems": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "The cached cores of the system prompts, each kept once."
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "runId": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "description": "The run kind: chat | proactive."
+                              },
+                              "purpose": {
+                                "type": "string"
+                              },
+                              "lane": {
+                                "type": ["string", "null"]
+                              },
+                              "laneName": {
+                                "type": ["string", "null"]
+                              },
+                              "personId": {
+                                "type": ["string", "null"]
+                              },
+                              "model": {
+                                "description": "The model that answered the call.",
+                                "type": ["string", "null"]
+                              },
+                              "inputTokens": {
+                                "description": "Input tokens as the provider counted them.",
+                                "type": ["number", "null"]
+                              },
+                              "contextTokens": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The builder's estimate of the assembled context."
+                              },
+                              "layers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "layer": {
+                                      "type": "string"
+                                    },
+                                    "tokens": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": ["layer", "tokens"],
+                                  "additionalProperties": false
+                                },
+                                "description": "Estimated tokens per context layer."
+                              },
+                              "tools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The tools offered with the call."
+                              },
+                              "systemId": {
+                                "description": "Key into `prompts.systems`: the cached core of the system prompt.",
+                                "type": ["string", "null"]
+                              },
+                              "messages": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "enum": ["system", "user", "assistant", "tool"]
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["role", "text"],
+                                  "additionalProperties": false
+                                },
+                                "description": "The rest of the prompt in order: the system parts after the core (now, style examples, the person, the State), then the conversation and the turn. Long texts are cut."
+                              },
+                              "visibility": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "public"
+                                      }
+                                    },
+                                    "required": ["kind"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "private"
+                                      },
+                                      "audience": {
+                                        "minItems": 1,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^[a-z]+:[^\\s:]+$"
+                                        }
+                                      }
+                                    },
+                                    "required": ["kind", "audience"],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "runId",
+                              "at",
+                              "kind",
+                              "purpose",
+                              "lane",
+                              "laneName",
+                              "personId",
+                              "model",
+                              "inputTokens",
+                              "contextTokens",
+                              "layers",
+                              "tools",
+                              "systemId",
+                              "messages",
+                              "visibility"
+                            ],
+                            "additionalProperties": false,
+                            "title": "PromptRecord"
+                          }
+                        }
+                      },
+                      "required": ["systems", "items"],
+                      "additionalProperties": false
+                    },
                     "conversations": {
                       "type": "array",
                       "items": {
@@ -40663,6 +41591,7 @@
                     "mind",
                     "steps",
                     "stateBlocks",
+                    "prompts",
                     "conversations",
                     "commitments",
                     "capabilities",

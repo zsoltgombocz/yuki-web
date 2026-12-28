@@ -153,6 +153,8 @@ export const adminActionSchema = z.enum([
   'content_edit',
   'content_publish',
   'mind_transition',
+  'content_plan',
+  'content_image',
   'capability_decide',
   'ask_answer',
   'mode_set',
@@ -684,6 +686,45 @@ export const contentPublishParamsSchema = z.strictObject({
   url: z.string().max(CONTENT_URL_MAX).refine(isXPostUrl, { error: 'not a post on X' }),
 });
 export type ContentPublishParams = z.infer<typeof contentPublishParamsSchema>;
+
+/** A local day as `content_plan` takes it. */
+export const CONTENT_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * `content_plan` params (contract 2.38.0): the local day the owner plans to post an item in
+ * review or approved, or null to clear it. The owner's own note: it moves nothing. Root answers
+ * `not_allowed` for an item in another status, `invalid_request` for a day that does not exist.
+ */
+export const contentPlanParamsSchema = z.strictObject({
+  id: contentId,
+  day: z.string().regex(CONTENT_DAY).nullable(),
+});
+export type ContentPlanParams = z.infer<typeof contentPlanParamsSchema>;
+
+/** The picture types `content_image` takes. */
+export const CONTENT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+/** The largest picture in bytes (it travels base64 in one admin request). */
+export const CONTENT_IMAGE_MAX_BYTES = 1_400_000;
+/** The longest base64 text of a picture. */
+export const CONTENT_IMAGE_MAX_BASE64 = 1_866_668;
+/** Base64 as `content_image` takes it (no line breaks, no data: prefix). */
+export const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * `content_image` params (contract 2.38.0): the picture the owner made for an item, base64, or
+ * null to remove it. Root checks the bytes are the declared type and within the size, and answers
+ * `invalid_request` otherwise, `not_allowed` on a video or rejected item.
+ */
+export const contentImageParamsSchema = z.strictObject({
+  id: contentId,
+  image: z
+    .strictObject({
+      mime: z.enum(CONTENT_IMAGE_TYPES),
+      data: z.string().min(1).max(CONTENT_IMAGE_MAX_BASE64).regex(BASE64),
+    })
+    .nullable(),
+});
+export type ContentImageParams = z.infer<typeof contentImageParamsSchema>;
 
 /** A mind node id as the monitor actions take it (a commitment, an ask, a capability, a gap). */
 export const MIND_NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;

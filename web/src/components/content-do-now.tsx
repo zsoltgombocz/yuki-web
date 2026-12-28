@@ -21,10 +21,13 @@ import {
 import {
   ContentRequestStatus,
   ContentStatusBadge,
+  PlannedMark,
+  PostOnX,
   PostsView,
   RecordUrlForm,
   useContentRequest,
 } from './content-item';
+import { useNow } from '../lib/shell-data';
 import { CopyButton } from './kit/details-block';
 import { ErrorState } from './ui';
 
@@ -105,12 +108,12 @@ function RecordNow({ id }: { id: string }) {
     return <p className="text-[12px] text-muted">No approved version to post.</p>;
   return (
     <div className="flex flex-col gap-2">
+      <PostOnX posts={version.posts} item={q.data.item} replyTo={version.targetUrl} />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className="y-btn"
           data-size="sm"
-          data-variant="primary"
           aria-expanded={open}
           disabled={!q.data.allowed.includes('publish')}
           onClick={() => {
@@ -162,7 +165,15 @@ function DraftNow({ id, onOpen }: { id: string; onOpen: () => void }) {
   );
 }
 
-function DoNowRow({ item, onOpen }: { item: ContentSummary; onOpen: (id: string) => void }) {
+function DoNowRow({
+  item,
+  now,
+  onOpen,
+}: {
+  item: ContentSummary;
+  now: number;
+  onOpen: (id: string) => void;
+}) {
   const action = doNowAction(item);
   const open = (): void => {
     onOpen(item.id);
@@ -177,6 +188,7 @@ function DoNowRow({ item, onOpen }: { item: ContentSummary; onOpen: (id: string)
         >
           {item.title === '' ? '(untitled)' : item.title}
         </button>
+        <PlannedMark item={item} now={now} />
         <span className="text-[12px] text-muted">{kindLabel(item.kind)}</span>
         <ContentStatusBadge status={item.status} />
       </div>
@@ -207,6 +219,7 @@ function DoNowRow({ item, onOpen }: { item: ContentSummary; onOpen: (id: string)
 /** "What you need to do now": the actionable items, then one line on what is in the works. */
 export function DoNowStrip({ list, onOpen }: { list: ContentList; onOpen: (id: string) => void }) {
   const items = doNowItems(list.items);
+  const now = useNow(60_000);
   const works = inTheWorks(list.counts);
   return (
     <section aria-label="What you need to do now" className="flex flex-col gap-2">
@@ -219,7 +232,7 @@ export function DoNowStrip({ list, onOpen }: { list: ContentList; onOpen: (id: s
       ) : (
         <ul className="y-card overflow-hidden">
           {items.map((i) => (
-            <DoNowRow key={i.id} item={i} onOpen={onOpen} />
+            <DoNowRow key={i.id} item={i} now={now} onOpen={onOpen} />
           ))}
         </ul>
       )}

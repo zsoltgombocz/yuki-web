@@ -11,7 +11,7 @@ export interface ProxyRoute {
   /** The OpenAPI path template, e.g. `/api/v1/runs/{id}`. */
   template: string;
   /** What the route returns. */
-  kind: 'json' | 'sse' | 'download';
+  kind: 'json' | 'sse' | 'download' | 'image';
   /**
    * The pattern of its path parameter when it differs from the default (people ids are
    * `discord:…` and may hold a dot).
@@ -61,6 +61,7 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/productions/{id}', kind: 'json' },
   { template: '/api/v1/content', kind: 'json' },
   { template: '/api/v1/content/{id}', kind: 'json' },
+  { template: '/api/v1/content/{id}/image', kind: 'image' },
   { template: '/api/v1/memories', kind: 'json' },
   { template: '/api/v1/memories/{id}', kind: 'json' },
   { template: '/api/v1/people', kind: 'json' },
@@ -107,7 +108,11 @@ const ACCEPT: Record<ProxyRoute['kind'], string> = {
   json: 'application/json',
   sse: 'text/event-stream',
   download: 'application/gzip',
+  image: 'image/png, image/jpeg, image/webp',
 };
+
+/** The picture types an `image` route may answer with. */
+const IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp'];
 
 /** Response headers copied from the API. Everything else (cookies included) is dropped. */
 const PASS_RESPONSE_HEADERS = [
@@ -171,7 +176,7 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
       };
       res.on('close', onClose);
       const cancelTimeout =
-        route.kind === 'json'
+        route.kind === 'json' || route.kind === 'image'
           ? deps.clock.setTimer(() => {
               controller.abort();
             }, deps.timeoutMs ?? 30_000)
@@ -212,6 +217,19 @@ export function createApiProxy(deps: ApiProxyDeps): ApiProxy {
         res.off('close', onClose);
         await upstream.body?.cancel();
         sendError(res, 502, 'upstream_redirect', 'unexpected redirect from yuki-core');
+        return;
+      }
+
+      // A picture is served only as one of the picture types the core may send.
+      if (
+        route.kind === 'image' &&
+        upstream.ok &&
+        !IMAGE_TYPES.includes(upstream.headers.get('content-type') ?? '')
+      ) {
+        cancelTimeout();
+        res.off('close', onClose);
+        await upstream.body?.cancel();
+        sendError(res, 502, 'upstream_type', 'unexpected picture type from yuki-core');
         return;
       }
 

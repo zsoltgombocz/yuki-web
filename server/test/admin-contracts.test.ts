@@ -83,6 +83,10 @@ import {
   VOICELAB_VARIANT_ID,
   voicelabParamsSchema,
   voicelabVariantsSchema,
+  CONTENT_IMAGE_MAX_BASE64,
+  CONTENT_IMAGE_TYPES,
+  contentImageParamsSchema,
+  contentPlanParamsSchema,
 } from '../src/admin-contracts.js';
 
 /** A JSON Schema node, as much of it as this test reads. */
@@ -135,7 +139,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.35.0', () => {
+  it('copies contract 2.38.0', () => {
     for (const f of [
       'persona-apply-params.schema.json',
       'persona-rollback-params.schema.json',
@@ -183,7 +187,7 @@ describe('admin contract mirror', () => {
       'ask-answer-params.schema.json',
       'mode-set-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.35.0');
+      expect(load(f)['x-contract-version']).toBe('2.38.0');
   });
 
   it('has the content documents as the core generates them (no hand-written copies left)', () => {
@@ -199,9 +203,46 @@ describe('admin contract mirror', () => {
       'content-publish-params.schema.json',
     ]) {
       const doc = load(f) as Node & { 'x-hand-written'?: string };
-      expect(doc['x-contract-version']).toBe('2.35.0');
+      expect(doc['x-contract-version']).toBe('2.38.0');
       expect(doc['x-hand-written']).toBeUndefined();
     }
+  });
+
+  it('mirrors the planned day and the picture of contract 2.38.0', () => {
+    const actions = prop(load('admin-request.schema.json'), 'action').enum ?? [];
+    for (const a of ['content_plan', 'content_image']) {
+      expect(actions).toContain(a);
+      expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
+    }
+    const plan = load('content-plan-params.schema.json');
+    expect(plan['x-contract-version']).toBe('2.38.0');
+    expectSameShape(plan, contentPlanParamsSchema);
+    const okPlan = (v: unknown): boolean => contentPlanParamsSchema.safeParse(v).success;
+    expect(okPlan({ id: 'c_1', day: '2026-12-30' })).toBe(true);
+    expect(okPlan({ id: 'c_1', day: null })).toBe(true);
+    expect(okPlan({ id: 'c_1', day: '2026-12-30T10:00' })).toBe(false);
+    expect(okPlan({ id: 'c_1' })).toBe(false);
+    const image = load('content-image-params.schema.json');
+    expectSameShape(image, contentImageParamsSchema);
+    const okImage = (v: unknown): boolean => contentImageParamsSchema.safeParse(v).success;
+    expect(okImage({ id: 'c_1', image: null })).toBe(true);
+    for (const mime of CONTENT_IMAGE_TYPES)
+      expect(okImage({ id: 'c_1', image: { mime, data: 'AAAA' } })).toBe(true);
+    expect(okImage({ id: 'c_1', image: { mime: 'image/gif', data: 'AAAA' } })).toBe(false);
+    expect(
+      okImage({
+        id: 'c_1',
+        image: { mime: 'image/png', data: 'A'.repeat(CONTENT_IMAGE_MAX_BASE64) },
+      }),
+    ).toBe(true);
+    expect(
+      okImage({
+        id: 'c_1',
+        image: { mime: 'image/png', data: 'A'.repeat(CONTENT_IMAGE_MAX_BASE64 + 4) },
+      }),
+    ).toBe(false);
+    const json = JSON.stringify(image);
+    expect(json).toContain(String(CONTENT_IMAGE_MAX_BASE64));
   });
 
   it('mirrors the content actions, their params and result codes', () => {

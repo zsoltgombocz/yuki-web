@@ -638,6 +638,26 @@ record the link.
   refused as busy. When root answers `stale` (the item changed since you read it: a new version,
   or the approval changed), the item is loaded again and the page says why; `unknown_content`,
   `not_allowed` and `content_failed` are shown with their message.
+- **Posting** (contract 2.38.0): on an item in review or approved, **Post it on** plans the local
+  day you mean to post it (`content_plan` through `POST /admin/content/plan`, `{ id, day }`, or
+  `day: null` with **Clear**). **Ready to post** goes by that day, the earliest first and unplanned
+  items last, and an item planned for today or earlier is marked **post today**. **Attach a
+  picture** stores the picture you made with the item (`content_image` through
+  `POST /admin/content/image`: PNG, JPEG or WebP; a picture over 1.4 MB is made smaller in the
+  browser first, so post your own file on X); it shows on the item (read through the proxy from
+  `GET /api/v1/content/{id}/image`, served only as one of those types) with **Replace** and
+  **Remove**. Requests keep a picture only while root can still run them (a day): older ones are
+  emptied before a new picture is filed. Both are your own notes and change nothing for her.
+- **Post on X** on an approved item opens X's compose page in a new tab with the first post filled
+  in (`https://x.com/intent/post?text=…`); for a thread it says to reply with the rest and lists
+  them to copy; with a picture attached, **Download the picture** gets it for X. Then record the
+  link as before.
+- **Numbers**: a posted item in **Out there** shows its likes, views and replies on X, read by the
+  core every few hours for two weeks when it reads X (contract 2.36.0); with X off nothing is
+  shown.
+
+On a core older than 2.38.0 the planned day, the picture and their buttons are simply absent; Post
+on X works with any core.
 
 Every text is the model's or yours and is shown as plain text only; a link opens in a new tab
 without referrer and only when it is http or https. On an older core the page says it needs

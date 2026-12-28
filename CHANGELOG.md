@@ -7,6 +7,15 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+yuki-core contract `^2.35.0` (unchanged; the new parts need yuki-core with contract 2.38.0 and stay hidden on an older core). The contract mirror in `contracts/` is now 2.38.0.
+
+### Added
+
+- **Post on X** on an approved item: opens X's compose page in a new tab with the first post filled in; for a thread it says to reply with the rest and lists them to copy. Then record the link as before.
+- Plan the day to post an item in review or approved (**Post it on**, a date, **Clear**). **Ready to post** goes by the planned day, the earliest first, and an item planned for today or earlier is marked **post today** (on the board, in the item and in What you need to do now). Files `content_plan` through `POST /admin/content/plan`.
+- Attach the picture you made to an item (PNG, JPEG or WebP; a bigger one is made smaller in the browser to fit 1.4 MB). It shows on the item, can be replaced, removed or downloaded for X, and the board marks items that have one. Files `content_image` through `POST /admin/content/image`; the proxy serves `GET /api/v1/content/{id}/image` only as one of those picture types. Pictures leave `requests.db` once root can no longer run their request.
+- **Out there** shows the likes, views and replies of a posted item on X, as the core reads them back.
+
 ## [0.21.2] - 2026-12-28
 
 yuki-core contract `^2.35.0` (unchanged).

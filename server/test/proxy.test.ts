@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.35.0');
+    expect(openapi.info.version).toBe('2.38.0');
     // The /api/v1/talk/ routes take only the talk app's own token, never the owner's.
     const gets = Object.entries(openapi.paths)
       .filter(([p, ops]) => 'get' in ops && !p.startsWith('/api/v1/talk/'))
@@ -399,6 +399,59 @@ describe('proxy forwarding', () => {
     expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toBe(
       'application/gzip',
     );
+  });
+
+  it("proxies a content item's picture as bytes, refuses another type and passes an older core's 404 through", async () => {
+    expect(matchProxyRoute('/api/v1/content/01JC_a-1/image')?.kind).toBe('image');
+    expect(matchProxyRoute('/api/v1/content/../image')).toBeNull();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+    h.setUpstream(() => new Response(png, { headers: { 'content-type': 'image/png' } }));
+    const got = await new Promise<{ headers: Record<string, unknown>; data: Buffer }>(
+      (resolve, reject) => {
+        httpRequest(
+          {
+            host: '127.0.0.1',
+            port: h.port,
+            path: '/api/v1/content/C1/image',
+            headers: { cookie },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => {
+              resolve({ headers: res.headers, data: Buffer.concat(chunks) });
+            });
+          },
+        )
+          .on('error', reject)
+          .end();
+      },
+    );
+    expect(got.headers['content-type']).toBe('image/png');
+    expect(got.headers['cache-control']).toBe('no-store');
+    expect(got.data.equals(png)).toBe(true);
+    expect((h.fetchCalls[0]!.init?.headers as Record<string, string>).accept).toContain(
+      'image/png',
+    );
+    h.setUpstream(
+      () => new Response('<script>alert(1)</script>', { headers: { 'content-type': 'text/html' } }),
+    );
+    const html = await req(h.port, 'GET', '/api/v1/content/C1/image', { headers: { cookie } });
+    expect(html.status).toBe(502);
+    expect(html.json().error.code).toBe('upstream_type');
+    h.setUpstream(
+      () =>
+        new Response(
+          JSON.stringify({ error: { code: 'not_found', message: 'no such endpoint' } }),
+          {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+    );
+    expect(
+      (await req(h.port, 'GET', '/api/v1/content/C1/image', { headers: { cookie } })).status,
+    ).toBe(404);
   });
 
   it("streams the mind export as a download and passes an older core's 404 through", async () => {

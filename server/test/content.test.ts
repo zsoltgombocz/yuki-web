@@ -7,7 +7,9 @@ import {
   contentApproveParamsSchema,
   contentDecideParamsSchema,
   contentEditParamsSchema,
+  contentImageParamsSchema,
   contentNewParamsSchema,
+  contentPlanParamsSchema,
   contentPublishParamsSchema,
 } from '../src/admin-contracts.js';
 import {
@@ -107,6 +109,20 @@ const ROUTES = [
     schema: contentPublishParamsSchema,
     detail: `${ITEM} x`,
   },
+  {
+    path: '/admin/content/plan',
+    action: 'content_plan',
+    body: { id: ITEM, day: '2026-12-30' },
+    schema: contentPlanParamsSchema,
+    detail: `${ITEM} 2026-12-30`,
+  },
+  {
+    path: '/admin/content/image',
+    action: 'content_image',
+    body: { id: ITEM, image: { mime: 'image/png', data: 'iVBORw0KGgoA' } },
+    schema: contentImageParamsSchema,
+    detail: `${ITEM} image/png 9 bytes`,
+  },
 ] as const;
 
 describe('content requests: access', () => {
@@ -205,6 +221,47 @@ describe('content requests: filing', () => {
     expect(JSON.parse(rows()[0]?.params ?? '')).toMatchObject({ baseVersionId: VERSION });
   });
 
+  it('accepts a picture of 1.4 MB, clears a plan with null and removes a picture with null', async () => {
+    const data = 'A'.repeat(1_866_668);
+    expect(
+      (await post('/admin/content/image', { id: ITEM, image: { mime: 'image/webp', data } }))
+        .status,
+    ).toBe(202);
+    writeResult(rows()[0]?.id ?? '', {
+      action: 'content_image',
+      status: 'applied',
+      code: 'ok',
+      message: 'picture attached',
+      finished_at: new Date(START).toISOString(),
+    });
+    expect((await post('/admin/content/plan', { id: 'other1', day: null })).status).toBe(202);
+    expect((await post('/admin/content/image', { id: 'other2', image: null })).status).toBe(202);
+    expect(h.deps.audit.list({ limit: 1 })[0]?.detail).toContain('other2 removed');
+  });
+
+  it('empties the pictures of requests root can no longer run before a new picture is filed', async () => {
+    const data = 'A'.repeat(1000);
+    expect(
+      (await post('/admin/content/image', { id: 'old1', image: { mime: 'image/png', data } }))
+        .status,
+    ).toBe(202);
+    h.clock.advance(26 * 60 * 60 * 1000);
+    auth = await createAccountAndLogin(h);
+    expect(
+      (await post('/admin/content/image', { id: 'new1', image: { mime: 'image/png', data } }))
+        .status,
+    ).toBe(202);
+    const byId = new Map(
+      rows().map((r) => [
+        (JSON.parse(r.params ?? '{}') as { id: string }).id,
+        JSON.parse(r.params ?? '{}') as { image: { data: string } },
+      ]),
+    );
+    expect(byId.get('old1')?.image.data).toBe('');
+    expect(byId.get('new1')?.image.data).toBe(data);
+    expect(contentImageParamsSchema.safeParse(byId.get('old1')).success).toBe(false);
+  });
+
   it('accepts a thread of 25 posts of 4000 characters (larger than the usual body limit)', async () => {
     const posts = Array.from({ length: 25 }, () => ({ text: 'é'.repeat(4000) }));
     const res = await post('/admin/content/edit', { id: ITEM, baseVersionId: VERSION, posts });
@@ -285,6 +342,19 @@ describe('content requests: filing', () => {
       '/admin/content/publish',
       'no approval',
       { id: ITEM, platform: 'x', url: 'https://x.com/someone/status/1' },
+    ],
+    ['/admin/content/plan', 'a day in another format', { id: ITEM, day: '30.12.2026' }],
+    ['/admin/content/plan', 'no day', { id: ITEM }],
+    ['/admin/content/image', 'a GIF', { id: ITEM, image: { mime: 'image/gif', data: 'R0lGODlh' } }],
+    [
+      '/admin/content/image',
+      'a data URL instead of base64',
+      { id: ITEM, image: { mime: 'image/png', data: 'data:image/png;base64,iVBORw0KGgo=' } },
+    ],
+    [
+      '/admin/content/image',
+      'a picture over 1.4 MB',
+      { id: ITEM, image: { mime: 'image/png', data: 'A'.repeat(1_866_672) } },
     ],
     ['/admin/content/decide', 'null', null],
     ['/admin/content/approve', 'an array', [ITEM, VERSION, HASH]],

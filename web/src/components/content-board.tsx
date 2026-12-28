@@ -12,6 +12,7 @@ import {
   filterOptions,
   groupContent,
   kindLabel,
+  latestMetrics,
   newContentBody,
   newContentProblem,
   sourceLabel,
@@ -24,7 +25,7 @@ import { createdSchema } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { reviewPhase } from '../lib/productions';
 import { useAdminRequest } from './admin-requests';
-import { ContentStatusBadge } from './content-item';
+import { ContentStatusBadge, MetricsLine, PlannedMark } from './content-item';
 import { Select } from './kit/controls';
 import { TableMessage } from './kit/data-table';
 import { RelTime } from './kit/rel-time';
@@ -95,10 +96,17 @@ export function ContentCard({
             </span>
           )}
           <span>from {sourceLabel(item.source.type)}</span>
+          {(item.image ?? null) !== null && (
+            <span className="y-badge" data-tone="quiet" title="A picture is attached">
+              picture
+            </span>
+          )}
+          <PlannedMark item={item} now={now} />
           <span className="ml-auto">
             <RelTime iso={item.updatedAt} now={now} />
           </span>
         </span>
+        {item.status === 'published' && <MetricsLine metrics={latestMetrics(item)} />}
       </button>
       {children !== undefined && children !== false && <div className="px-3 pb-3">{children}</div>}
     </li>

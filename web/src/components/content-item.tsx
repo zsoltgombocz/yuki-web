@@ -15,8 +15,19 @@ import {
   CONTENT_POST_MAX,
   CONTENT_URL_MAX,
   contentDetailQuery,
+  contentImagePath,
   contentKeys,
   copyText,
+  countText,
+  imageBody,
+  planBody,
+  planDayProblem,
+  plannedDayLabel,
+  postToday,
+  sizeText,
+  xIntentUrl,
+  type ContentSummary,
+  type PostMetrics,
   currentVersionOf,
   decideBody,
   draftFrom,
@@ -47,6 +58,8 @@ import {
   type ContentVersion,
 } from '../lib/content';
 import { isRouteUnsupported } from '../lib/core-support';
+import { fitImage } from '../lib/image-fit';
+import { useNow } from '../lib/shell-data';
 import { shortDateTime } from '../lib/mind';
 import { createdSchema } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
@@ -265,6 +278,12 @@ export function ReadyToPost({ detail }: { detail: ContentDetail }) {
   const text = copyText(version.posts);
   return (
     <div className="flex flex-col gap-2" aria-label="Ready to post">
+      <PostOnX
+        posts={version.posts}
+        item={detail.item}
+        replyTo={version.targetUrl}
+        showRest={false}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <CopyButton
           text={text}
@@ -292,6 +311,286 @@ export function ReadyToPost({ detail }: { detail: ContentDetail }) {
       )}
       {detail.allowed.includes('publish') && (
         <RecordUrlForm itemId={detail.item.id} approvalId={approval.id} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Post on X": X's compose page in a new tab with the first post filled in; for a thread, the
+ * rest to copy as replies to it; the attached picture to download and add on X. Then the link is
+ * recorded as before.
+ */
+export function PostOnX({
+  posts,
+  item,
+  showRest = true,
+  replyTo = null,
+}: {
+  posts: readonly { text: string }[];
+  /** The post a reply answers (its link). */
+  replyTo?: string | null;
+  item: Pick<ContentSummary, 'id' | 'image'>;
+  /** List the rest of a thread with copy buttons (off where they are copied post by post already). */
+  showRest?: boolean;
+}) {
+  const first = posts[0];
+  if (first === undefined) return null;
+  const image = item.image ?? null;
+  return (
+    <div className="flex flex-col gap-1.5" aria-label="Post on X">
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={xIntentUrl(first.text, replyTo)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="y-btn"
+          data-size="sm"
+          data-variant="primary"
+        >
+          Post on X
+        </a>
+        {image !== null && (
+          <a
+            href={contentImagePath(item.id)}
+            download={`picture-${item.id}.${image.mime === 'image/jpeg' ? 'jpg' : image.mime.replace('image/', '')}`}
+            className="y-btn"
+            data-size="sm"
+          >
+            Download the picture
+          </a>
+        )}
+      </div>
+      <p className="text-[12px] text-muted">
+        {posts.length > 1
+          ? `Opens X with post 1 filled in. Post it, then reply to it with posts 2 to ${String(posts.length)} (copy them below).`
+          : 'Opens X with the text filled in.'}
+        {image !== null && ' Add the picture on X before you post.'} Then record the link here.
+      </p>
+      {showRest && posts.length > 1 && (
+        <ol className="flex flex-col gap-1" aria-label="The rest of the thread">
+          {posts.slice(1).map((p, i) => (
+            <li key={i} className="flex items-start gap-2 rounded-lg border border-line px-3 py-2">
+              <p className="min-w-0 flex-1 text-[12.5px] break-words whitespace-pre-wrap">
+                {p.text}
+              </p>
+              <CopyButton text={p.text} label={`Copy post ${String(i + 2)}`} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** The public numbers of a post on X (likes, views, replies), or nothing before they are read. */
+export function MetricsLine({ metrics }: { metrics: PostMetrics | null | undefined }) {
+  if (metrics === undefined || metrics === null) return null;
+  if (metrics.status === 'gone')
+    return <span className="text-[12px] text-muted">not on X any more</span>;
+  return (
+    <span
+      className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted tabular-nums"
+      aria-label="Numbers on X"
+      title={`Read from X ${shortDateTime(metrics.fetchedAt)}`}
+    >
+      <span>
+        <span className="font-medium text-fg">{countText(metrics.likes)}</span> likes
+      </span>
+      {metrics.impressions !== null && (
+        <span>
+          <span className="font-medium text-fg">{countText(metrics.impressions)}</span> views
+        </span>
+      )}
+      <span>
+        <span className="font-medium text-fg">{countText(metrics.replies)}</span> replies
+      </span>
+    </span>
+  );
+}
+
+/** "post today" on an approved item planned for today or earlier; the planned day otherwise. */
+export function PlannedMark({
+  item,
+  now,
+}: {
+  item: Pick<ContentSummary, 'status' | 'plannedFor'>;
+  now: number;
+}) {
+  const day = item.plannedFor ?? null;
+  if (day === null) return null;
+  if (postToday(item, now))
+    return (
+      <span className="y-badge" data-tone="warn" title={`Planned for ${plannedDayLabel(day)}`}>
+        post today
+      </span>
+    );
+  return <span className="text-[12px] text-muted">planned {plannedDayLabel(day)}</span>;
+}
+
+/**
+ * The day the owner plans to post it (`content_plan`): a date, Save, and Clear. Only while the
+ * detail's `allowed` names `plan` (an older core never does).
+ */
+export function PlanForm({ item, canPlan }: { item: ContentSummary; canPlan: boolean }) {
+  const req = useContentRequest();
+  const inputId = useId();
+  const planned = item.plannedFor ?? null;
+  const [day, setDay] = useState(planned ?? '');
+  const problem = planDayProblem(day);
+  if (!canPlan && planned === null) return null;
+  return (
+    <form
+      className="flex flex-col gap-1.5"
+      aria-label="Plan the day"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (problem === null) req.send(CONTENT_PATHS.plan, planBody(item.id, day));
+      }}
+    >
+      <ContentRequestStatus req={req} />
+      <label htmlFor={inputId} className="text-[12.5px] font-medium">
+        Post it on
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id={inputId}
+          type="date"
+          value={day}
+          disabled={!canPlan}
+          onChange={(e) => {
+            setDay(e.target.value);
+          }}
+          className="y-control text-[13px]"
+        />
+        {canPlan && (
+          <button
+            type="submit"
+            className="y-btn"
+            data-size="sm"
+            data-variant="primary"
+            disabled={req.busy || problem !== null || day === planned}
+          >
+            {planned === null ? 'Plan' : 'Move'}
+          </button>
+        )}
+        {planned !== null && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            data-variant="ghost"
+            disabled={req.busy}
+            onClick={() => {
+              req.send(CONTENT_PATHS.plan, planBody(item.id, null), () => {
+                setDay('');
+              });
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <span className="text-[12px] text-muted">
+        Your own note: Ready to post goes by this day. It changes nothing for her.
+      </span>
+    </form>
+  );
+}
+
+/**
+ * The picture the owner made for the item (`content_image`): shown when there is one; a file
+ * picker (PNG, JPEG or WebP; a bigger one is made smaller to fit) and Remove while the detail's
+ * `allowed` names `image`.
+ */
+export function ItemPicture({ item, canAttach }: { item: ContentSummary; canAttach: boolean }) {
+  const req = useContentRequest();
+  const inputId = useId();
+  const [preparing, setPreparing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const image = item.image ?? null;
+  if (!canAttach && image === null) return null;
+  return (
+    <div className="flex flex-col gap-1.5" aria-label="Picture">
+      <ContentRequestStatus req={req} />
+      <span className="text-[12.5px] font-medium">Picture</span>
+      {image !== null ? (
+        <figure className="flex flex-col gap-1">
+          <img
+            key={image.sha256}
+            src={contentImagePath(item.id)}
+            alt={`The picture for ${item.title === '' ? 'this item' : item.title}`}
+            className="max-h-64 w-auto max-w-full self-start rounded-lg border border-line object-contain"
+            loading="lazy"
+          />
+          <figcaption className="text-[12px] text-muted">
+            {image.mime.replace('image/', '').toUpperCase()} · {sizeText(image.size)} · attached{' '}
+            <LocalTime iso={image.attachedAt} />
+          </figcaption>
+        </figure>
+      ) : (
+        <p className="text-[12px] text-muted">No picture attached.</p>
+      )}
+      {canAttach && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={inputId} className="y-btn" data-size="sm">
+            {image === null ? 'Attach a picture' : 'Replace the picture'}
+          </label>
+          <input
+            id={inputId}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={req.busy || preparing}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file === undefined) return;
+              setProblem(null);
+              setNote(null);
+              setPreparing(true);
+              fitImage(file)
+                .then((img) => {
+                  if (img.resized)
+                    setNote(
+                      `Made smaller to fit: ${sizeText(img.bytes)}. Post your own file on X.`,
+                    );
+                  req.send(
+                    CONTENT_PATHS.image,
+                    imageBody(item.id, { mime: img.mime, data: img.data }),
+                  );
+                })
+                .catch((err: unknown) => {
+                  setProblem(err instanceof Error ? err.message : 'The picture could not be read.');
+                })
+                .finally(() => {
+                  setPreparing(false);
+                });
+            }}
+          />
+          {image !== null && (
+            <button
+              type="button"
+              className="y-btn"
+              data-size="sm"
+              data-variant="ghost"
+              disabled={req.busy || preparing}
+              onClick={() => {
+                req.send(CONTENT_PATHS.image, imageBody(item.id, null));
+              }}
+            >
+              Remove
+            </button>
+          )}
+          {preparing && <span className="text-[12px] text-muted">Reading the picture…</span>}
+        </div>
+      )}
+      {note !== null && <span className="text-[12px] text-muted">{note}</span>}
+      {problem !== null && (
+        <span className="text-[12px] text-bad-fg" role="alert">
+          {problem}
+        </span>
       )}
     </div>
   );
@@ -382,6 +681,7 @@ function Publications({ items }: { items: readonly ContentPublication[] }) {
             <span className="text-[12px] text-muted">
               <LocalTime iso={p.at} />
             </span>
+            <MetricsLine metrics={p.metrics} />
           </li>
         ))}
       </ul>
@@ -943,6 +1243,7 @@ function VersionMeta({
 /** One item as rendered from its detail (the panel's body; tests render it directly). */
 export function ContentItemView({ detail }: { detail: ContentDetail }) {
   const { item } = detail;
+  const now = useNow(60_000);
   const [picked, setPicked] = useState<number | null>(null);
   const current = currentVersionOf(item, detail.versions);
   // A picked version that is gone (or none picked) shows the current one.
@@ -1002,8 +1303,25 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
 
       {item.status === 'approved' && (
         <section className="flex flex-col gap-2 rounded-lg border border-ok/40 p-3">
-          <h3 className="text-[13px] font-semibold">Ready to post</h3>
+          <h3 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+            Ready to post <PlannedMark item={item} now={now} />
+          </h3>
           <ReadyToPost detail={detail} />
+        </section>
+      )}
+
+      {(detail.allowed.includes('plan') ||
+        detail.allowed.includes('image') ||
+        (item.plannedFor ?? null) !== null ||
+        (item.image ?? null) !== null) && (
+        <section className="flex flex-col gap-3" aria-label="Posting">
+          <h3 className="text-[13px] font-semibold">Posting</h3>
+          <PlanForm
+            key={`plan-${item.plannedFor ?? ''}`}
+            item={item}
+            canPlan={detail.allowed.includes('plan')}
+          />
+          <ItemPicture item={item} canAttach={detail.allowed.includes('image')} />
         </section>
       )}
 

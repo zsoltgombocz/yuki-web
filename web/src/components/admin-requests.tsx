@@ -59,6 +59,8 @@ const ACTION_LABEL: Record<string, string> = {
   content_approve: 'Content approved',
   content_edit: 'Content edited',
   content_publish: 'Post recorded',
+  content_plan: 'Posting day planned',
+  content_image: 'Picture attached',
   mind_transition: 'Node moved',
   capability_decide: 'Capability decided',
   ask_answer: 'Ask answered',

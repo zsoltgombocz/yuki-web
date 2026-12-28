@@ -20,11 +20,15 @@ import type { AdminRequest } from './persona';
 
 /** The release that brought content. */
 export const CONTENT_MIN_CORE = 'yuki-core with contract 2.34.0';
+/** The release that brought the planned day and the picture of an item. */
+export const CONTENT_DESK_MIN_CORE = 'yuki-core with contract 2.38.0';
 
 /** The API paths. */
 export const CONTENT_API_PATH = '/api/v1/content';
 export const contentApiPath = (id: string): string =>
   `${CONTENT_API_PATH}/${encodeURIComponent(id)}`;
+/** The picture the owner attached to an item (contract 2.38.0; 404 without one). */
+export const contentImagePath = (id: string): string => `${contentApiPath(id)}/image`;
 
 /** How many items the board reads at once (the core caps its own list). */
 export const CONTENT_LIST_LIMIT = 200;
@@ -36,6 +40,8 @@ export const CONTENT_PATHS = {
   approve: '/admin/content/approve',
   edit: '/admin/content/edit',
   publish: '/admin/content/publish',
+  plan: '/admin/content/plan',
+  image: '/admin/content/image',
 } as const;
 
 /** Limits the web checks before sending (root checks them again). */
@@ -77,9 +83,32 @@ export const CONTENT_MOVES = [
   'edit',
   'withdraw',
   'publish',
+  'plan',
+  'image',
 ] as const;
 
-const publicationSchema = z.object({ platform: z.string(), url: z.string(), at: z.string() });
+/**
+ * The public numbers of a post, read back from X by the core (contract 2.36.0): audience data for
+ * the owner. Absent or null while not read (or with X off).
+ */
+export const postMetricsSchema = z.object({
+  status: z.string(),
+  impressions: z.number().nullable(),
+  likes: z.number(),
+  reposts: z.number(),
+  replies: z.number(),
+  quotes: z.number(),
+  bookmarks: z.number().nullable().optional(),
+  fetchedAt: z.string(),
+});
+export type PostMetrics = z.infer<typeof postMetricsSchema>;
+
+const publicationSchema = z.object({
+  platform: z.string(),
+  url: z.string(),
+  at: z.string(),
+  metrics: postMetricsSchema.nullable().optional(),
+});
 export type ContentPublication = z.infer<typeof publicationSchema>;
 
 /** One content item as a list row. */
@@ -98,6 +127,13 @@ export const contentSummarySchema = z.object({
   costUsd: z.number(),
   productionId: z.string().nullable(),
   publications: z.array(publicationSchema),
+  /** The local day the owner plans to post it (contract 2.38.0; absent from an older core). */
+  plannedFor: z.string().nullable().optional(),
+  /** The picture the owner attached (contract 2.38.0; absent from an older core). */
+  image: z
+    .object({ mime: z.string(), size: z.number(), sha256: z.string(), attachedAt: z.string() })
+    .nullable()
+    .optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -375,10 +411,116 @@ export function groupContent(
       .filter((i) => contentGroupOf(i.status) === g.key)
       .sort(
         (a, b) =>
+          // Ready to post goes by the planned day: the earliest first, unplanned ones after.
+          (g.key === 'approved' ? byPlannedDay(a, b) : 0) ||
           Number(b.attention) - Number(a.attention) ||
           Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
       ),
   }));
+}
+
+/** Planned items first, the earliest day first; 0 when both are unplanned or the same day. */
+export function byPlannedDay(
+  a: Pick<ContentSummary, 'plannedFor'>,
+  b: Pick<ContentSummary, 'plannedFor'>,
+): number {
+  const x = a.plannedFor ?? null;
+  const y = b.plannedFor ?? null;
+  if (x === y) return 0;
+  if (x === null) return 1;
+  if (y === null) return -1;
+  return x < y ? -1 : 1;
+}
+
+/** The local day (`YYYY-MM-DD`, the browser's time zone) of a time. */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Whether an approved item is planned for today or a day already past: post it today. */
+export function postToday(
+  item: Pick<ContentSummary, 'status' | 'plannedFor'>,
+  now: number,
+): boolean {
+  const day = item.plannedFor ?? null;
+  return item.status === 'approved' && day !== null && day <= localDay(now);
+}
+
+/** A planned day as people read it (`Wed 30 Dec`), in the browser's locale; the day itself if unreadable. */
+export function plannedDayLabel(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (m === null) return day;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(d.getTime())) return day;
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** Why a day cannot be planned, or null when it can (a real calendar day `YYYY-MM-DD`). */
+export function planDayProblem(day: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.trim());
+  if (m === null) return 'Pick a day.';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (d.toISOString().slice(0, 10) !== day.trim()) return 'That day does not exist.';
+  return null;
+}
+
+/** The params of `content_plan`: a day, or null to clear it. */
+export function planBody(id: string, day: string | null): { id: string; day: string | null } {
+  return { id, day: day === null ? null : day.trim() };
+}
+
+/** The picture types an item takes. */
+export const CONTENT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type ContentImageType = (typeof CONTENT_IMAGE_TYPES)[number];
+/** The largest picture in bytes (it goes base64 in one request). */
+export const CONTENT_IMAGE_MAX_BYTES = 1_400_000;
+
+/** Why a file cannot be attached as it is, or null (a bigger picture is made smaller first). */
+export function imageTypeProblem(type: string): string | null {
+  return (CONTENT_IMAGE_TYPES as readonly string[]).includes(type)
+    ? null
+    : 'Only a PNG, JPEG or WebP picture can be attached.';
+}
+
+/** The params of `content_image`: the picture as base64, or null to remove it. */
+export function imageBody(
+  id: string,
+  image: { mime: ContentImageType; data: string } | null,
+): { id: string; image: { mime: ContentImageType; data: string } | null } {
+  return { id, image };
+}
+
+/** A size in bytes as people read it (`820 KB`, `1.3 MB`). */
+export function sizeText(bytes: number): string {
+  if (bytes < 1000) return `${String(bytes)} B`;
+  if (bytes < 1_000_000) return `${String(Math.round(bytes / 1000))} KB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/**
+ * X's page for a new post with the text filled in (the owner presses Post there); for a reply,
+ * the post it answers when its link names one.
+ */
+export function xIntentUrl(text: string, replyTo?: string | null): string {
+  const id =
+    replyTo === undefined || replyTo === null ? null : /\/status\/(\d{1,25})/.exec(replyTo);
+  return `https://x.com/intent/post?text=${encodeURIComponent(text)}${id?.[1] === undefined ? '' : `&in_reply_to=${id[1]}`}`;
+}
+
+/** The newest numbers of an item's posts on X: the first publication that has them, or null. */
+export function latestMetrics(item: Pick<ContentSummary, 'publications'>): PostMetrics | null {
+  for (const p of item.publications)
+    if (p.metrics !== undefined && p.metrics !== null) return p.metrics;
+  return null;
+}
+
+/** A count as people read it (`1.2k`, `3.4M`). */
+export function countText(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
 /** What a thread's posts are joined with when copied or compared: a line the owner can see. */
@@ -655,6 +797,7 @@ export function doNowItems(items: readonly ContentSummary[]): ContentSummary[] {
     .sort(
       (x, y) =>
         DO_NOW_ORDER[x.a] - DO_NOW_ORDER[y.a] ||
+        (x.a === 'record' ? byPlannedDay(x.i, y.i) : 0) ||
         Date.parse(y.i.updatedAt) - Date.parse(x.i.updatedAt),
     )
     .map((x) => x.i);
@@ -667,7 +810,7 @@ export const STATE_HINTS: Readonly<Record<string, string>> = {
   checking: 'the core is checking it, nothing to do',
   revising: 'she is changing it after your note, nothing to do',
   review: 'read the text and approve it, or ask for changes',
-  approved: 'post it yourself, then record the link',
+  approved: 'post it on X, then record the link',
   published: 'posted, nothing to do',
   deferred: 'set aside',
   rejected: 'rejected',

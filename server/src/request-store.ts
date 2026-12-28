@@ -34,6 +34,12 @@ export interface RequestStore {
   /** The newest requests of one action, newest first. */
   listByAction(action: AdminAction, limit: number): StoredRequest[];
   get(id: string): StoredRequest | null;
+  /**
+   * Empties the picture of every `content_image` request older than `maxAgeMs` (root refuses
+   * requests older than a day as expired anyway), so pictures do not pile up in `requests.db`;
+   * an emptied picture no longer passes the params check either. Returns how many were emptied.
+   */
+  dropOldImages(maxAgeMs: number): number;
   close(): void;
 }
 
@@ -138,6 +144,17 @@ export function createRequestStore(deps: RequestStoreDeps): RequestStore {
     get(id) {
       const row: unknown = db.prepare('SELECT * FROM requests WHERE id = ?').get(id);
       return row === undefined ? null : toStored(row);
+    },
+    dropOldImages(maxAgeMs) {
+      const cutoff = new Date(clock.now() - maxAgeMs).toISOString();
+      return db
+        .prepare(
+          `UPDATE requests SET params = json_set(params, '$.image.data', '')
+           WHERE action = 'content_image' AND created_at < ?
+             AND json_valid(params) AND json_type(params, '$.image.data') = 'text'
+             AND json_extract(params, '$.image.data') <> ''`,
+        )
+        .run(cutoff).changes;
     },
     close() {
       db.close();

@@ -13,6 +13,8 @@ import {
   contentEditParamsSchema,
   contentNewParamsSchema,
   contentPublishParamsSchema,
+  contentPlanParamsSchema,
+  contentImageParamsSchema,
   doctorRunParamsSchema,
   ideaDecideParamsSchema,
   influenceLabelParamsSchema,
@@ -122,6 +124,12 @@ const CONTENT_BUSY_MAX_AGE_MS = 15 * 60 * 1000;
 
 /** The largest body of a content request (an edit carries a whole thread). */
 const CONTENT_MAX_BODY_BYTES = 512 * 1024;
+
+/** How long a picture request keeps its picture (root expires requests after a day). */
+const IMAGE_REQUEST_KEEP_MS = 25 * 60 * 60 * 1000;
+
+/** The largest body of a picture request (about 1.4 MB of picture as base64, and the id). */
+const CONTENT_IMAGE_MAX_BODY_BYTES = 1_900_000;
 
 /** The content endpoints' answer when the admin directory is not configured. */
 export const CONTENT_NOT_CONFIGURED_MESSAGE =
@@ -1200,6 +1208,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     'content_approve',
     'content_edit',
     'content_publish',
+    'content_plan',
+    'content_image',
   ] as const satisfies readonly AdminAction[];
 
   /** Whether a request of this action whose params match is still waiting for root. */
@@ -1241,15 +1251,19 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     action: AdminAction;
     usage: string;
     parse: (body: unknown) => { params: unknown; id: string; detail: string } | null;
+    /** The largest body (default {@link CONTENT_MAX_BODY_BYTES}). */
+    maxBytes?: number;
   }
   const contentRoute = <T extends { id: string }>(
     action: AdminAction,
     schema: z.ZodType<T>,
     usage: string,
     detail: (p: T) => string,
+    maxBytes?: number,
   ): ContentRoute => ({
     action,
     usage,
+    ...(maxBytes !== undefined ? { maxBytes } : {}),
     parse: (body) => {
       const r = schema.safeParse(body);
       return r.success ? { params: r.data, id: r.data.id, detail: detail(r.data) } : null;
@@ -1294,10 +1308,33 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         (p) => `${p.id} ${p.platform}`,
       ),
     ],
+    [
+      'POST /admin/content/plan',
+      contentRoute(
+        'content_plan',
+        contentPlanParamsSchema,
+        'Planning takes exactly { id, day } with day a local day YYYY-MM-DD, or null to clear it.',
+        (p) => `${p.id} ${p.day ?? 'cleared'}`,
+      ),
+    ],
+    [
+      'POST /admin/content/image',
+      contentRoute(
+        'content_image',
+        contentImageParamsSchema,
+        'A picture takes exactly { id, image: { mime: image/png | image/jpeg | image/webp, data } } with the picture as base64 (at most 1.4 MB), or { id, image: null } to remove it.',
+        // The picture stays out of the audit line; its type and size go in.
+        (p) =>
+          p.image === null
+            ? `${p.id} removed`
+            : `${p.id} ${p.image.mime} ${String(Math.floor((p.image.data.length * 3) / 4))} bytes`,
+        CONTENT_IMAGE_MAX_BODY_BYTES,
+      ),
+    ],
   ]);
 
   /**
-   * `POST /admin/content/new|decide|approve|edit|publish`: the owner's content requests. None
+   * `POST /admin/content/new|decide|approve|edit|publish|plan|image`: the owner's content requests. None
    * needs a step-up: nothing is published by her (the owner posts the approved text by hand and
    * records the URL), an approval only declassifies the exact version the owner read, and every
    * change is a new version or event; the session, CSRF token and same-origin checks still apply.
@@ -1317,7 +1354,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       sendError(res, 503, 'admin_not_configured', CONTENT_NOT_CONFIGURED_MESSAGE);
       return true;
     }
-    const body = await readJsonBody(req, z.unknown(), CONTENT_MAX_BODY_BYTES);
+    const body = await readJsonBody(req, z.unknown(), spec?.maxBytes ?? CONTENT_MAX_BODY_BYTES);
     if (!body.ok) {
       sendError(res, body.error.status, 'bad_request', body.error.message);
       return true;
@@ -1366,6 +1403,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
       );
       return true;
     }
+    // Pictures of requests root can no longer run leave requests.db before a new one comes in.
+    if (spec.action === 'content_image') requests.dropOldImages(IMAGE_REQUEST_KEEP_MS);
     insertRequest(res, meta, spec.action, parsed.params, parsed.detail);
     return true;
   };
@@ -2072,6 +2111,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/content/approve' ||
         p === '/admin/content/edit' ||
         p === '/admin/content/publish' ||
+        p === '/admin/content/plan' ||
+        p === '/admin/content/image' ||
         p === '/admin/mind/revert' ||
         p === '/admin/mind/transition' ||
         p === '/admin/capabilities/decide' ||
