@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-28
+
+yuki-core contract `^2.35.0` (unchanged).
+
 ### Added
 
 - **Open the item itself**: every link to a node of her mind opens that node in a drawer beside the list that holds it (`/mind/commitments?node=<id>`, `/mind/curiosities?node=<id>`, `/mind/capabilities?node=<id>`; types without a list open in the graph on Explore). The drawer shows what it is, the moves its status allows, what it holds up or waits for, and under **Details** its id, changes and runs with a link into the graph for every change and Undo. Its card is marked and scrolled into view; the back button closes the drawer. **Needs you** cards, the People page, Mind › Now, Decisions, mind chips and content links all open the node this way.
@@ -662,7 +666,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.2...v0.20.0
 [0.19.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.0...v0.19.1
