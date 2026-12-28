@@ -35,6 +35,7 @@ import {
   mixColor,
   modelFromGraph,
   NO_FILTERS,
+  isLiveNode,
   parseColor,
   nodeDecor,
   nodeMatches,
@@ -470,6 +471,19 @@ describe('filters, compartments and looks', () => {
     visibility: { kind: 'private', audience: [MORGAN, TAYLOR] },
   });
   const people = new Map([[MORGAN, 'Morgan']]);
+
+  it('shows only what is live unless finished nodes are asked for', () => {
+    const dropped = node({ id: 'n3', status: 'dropped' });
+    const answered = node({ id: 'n4', status: 'answered' });
+    const unknown = node({ id: 'n5', status: 'something_new' });
+    expect(nodeMatches(pub, NO_FILTERS, now)).toBe(true);
+    expect(nodeMatches(dropped, NO_FILTERS, now)).toBe(false);
+    expect(nodeMatches(answered, NO_FILTERS, now)).toBe(false);
+    expect(nodeMatches(unknown, NO_FILTERS, now)).toBe(true);
+    expect(nodeMatches(dropped, { ...NO_FILTERS, showFinished: true }, now)).toBe(true);
+    expect(isLiveNode({ status: 'needs_person' })).toBe(true);
+    expect(isLiveNode({ status: 'fulfilled' })).toBe(false);
+  });
 
   it('filters by type, compartment, touch time and title', () => {
     expect(nodeMatches(pub, NO_FILTERS, now)).toBe(true);

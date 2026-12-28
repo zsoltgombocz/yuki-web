@@ -587,6 +587,8 @@ export interface MindFilters {
   touchedWithin: TouchedWithin;
   /** Matched against titles, case-insensitively. */
   search: string;
+  /** Also show what is over (finished, answered, dropped, archived); by default only what is live. */
+  showFinished: boolean;
 }
 
 /** No filter at all. */
@@ -595,7 +597,52 @@ export const NO_FILTERS: MindFilters = {
   compartment: { kind: 'all' },
   touchedWithin: 'any',
   search: '',
+  showFinished: false,
 };
+
+/**
+ * Statuses of a node that is over: the core's done and closed phases of every type, the
+ * finished statuses of types without a lifecycle table, and the owner's archive. The graph
+ * carries no phase, so the status decides; an unknown status counts as live.
+ */
+const FINISHED_STATUSES = new Set([
+  // done
+  'answered',
+  'delivered',
+  'ended',
+  'fulfilled',
+  'recorded',
+  // closed
+  'acknowledged',
+  'closed',
+  'dropped',
+  'expired',
+  'merged',
+  'no_audience',
+  'resolved',
+  'seen',
+  'superseded',
+  'wontfix',
+  // finished without a table
+  'done',
+  'finished',
+  'abandoned',
+  'retired',
+  'faded',
+  'posted',
+  'published',
+  'rejected',
+  'withdrawn',
+  'failed',
+  // the owner's archive
+  'archived',
+  'deleted',
+]);
+
+/** Whether a node is still live in her mind (not finished, answered, dropped or archived). */
+export function isLiveNode(n: Pick<MindNode, 'status'>): boolean {
+  return !FINISHED_STATUSES.has(n.status);
+}
 
 /** Whether a label belongs to a compartment. */
 export function inCompartment(v: Visibility, c: Compartment): boolean {
@@ -606,6 +653,7 @@ export function inCompartment(v: Visibility, c: Compartment): boolean {
 
 /** Whether a node passes the filters at `now`. */
 export function nodeMatches(n: MindNode, f: MindFilters, now: number): boolean {
+  if (!f.showFinished && !isLiveNode(n)) return false;
   if (f.types.length > 0 && !f.types.includes(n.type)) return false;
   if (!inCompartment(n.visibility, f.compartment)) return false;
   if (f.touchedWithin !== 'any' && now - ms(n.lastTouchedAt) > WITHIN_MS[f.touchedWithin])

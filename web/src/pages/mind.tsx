@@ -49,6 +49,7 @@ import {
   mindKeys,
   mindNodeDetailSchema,
   NO_FILTERS,
+  isLiveNode,
   replayTicks,
   REPLAY_EVENT_CAP,
   shortDate,
@@ -480,9 +481,10 @@ export function MindPage() {
     const m = new Map<string, number>();
     const shown = replay !== null ? replay.replay.model : (paused ?? snap.model);
     if (shown !== null)
-      for (const n of shown.nodes.values()) m.set(n.type, (m.get(n.type) ?? 0) + 1);
+      for (const n of shown.nodes.values())
+        if (filters.showFinished || isLiveNode(n)) m.set(n.type, (m.get(n.type) ?? 0) + 1);
     return m;
-  }, [snap, replay, paused]);
+  }, [snap, replay, paused, filters.showFinished]);
   const compartments = useMemo(
     () =>
       snap.model === null ? [] : compartmentOptions(snap.model.nodes.values(), snap.model.people),
@@ -620,6 +622,16 @@ export function MindPage() {
                   className="y-control y-search w-60"
                 />
                 <kbd className="y-kbd absolute right-2">/</kbd>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={filters.showFinished}
+                  onChange={(e) => {
+                    setFilters((f) => ({ ...f, showFinished: e.target.checked }));
+                  }}
+                />
+                Show finished and dropped
               </label>
             </>
           )}
