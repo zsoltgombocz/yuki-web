@@ -179,19 +179,19 @@ export function MindCapabilitiesPage() {
       ) : q.isError ? (
         <MonitorError error={q.error} what="Capabilities" onRetry={() => void q.refetch()} />
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-          <section aria-label="Capabilities">
+        <div className="flex flex-wrap items-start gap-4">
+          <section aria-label="Capabilities" className="min-w-0 flex-[999_1_32rem]">
             {q.data.items.length === 0 ? (
               <p className="text-[13px] text-muted">No capability is installed.</p>
             ) : (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
                 {sortCapabilities(q.data.items).map((c) => (
                   <CapabilityCard key={c.id} c={c} now={now} />
                 ))}
               </ul>
             )}
           </section>
-          <section aria-label="Gaps" className="flex flex-col gap-2">
+          <section aria-label="Gaps" className="flex min-w-0 flex-[1_1_18rem] flex-col gap-2">
             <h2 className="text-[13px] font-semibold">
               Gaps <span className="font-normal text-muted tabular-nums">{q.data.gaps.length}</span>
             </h2>
