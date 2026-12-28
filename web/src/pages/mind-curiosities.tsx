@@ -112,7 +112,7 @@ export function MindCuriositiesPage() {
             onChange={setFilter}
             shown={view.matching.length}
           />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
             {CURIOSITY_GROUPS.map((g) => (
               <section key={g.key} aria-label={g.label} className="flex min-w-0 flex-col gap-2">
                 <h2 className="text-[13px] font-semibold">

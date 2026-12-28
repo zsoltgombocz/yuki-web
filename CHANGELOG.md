@@ -7,6 +7,14 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-28
+
+yuki-core contract `^2.35.0` (unchanged).
+
+### Fixed
+
+- With an item open in the side drawer, the Commitments board, the Curiosities lists and their older items no longer squeeze into columns one letter wide: the columns now follow the width left beside the drawer.
+
 ## [0.21.0] - 2026-12-28
 
 yuki-core contract `^2.35.0` (unchanged).
@@ -666,7 +674,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.2...v0.20.0
 [0.19.2]: https://github.com/zsoltgombocz/yuki-web/compare/v0.19.1...v0.19.2

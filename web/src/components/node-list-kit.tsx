@@ -152,7 +152,7 @@ export function ClosedNodes<T extends MindNodeItem>({
         {title} <span className="font-normal text-muted tabular-nums">{items.length}</span>
       </summary>
       {open && (
-        <ul className="grid gap-2 border-t border-line p-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-2 border-t border-line p-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
           {items.map(render)}
         </ul>
       )}

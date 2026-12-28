@@ -117,7 +117,10 @@ export function MindCommitmentsPage() {
               look.
             </p>
           )}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5" aria-label="Commitments board">
+          <div
+            className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
+            aria-label="Commitments board"
+          >
             {COMMITMENT_COLUMNS.map((c) => (
               <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2">
                 <h2 className="text-[13px] font-semibold">
@@ -147,7 +150,10 @@ export function MindCommitmentsPage() {
           onRetry={() => void situations.refetch()}
         />
       ) : groups !== null ? (
-        <div className="grid gap-3 md:grid-cols-3" aria-label="Situations">
+        <div
+          className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
+          aria-label="Situations"
+        >
           {SITUATION_GROUPS.map((g) => (
             <section key={g.key} aria-label={g.label} className="flex min-w-0 flex-col gap-2">
               <h3 className="text-[13px] font-semibold">
