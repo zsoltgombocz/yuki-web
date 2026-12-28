@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { nodeHref } from '../../lib/node-links';
 import { kindInfo, laneLabel, shortId } from '../../lib/runs';
 import { TYPE_STYLE_CLASS } from './node-colors';
 import { KindIcon } from './kind-icon';
@@ -165,11 +166,11 @@ export function LaneChip({ lane, laneName }: { lane: string | null; laneName: st
   );
 }
 
-/** A mind node: its type's colour dot and title. Opens the Mind page (with the node selected). */
+/** A mind node: its type's colour dot and title. Opens the node (its Mind page with its drawer). */
 export function NodeChip({ title, type, id }: { title: string; type: string; id?: string }) {
   return (
     <ChipBody
-      to={id !== undefined ? `/mind/explore?node=${encodeURIComponent(id)}` : '/mind/explore'}
+      to={id !== undefined ? nodeHref(id, type) : '/mind/explore'}
       title={title}
       label={`Mind ${type}: ${title}`}
     >

@@ -24,8 +24,7 @@ import { createdSchema } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { reviewPhase } from '../lib/productions';
 import { useAdminRequest } from './admin-requests';
-import { ContentStatusBadge, ReadyToPostLoader } from './content-item';
-import { costText } from './kit/cost';
+import { ContentStatusBadge } from './content-item';
 import { Select } from './kit/controls';
 import { TableMessage } from './kit/data-table';
 import { RelTime } from './kit/rel-time';
@@ -96,10 +95,6 @@ export function ContentCard({
             </span>
           )}
           <span>from {sourceLabel(item.source.type)}</span>
-          {item.currentVersion !== null && (
-            <span className="tabular-nums">v{String(item.currentVersion)}</span>
-          )}
-          <span className="tabular-nums">{costText(item.costUsd)}</span>
           <span className="ml-auto">
             <RelTime iso={item.updatedAt} now={now} />
           </span>
@@ -190,7 +185,7 @@ export function ContentBoard({
         <TableMessage
           icon="empty"
           title="No content yet"
-          text="Her post and thread ideas show up here, and so does anything you start with New item. She drafts it, the core checks it, and it waits for you: nothing is posted by her."
+          text="Her ideas and anything you start with New item show up here. Nothing is posted by her."
         />
       </section>
     );
@@ -213,9 +208,7 @@ export function ContentBoard({
                     now={now}
                     selected={selectedId === i.id}
                     onOpen={onOpen}
-                  >
-                    {g.key === 'approved' && <ReadyToPostLoader id={i.id} />}
-                  </ContentCard>
+                  />
                 ))}
               </ul>
             )}
@@ -342,10 +335,7 @@ export function NewContentForm() {
             if (problem === null) send.mutate({ kind, title, pitch });
           }}
         >
-          <p className="text-[12.5px] text-muted">
-            A post, thread or reply for X on your own topic. She drafts it, the core checks it, and
-            it waits here for your approval; you post it yourself.
-          </p>
+          <p className="text-[12.5px] text-muted">Your topic: she drafts it, you approve it.</p>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
             <span className="font-medium">Kind</span>
             <Select

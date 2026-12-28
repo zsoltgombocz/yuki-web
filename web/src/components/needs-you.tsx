@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { contentListQuery } from '../lib/content';
 import { attentionSchema, mind2Keys } from '../lib/mind2';
-import { ANSWER_MAX, answerProblem, askAnswerBody, MONITOR_PATHS } from '../lib/monitor-actions';
 import { needsYouItems, serverNeedsYouItems, type NeedsYouItem } from '../lib/needs-you';
-import { MonitorRequestStatus, useMonitorRequest } from './monitor-kit';
+import { AskActions, EndNodeButton } from './ask-actions';
 import { useStatus } from '../lib/persona-name';
 import {
   useBackupStatus,
@@ -52,43 +51,12 @@ export function useNeedsYou(): NeedsYouItem[] {
   return serverNeedsYouItems(attention.data, client.find((i) => i.key === 'offline') ?? null);
 }
 
-/** Answer one of her asks in place (`ask_answer`). */
-export function AskAnswerForm({ askId }: { askId: string }) {
-  const req = useMonitorRequest();
-  const [text, setText] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <form
-      className="mt-2 flex flex-col gap-1.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const p = answerProblem(text);
-        setProblem(p);
-        if (p === null) req.send(MONITOR_PATHS.answer, askAnswerBody(askId, text));
-      }}
-    >
-      <textarea
-        className="y-control min-h-16 w-full"
-        aria-label="Your answer"
-        placeholder="Your answer…"
-        maxLength={ANSWER_MAX}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-        }}
-      />
-      {problem !== null && <p className="text-[12px] text-bad-fg">{problem}</p>}
-      <div>
-        <button type="submit" className="y-btn" data-size="sm" disabled={req.busy}>
-          Send answer
-        </button>
-      </div>
-      <MonitorRequestStatus req={req} />
-    </form>
-  );
-}
+export { AskAnswerForm } from './ask-actions';
 
-/** A list of attention items, each with its cause and a link to where it is decided. */
+/**
+ * A list of attention items, each with its cause, the quick actions it allows (answer or drop a
+ * question, end a stale promise) and a link that opens the item itself.
+ */
 export function AttentionList({
   items,
   onNavigate,
@@ -111,8 +79,11 @@ export function AttentionList({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold">{i.title}</div>
-            <div className="mt-0.5 text-[12px] break-words text-muted">{i.detail}</div>
-            {i.askId !== undefined && <AskAnswerForm askId={i.askId} />}
+            {i.detail !== '' && (
+              <div className="mt-0.5 text-[12px] break-words text-muted">{i.detail}</div>
+            )}
+            {i.askId !== undefined && <AskActions askId={i.askId} />}
+            {i.endNodeId !== undefined && <EndNodeButton nodeId={i.endNodeId} />}
           </div>
           <Link
             to={i.to}

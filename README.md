@@ -147,10 +147,13 @@ available update, and a folded section shows a dot when one of its pages has a b
 the theme and **Log out** are in the user menu at the foot of the sidebar.
 
 **Needs you** in the top bar opens a drawer with everything that waits for you, worst first, each
-with a link to where it is decided. With contract 2.35.0 the list comes from the core
-(`GET /attention`): her asks to you (answered right in the drawer), capability requests and gaps,
-content in review, stale commitments, merges, persona proposals, budget and backup alerts,
-updates and analysis warnings. On an older core it is computed in the browser: the daemon offline, the budget, a failed backup, unbalanced
+with a link that opens that item itself (a question, commitment or capability opens on its Mind
+page with its drawer: `/mind/curiosities?node=<id>`, and so on). With contract 2.35.0 the list
+comes from the core (`GET /attention`): her asks to you (**Answer** opens a box right in the
+drawer; **Not needed** drops the question after one short confirm, and when it holds up a promise
+offers to drop both or to drop the question and reopen the promise), capability requests and
+gaps, content in review, stale commitments (**Not needed** drops or closes it, as its status
+allows), merges, persona proposals, budget and backup alerts, updates and analysis warnings. On an older core it is computed in the browser: the daemon offline, the budget, a failed backup, unbalanced
 heartbeats, stale promises, content items waiting for your review, memory merges proposed, and an
 available update. Its badge counts them in the colour of the worst one. A thin alert strip appears
 under the top bar only when something is wrong (daemon offline, budget exceeded, backup failed,
@@ -502,6 +505,14 @@ results** (grounded or not, parked, needs you, results with their audience), **C
 reason, cost) and **Explore** (`/mind/explore`, the page described below). Moves on nodes are
 `mind_transition` requests filed for root, like every admin request.
 
+A node's title opens it in a drawer beside its list (`?node=<id>`, so the link can be shared and
+the back button closes it): what it is, the moves its status allows (a question of hers: Answer
+and Not needed), what it holds up or waits for, and under **Details** its id, created time,
+changes and runs, with a link into the graph for every change and Undo. Curiosities & results
+also lists her open questions to you under Needs you. Commitments and Curiosities & results have
+a search and a status filter; each group shows what changed in the last week (and anything stale
+or waiting for you), the rest behind **Show N older**, and closed items are folded at the end.
+
 The Explore page shows her mind from the core's read-only mind API (contract 2.12.0, yuki-core
 0.10.0): curiosities, opinions, projects, habits, sparks and notes, every compartment, each item
 labelled public or private to the people it belongs to.
@@ -594,20 +605,26 @@ core checks each one (content filters, a guard against private details, the leng
 it waits for you. Nothing is posted by her: you approve the exact text, post it yourself and
 record the link.
 
-- **Board**: three lanes on top, **Waiting for you** (in review), **Ready to post** (approved:
-  copy the text, a thread joined with `---` lines or post by post, the image to render, and the
-  field for the link of your post) and **Out there** (posted, with links). **Ideas**, **In
+- **What you need to do now**, at the top: only the items that need you, each with one primary
+  button: an item in review shows its current text and **Approve this text** (exactly that
+  version and hash; a private or too long version says why and offers **Review** instead), an
+  approved one **I posted it, here is the link** (the field for the link) beside **Copy the text**,
+  an idea waiting for you **Draft it**, anything else **Open**. One line under it says what is in
+  the works and needs nothing from you ("1 checking: the core is checking it, nothing to do").
+- **Board**: three lanes, **Waiting for you** (in review), **Ready to post** (approved) and **Out
+  there** (posted, with links). **Ideas**, **In
   progress** (drafting, checking, revising) and **Deferred, rejected, failed** are folded below.
   Each count comes from the core's count per status; items that need you are marked "new" and
   come first. Filters for kind and source (where the idea came from) show "n of total" while set.
   An item opens in a drawer (its own URL: `?content=`).
 - **New item**: a kind (post, thread or reply), a title (at most 120 characters) and what it should
   be about (at most 600), filed as `content_new` through `POST /admin/content/new`; she drafts it.
-- **Item**: the pitch, where it came from with a link into the Mind page, the nodes it links to,
-  its cost and history; a video item links to its production. The versions (hers or yours) with a
-  picker, **Changes since vN** (a diff against the version before), the check badges (filter hits
-  by category, a warning when a check could not run, private details, length) and a live counter
-  of characters per post against X's 280.
+- **Item**: the pitch, where it came from with a link into the Mind page, the text with the check
+  badges (filter hits by category, a warning when a check could not run, private details, length)
+  and a live counter of characters per post against X's 280, then your moves; a video item links
+  to its production. Folded under **Details**: the versions (hers or yours) with a picker, who
+  wrote each and its run, **Changes since vN** (a diff against the version before) and the hash an
+  approval binds, the cost, the nodes it links to and its history.
 - **Moves**, as the item allows them: **Accept** and **Defer** (an idea), **Approve** (sends
   exactly the displayed version's id and hash; only the current version, and not while a post is
   too long; a version written from private context warns that approving makes the text public),

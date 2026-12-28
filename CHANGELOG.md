@@ -7,6 +7,19 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Added
+
+- **Open the item itself**: every link to a node of her mind opens that node in a drawer beside the list that holds it (`/mind/commitments?node=<id>`, `/mind/curiosities?node=<id>`, `/mind/capabilities?node=<id>`; types without a list open in the graph on Explore). The drawer shows what it is, the moves its status allows, what it holds up or waits for, and under **Details** its id, changes and runs with a link into the graph for every change and Undo. Its card is marked and scrolled into view; the back button closes the drawer. **Needs you** cards, the People page, Mind › Now, Decisions, mind chips and content links all open the node this way.
+- **Not needed** on her questions (in Needs you, on Curiosities & results and in the node drawer): drops the question after one short confirm (`mind_transition` to `dropped`, with the status you saw). When the question holds up a promise, it offers **Drop both** or to drop the question and reopen a waiting promise. **Answer** opens the answer box only when you want it. Stale commitments in Needs you get **Not needed** too (dropped or closed, as the core's move table allows from their status).
+- Curiosities & results lists her open questions to you under **Needs you**.
+- Search and a status filter on Commitments and Curiosities & results; each group shows what changed in the last week (and anything stale or waiting for you) and puts the rest behind **Show N older**; closed, dropped and long-delivered items are folded at the end and rendered only when opened.
+- Content: **What you need to do now** at the top: only what needs you, each with one primary button (**Approve this text** with the exact text shown, **I posted it, here is the link**, **Draft it**, **Open**), and one line on what is in the works and needs nothing from you.
+
+### Changed
+
+- The content item panel shows the text, its checks and your moves; versions, run links, hashes, cost, linked nodes and the history are folded under **Details**. Board cards no longer show the version number and cost.
+- Shorter helper texts on Content and the Mind pages; raw node ids are no longer shown as link text (they stay in the tooltip and under Details).
+
 ## [0.20.0] - 2026-12-27
 
 Supports yuki-core contract `^2.35.0` (raised from `^2.10.0`: the Content page needs the content routes and actions, the monitor pages the one-mind routes and actions of 2.35.0).

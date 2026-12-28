@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { getJson } from './api';
 import { retryUnlessUnsupported } from './core-support';
+import { nodeHref } from './node-links';
 import type { AdminRequest } from './persona';
 
 /*
@@ -605,9 +606,9 @@ export function isStale(r: Pick<AdminRequest, 'result'> | null | undefined): boo
 export const STALE_NOTE =
   'The item changed since you opened it (a new version, or an approval changed), so nothing was done. It has been loaded again: read the current text and decide again.';
 
-/** The Mind page link of a node. */
-export function mindNodeHref(nodeId: string): string {
-  return `/mind/explore?node=${encodeURIComponent(nodeId)}`;
+/** The Mind page link of a node (its list with its drawer when the type is known). */
+export function mindNodeHref(nodeId: string, type?: string | null): string {
+  return nodeHref(nodeId, type);
 }
 
 /** The Productions page link of a production. */
@@ -623,4 +624,62 @@ export function safeLink(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** What the owner does about an item now, or null when nothing waits for him. */
+export type DoNowAction = 'approve' | 'record' | 'decide' | 'open';
+
+/**
+ * The one thing to do about an item: approve the text in review, record the link of an approved
+ * one, decide an idea that waits for him, open a failed one that asks for a look.
+ */
+export function doNowAction(
+  item: Pick<ContentSummary, 'status' | 'attention'>,
+): DoNowAction | null {
+  if (item.status === 'review') return 'approve';
+  if (item.status === 'approved') return 'record';
+  if (item.status === 'idea' && item.attention) return 'decide';
+  if (item.attention) return 'open';
+  return null;
+}
+
+const DO_NOW_ORDER: Record<DoNowAction, number> = { approve: 0, record: 1, decide: 2, open: 3 };
+
+/** The items that need the owner now, in the order to do them (the newest first within each). */
+export function doNowItems(items: readonly ContentSummary[]): ContentSummary[] {
+  return items
+    .flatMap((i) => {
+      const a = doNowAction(i);
+      return a === null ? [] : [{ i, a }];
+    })
+    .sort(
+      (x, y) =>
+        DO_NOW_ORDER[x.a] - DO_NOW_ORDER[y.a] ||
+        Date.parse(y.i.updatedAt) - Date.parse(x.i.updatedAt),
+    )
+    .map((x) => x.i);
+}
+
+/** What a status means for the owner, in one short line. */
+export const STATE_HINTS: Readonly<Record<string, string>> = {
+  idea: 'her idea: accept or defer it when you like',
+  drafting: 'she is writing it, nothing to do',
+  checking: 'the core is checking it, nothing to do',
+  revising: 'she is changing it after your note, nothing to do',
+  review: 'read the text and approve it, or ask for changes',
+  approved: 'post it yourself, then record the link',
+  published: 'posted, nothing to do',
+  deferred: 'set aside',
+  rejected: 'rejected',
+  failed: 'it failed: open it to see why',
+};
+
+/** The statuses that are hers to move on (nothing for the owner), with their counts and hints. */
+export function inTheWorks(
+  counts: Readonly<Record<string, number>>,
+): { status: string; count: number; hint: string }[] {
+  return ['drafting', 'checking', 'revising'].flatMap((status) => {
+    const count = counts[status] ?? 0;
+    return count > 0 ? [{ status, count, hint: STATE_HINTS[status] ?? '' }] : [];
+  });
 }

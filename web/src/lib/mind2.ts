@@ -722,7 +722,10 @@ export function audienceOf(n: Pick<MindNodeItem, 'people'>): string[] {
     .map((p) => p.personId);
 }
 
-/** Curiosities and results by group (closed and dropped ones are left out). */
+/**
+ * Curiosities, her questions and results by group: what waits for the owner (a curiosity only he
+ * can answer, a question of hers still open) first; closed, dropped and answered ones are left out.
+ */
 export function curiosityGroups(
   nodes: readonly MindNodeItem[],
 ): Record<CuriosityGroup, MindNodeItem[]> {
@@ -734,10 +737,14 @@ export function curiosityGroups(
   };
   for (const n of nodes) {
     if (n.type === 'result') {
-      if (n.status !== 'closed' && n.status !== 'dropped') out.results.push(n);
+      if (n.status !== 'closed' && n.status !== 'dropped' && n.status !== 'no_audience')
+        out.results.push(n);
+    } else if (n.type === 'ask') {
+      if (n.status === 'pending' || n.status === 'asked') out.needs_owner.push(n);
     } else if (n.type === 'curiosity') {
       if (n.status === 'needs_owner' || n.status === 'parked' || n.status === 'open')
         out[n.status].push(n);
+      else if (n.status === 'researching' || n.status === 'needs_person') out.open.push(n);
     }
   }
   for (const k of Object.keys(out) as CuriosityGroup[])

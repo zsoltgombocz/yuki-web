@@ -27,7 +27,7 @@ function Row({ n, now, line }: { n: MindNodeItem; now: number; line?: string }) 
   const stale = staleReason(n, now);
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-      <Link to={nodeHref(n.id)} className="break-words">
+      <Link to={nodeHref(n.id, n.type)} className="break-words">
         {n.title}
       </Link>
       <StatusBadge word={n.status} label={n.status.replaceAll('_', ' ')} />

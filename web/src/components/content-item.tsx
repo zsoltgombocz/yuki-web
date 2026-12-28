@@ -54,7 +54,7 @@ import { reviewPhase } from '../lib/productions';
 import { useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
 import { costText } from './kit/cost';
-import { CopyButton } from './kit/details-block';
+import { Collapsible, CopyButton } from './kit/details-block';
 import { StatusBadge } from './kit/status-badge';
 import { RequestStatusBanner, SendingBanner } from './request-status';
 import { ErrorState } from './ui';
@@ -106,7 +106,7 @@ interface Filed {
  * Files content requests and follows the latest one: once root answered, the item's detail and
  * the board are read again (so a `stale` refusal shows the item as it is now).
  */
-function useContentRequest() {
+export function useContentRequest() {
   const auth = useAuth();
   const qc = useQueryClient();
   const [filed, setFiled] = useState<Filed | null>(null);
@@ -145,10 +145,10 @@ function useContentRequest() {
     stale: phase === 'refused' && isStale(request.data),
   };
 }
-type ContentRequest = ReturnType<typeof useContentRequest>;
+export type ContentRequest = ReturnType<typeof useContentRequest>;
 
 /** The status line of the latest request, and why nothing happened after a stale refusal. */
-function ContentRequestStatus({ req }: { req: ContentRequest }) {
+export function ContentRequestStatus({ req }: { req: ContentRequest }) {
   return (
     <>
       {req.mutation.isError && <ErrorState error={req.mutation.error} />}
@@ -830,8 +830,35 @@ export function ContentActions({
   );
 }
 
-/** The version picker, the displayed version with its checks, and the changes against the one before. */
-function Versions({
+/** The displayed version's text with its checks, the reply target and the image to render. */
+function VersionText({ displayed }: { displayed: ContentVersion | null }) {
+  if (displayed === null)
+    return <p className="text-[12.5px] text-muted">She has not written a version yet.</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      <CheckBadges checks={displayed.checks} posts={displayed.posts} />
+      <PostsView posts={displayed.posts} max={versionMax(displayed)} />
+      {displayed.targetUrl !== null && (
+        <p className="text-[12.5px]">
+          <span className="label mr-1.5">Reply to</span>
+          <ExternalUrl url={displayed.targetUrl} />
+        </p>
+      )}
+      {displayed.imageBrief !== null && (
+        <p className="text-[12.5px] break-words whitespace-pre-wrap">
+          <span className="label mr-1.5">Image</span>
+          {displayed.imageBrief}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The versions (for Details): the picker, who wrote the displayed one and when, its run, the
+ * changes against the one before, and the hash an approval binds.
+ */
+function VersionMeta({
   detail,
   onPick,
   displayed,
@@ -844,7 +871,7 @@ function Versions({
   const current = currentVersionOf(detail.item, detail.versions);
   const approval = activeApproval(detail.approvals);
   if (displayed === null || current === null)
-    return <p className="text-[12.5px] text-muted">She has not written a version yet.</p>;
+    return <p className="text-[12.5px] text-muted">No versions yet.</p>;
   const prev = previousVersion(detail.versions, displayed.n);
   const ordered = [...detail.versions].sort((a, b) => b.n - a.n);
   return (
@@ -906,20 +933,6 @@ function Versions({
           labels={{ before: `v${String(prev.n)}`, after: `v${String(displayed.n)}` }}
         />
       )}
-      <CheckBadges checks={displayed.checks} posts={displayed.posts} />
-      <PostsView posts={displayed.posts} max={versionMax(displayed)} />
-      {displayed.targetUrl !== null && (
-        <p className="text-[12.5px]">
-          <span className="label mr-1.5">Reply to</span>
-          <ExternalUrl url={displayed.targetUrl} />
-        </p>
-      )}
-      {displayed.imageBrief !== null && (
-        <p className="text-[12.5px] break-words whitespace-pre-wrap">
-          <span className="label mr-1.5">Image</span>
-          {displayed.imageBrief}
-        </p>
-      )}
       <p className="font-mono text-[11px] break-all text-subtle" title="The hash an approval binds">
         {displayed.hash}
       </p>
@@ -976,29 +989,7 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
               </>
             )}
           </span>
-          <span className="tabular-nums" title="What drafting and checking it cost">
-            {costText(item.costUsd)}
-          </span>
-          <span>
-            created <LocalTime iso={item.createdAt} />
-          </span>
         </p>
-        {item.links.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5 text-[12px]" aria-label="Linked in her mind">
-            {item.links.map((l) => (
-              <li key={`${l.edge}-${l.nodeId}`}>
-                <Link
-                  to={mindNodeHref(l.nodeId)}
-                  className="y-badge hover:underline"
-                  data-tone="quiet"
-                  title={`${l.edge.replaceAll('_', ' ')} · ${l.type}`}
-                >
-                  {l.title === '' ? l.nodeId : l.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
         {item.productionId !== null && (
           <p className="text-[12.5px]">
             <Link to={productionHref(item.productionId)} className="text-brand-fg hover:underline">
@@ -1018,16 +1009,60 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
 
       <Publications items={item.publications} />
 
-      <ContentActions key={item.id} detail={detail} displayed={displayed} />
-
-      <section className="flex flex-col gap-2" aria-label="Versions">
-        <h3 className="text-[13px] font-semibold">Versions</h3>
-        <Versions detail={detail} onPick={setPicked} displayed={displayed} />
+      <section className="flex flex-col gap-2" aria-label="Text">
+        <h3 className="text-[13px] font-semibold">
+          Text
+          {displayed !== null && current !== null && displayed.id !== current.id && (
+            <span className="ml-2 font-normal text-muted">
+              v{String(displayed.n)}, not the current
+            </span>
+          )}
+        </h3>
+        <VersionText displayed={displayed} />
       </section>
 
-      <section className="flex flex-col gap-1" aria-label="Item history">
-        <h3 className="text-[13px] font-semibold">History</h3>
-        <ContentEvents events={detail.events} />
+      <ContentActions key={item.id} detail={detail} displayed={displayed} />
+
+      <section className="border-t border-line" aria-label="Details">
+        <Collapsible
+          title="Details"
+          note={`${String(detail.versions.length)} versions · ${String(detail.events.length)} changes`}
+        >
+          <div className="flex flex-col gap-4">
+            <section className="flex flex-col gap-2" aria-label="Versions">
+              <h3 className="text-[13px] font-semibold">Versions</h3>
+              <VersionMeta detail={detail} onPick={setPicked} displayed={displayed} />
+            </section>
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+              <span className="tabular-nums" title="What drafting and checking it cost">
+                {costText(item.costUsd)}
+              </span>
+              <span>
+                created <LocalTime iso={item.createdAt} />
+              </span>
+            </p>
+            {item.links.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5 text-[12px]" aria-label="Linked in her mind">
+                {item.links.map((l) => (
+                  <li key={`${l.edge}-${l.nodeId}`}>
+                    <Link
+                      to={mindNodeHref(l.nodeId, l.type)}
+                      className="y-badge hover:underline"
+                      data-tone="quiet"
+                      title={`${l.edge.replaceAll('_', ' ')} · ${l.type}`}
+                    >
+                      {l.title === '' ? l.type : l.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <section className="flex flex-col gap-1" aria-label="Item history">
+              <h3 className="text-[13px] font-semibold">History</h3>
+              <ContentEvents events={detail.events} />
+            </section>
+          </div>
+        </Collapsible>
       </section>
     </article>
   );

@@ -6,6 +6,7 @@ import { costText } from '../components/kit/cost';
 import { RelTime } from '../components/kit/rel-time';
 import { StatusBadge } from '../components/kit/status-badge';
 import { MindHeader, MonitorError, nodeHref, personName } from '../components/monitor-kit';
+import { WithNodeDrawer } from '../components/node-drawer';
 import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { formatDuration } from '../lib/format';
@@ -40,11 +41,11 @@ function WorkingSetList({ label, items }: { label: string; items: readonly Worki
         <span key={i.id}>
           {k > 0 && ' · '}
           <Link
-            to={nodeHref(i.id)}
+            to={nodeHref(i.id, i.type)}
             title={`${i.id} · ${i.score.toFixed(2)}`}
-            className={(i.title ?? null) !== null ? '' : 'font-mono'}
+            className={(i.title ?? null) !== null ? '' : 'text-muted'}
           >
-            {i.title ?? i.id}
+            {i.title ?? 'untitled'}
           </Link>
         </span>
       ))}
@@ -87,13 +88,11 @@ function StepRow({
         <span className="text-muted">priority {s.stimulus.priority}</span>
         {s.stimulus.nodeId !== null && (
           <Link
-            to={nodeHref(s.stimulus.nodeId)}
-            className={
-              (s.stimulus.nodeTitle ?? null) !== null ? 'break-words' : 'font-mono text-[11.5px]'
-            }
+            to={nodeHref(s.stimulus.nodeId, s.stimulus.nodeType)}
+            className={(s.stimulus.nodeTitle ?? null) !== null ? 'break-words' : 'text-muted'}
             title={s.stimulus.nodeId}
           >
-            {s.stimulus.nodeTitle ?? s.stimulus.nodeId}
+            {s.stimulus.nodeTitle ?? 'its node'}
           </Link>
         )}
         {s.stimulus.personId !== null && (
@@ -161,7 +160,7 @@ export function MindDecisionsPage() {
   });
   const steps = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <div className="flex flex-col gap-4">
+    <WithNodeDrawer>
       <MindHeader
         title="Decisions"
         sub={`What woke ${name}, what she chose, and what the code let through`}
@@ -210,6 +209,6 @@ export function MindDecisionsPage() {
           )}
         </section>
       )}
-    </div>
+    </WithNodeDrawer>
   );
 }

@@ -78,16 +78,22 @@ function ScoreRow({
   score,
   max,
   title,
+  type,
 }: {
   id: string;
   score: number | null;
   max: number;
   title: string | undefined;
+  type: string | null | undefined;
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_5rem_3rem] items-center gap-2 text-[12.5px]">
-      <Link to={nodeHref(id)} className="truncate" title={id}>
-        {title ?? <span className="font-mono text-[11.5px]">{id}</span>}
+      <Link to={nodeHref(id, type)} className="truncate">
+        {title ?? (
+          <span className="text-muted" title={id}>
+            a node without a title
+          </span>
+        )}
       </Link>
       <Meter
         fill={score === null || max <= 0 ? 0 : score / max}
@@ -150,6 +156,7 @@ function StateBlockView({
                     score={i.score}
                     max={max}
                     title={i.title ?? titles.get(i.id)}
+                    type={i.type}
                   />
                 ))}
               </ul>
@@ -170,6 +177,7 @@ function StateBlockView({
                     score={i.score}
                     max={max}
                     title={i.title ?? titles.get(i.id)}
+                    type={i.type}
                   />
                 ))}
               </ul>
@@ -272,7 +280,7 @@ export function MindNowPage() {
               {focus.map((n) => (
                 <li key={n.id} className="text-[12.5px]">
                   <div className="flex items-center justify-between gap-2">
-                    <Link to={nodeHref(n.id)} className="truncate">
+                    <Link to={nodeHref(n.id, n.type)} className="truncate">
                       {n.title}
                     </Link>
                     <span className="y-chip shrink-0">{n.type}</span>

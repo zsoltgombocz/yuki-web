@@ -9,6 +9,7 @@ import {
   MonitorRequestStatus,
   useMonitorRequest,
 } from '../components/monitor-kit';
+import { WithNodeDrawer } from '../components/node-drawer';
 import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { formatInt } from '../lib/format';
@@ -168,7 +169,7 @@ export function MindCapabilitiesPage() {
     refetchInterval: 60_000,
   });
   return (
-    <div className="flex flex-col gap-4">
+    <WithNodeDrawer>
       <MindHeader
         title="Capabilities"
         sub={`What ${name} can do, how it went, and what she lacks`}
@@ -206,6 +207,6 @@ export function MindCapabilitiesPage() {
           </section>
         </div>
       )}
-    </div>
+    </WithNodeDrawer>
   );
 }

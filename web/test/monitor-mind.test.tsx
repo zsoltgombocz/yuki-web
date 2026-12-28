@@ -624,7 +624,9 @@ describe('the Mind pages', () => {
       expect(container.textContent).toContain('commitment step Send the tide table');
     });
     expect(container.textContent).toContain('Working set: Send the tide table');
-    expect(container.textContent).toContain('Left out: n9');
+    // A node the core sent no title for is named plainly; its id stays in the tooltip.
+    expect(container.textContent).toContain('Left out: untitled');
+    expect(container.querySelector('a[title^="n9"]')).not.toBeNull();
   });
 
   it('Decisions renders the steps with accepted and refused actions and filters refused ones', async () => {

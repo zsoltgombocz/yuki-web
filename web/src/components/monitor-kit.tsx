@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { isRouteUnsupported } from '../lib/core-support';
@@ -15,7 +15,9 @@ import {
   type MindNodeItem,
   type NodeMove,
 } from '../lib/mind2';
+import { withDrawer } from '../lib/drawer';
 import { MONITOR_PATHS, transitionBody } from '../lib/monitor-actions';
+import { NODE_PARAM, nodeHref, nodePagePath } from '../lib/node-links';
 import { createdSchema } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { reviewPhase } from '../lib/productions';
@@ -159,6 +161,8 @@ export function useMonitorRequest() {
     if (handled.current === filed) return;
     handled.current = filed;
     void qc.invalidateQueries({ queryKey: mind2Keys.all });
+    // A node's drawer reads its detail: it moved too.
+    void qc.invalidateQueries({ queryKey: ['mind', 'node'] });
   }, [phase, filed, qc]);
   return {
     send: (path: string, body: unknown) => {
@@ -244,9 +248,18 @@ export function NodeMoves({ node, moves }: { node: MindNodeItem; moves?: readonl
   );
 }
 
-/** A link into the mind graph for a node. */
-export function nodeHref(id: string): string {
-  return `/mind/explore?node=${encodeURIComponent(id)}`;
+export { nodeHref };
+
+/**
+ * The link of a node from where the owner is: on the page that lists it, the same page with the
+ * node's drawer open (filters kept); elsewhere its page with the drawer open.
+ */
+export function useNodeLink(): (id: string, type?: string | null) => string {
+  const location = useLocation();
+  return (id, type) =>
+    nodePagePath(type) === location.pathname
+      ? `${location.pathname}${withDrawer(location.search, NODE_PARAM, id)}`
+      : nodeHref(id, type);
 }
 
 /** A person's name from the shared map, else the id. */
@@ -254,7 +267,10 @@ export function personName(people: ReadonlyMap<string, string>, id: string): str
   return people.get(id) ?? id;
 }
 
-/** One node as a card: title, status, due time, people, stale flag, moves. */
+/**
+ * One node as a card: title (opens its drawer), status, due time, people, stale flag, moves. The
+ * node open in the drawer is marked and scrolled into view.
+ */
 export function NodeCard({
   node,
   now,
@@ -262,6 +278,7 @@ export function NodeCard({
   stale,
   extra,
   moves = true,
+  actions,
 }: {
   node: MindNodeItem;
   now: number;
@@ -269,14 +286,34 @@ export function NodeCard({
   stale?: string | null;
   extra?: ReactNode;
   moves?: boolean;
+  /** Shown instead of the status moves (a question's Answer and Not needed). */
+  actions?: ReactNode;
 }) {
+  const link = useNodeLink();
+  const location = useLocation();
+  const selected = new URLSearchParams(location.search).get(NODE_PARAM) === node.id;
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    // jsdom has no scrollIntoView.
+    if (selected && el !== null && typeof el.scrollIntoView === 'function')
+      el.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   return (
     <li
-      className={`rounded-lg border p-3 ${stale !== null && stale !== undefined ? 'border-warn/60' : 'border-line'}`}
+      ref={ref}
+      className={`rounded-lg border p-3 ${
+        selected
+          ? 'border-brand bg-raised'
+          : stale !== null && stale !== undefined
+            ? 'border-warn/60'
+            : 'border-line'
+      }`}
       aria-label={node.title}
+      aria-current={selected ? 'true' : undefined}
     >
       <div className="flex items-start justify-between gap-2">
-        <Link to={nodeHref(node.id)} className="min-w-0 text-[13px] font-medium break-words">
+        <Link to={link(node.id, node.type)} className="min-w-0 text-[13px] font-medium break-words">
           {node.title}
         </Link>
         <StatusBadge word={node.status} label={node.status.replaceAll('_', ' ')} />
@@ -300,7 +337,7 @@ export function NodeCard({
         <p className="mt-1 text-[12px] font-semibold text-warn-fg">Stale: {stale}</p>
       )}
       {extra}
-      {moves && <NodeMoves node={node} />}
+      {actions !== undefined ? actions : moves && <NodeMoves node={node} />}
     </li>
   );
 }

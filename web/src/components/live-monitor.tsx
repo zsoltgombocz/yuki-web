@@ -139,8 +139,8 @@ export function StimuliCard({ data, now }: { data: MindStimuli; now: number }) {
                   <span className="text-muted">{whenWords(s.dueAt, now)}</span>
                   {s.summary !== null && <span className="break-words">{s.summary}</span>}
                   {s.nodeId !== null && (
-                    <Link to={nodeHref(s.nodeId)} className="font-mono text-[11.5px]">
-                      {s.nodeId}
+                    <Link to={nodeHref(s.nodeId)} title={s.nodeId} className="text-brand-fg">
+                      open its node
                     </Link>
                   )}
                 </li>

@@ -191,7 +191,7 @@ describe('Needs you from the server', () => {
     );
   });
 
-  it('renders an ask with an answer box', () => {
+  it('renders an ask with Answer and Not needed (the answer box opens on Answer)', () => {
     const html = renderToStaticMarkup(
       wrap(
         <AttentionList
@@ -211,7 +211,9 @@ describe('Needs you from the server', () => {
       ),
     );
     expect(html).toContain('Can I draw &lt;b&gt;Taylor&lt;/b&gt;?');
-    expect(html).toContain('aria-label="Your answer"');
+    expect(html).toMatch(/<button[^>]*>Answer<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Not needed<\/button>/);
+    expect(html).not.toContain('aria-label="Your answer"');
   });
 });
 

@@ -6,6 +6,7 @@ import {
   ContentNeedsNewerCore,
   NewContentForm,
 } from '../components/content-board';
+import { DoNowStrip } from '../components/content-do-now';
 import { ContentPanel } from '../components/content-item';
 import { DetailDrawer } from '../components/kit/drawer';
 import { ErrorState } from '../components/ui';
@@ -17,8 +18,9 @@ import { useNow } from '../lib/shell-data';
 
 /**
  * Content: her posts, threads and replies for X (and her video ideas, which keep their production).
- * Three lanes on top (what waits for your review, what is approved and ready for you to post, what
- * is out there), her ideas, what she is drafting and what is closed below. An item opens in the
+ * On top only what needs you now, each with one button; then three lanes (what waits for your
+ * review, what is approved and ready for you to post, what is out there), her ideas, what she is
+ * drafting and what is closed below. An item opens in the
  * drawer (its own URL: `?content=`) with its versions, checks, history and your moves. Nothing is
  * posted by her: you copy the approved text, post it yourself and record the link.
  */
@@ -39,11 +41,13 @@ export function ContentPage() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">Content</h1>
           <p className="mt-0.5 text-[13px] text-muted">
-            What {name} wants to say out there: she drafts posts, threads and replies, the core
-            checks each version (filters, private details, length), and it waits for you. You
-            approve the exact text, post it yourself and record the link. Nothing is posted by her.
+            What {name} wants to post on X. You approve the exact text, post it yourself and record
+            the link.
           </p>
         </div>
+        {!unsupported && list.data !== undefined && (
+          <DoNowStrip list={list.data} onOpen={drawer.open} />
+        )}
         {!unsupported && (
           <div className="flex flex-wrap items-start justify-between gap-3">
             <NewContentForm />

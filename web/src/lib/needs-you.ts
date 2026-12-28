@@ -1,6 +1,7 @@
 import { attentionItems, type AttentionInput, type AttentionItem } from './attention';
 import type { ContentSummary } from './content';
 import type { ServerAttention, ServerAttentionItem } from './mind2';
+import { nodeHref } from './node-links';
 import { firstLine } from './runs';
 
 /*
@@ -95,8 +96,10 @@ export interface NeedsYouItem {
   detail: string;
   to: string;
   action: string;
-  /** Her ask to the owner, answerable in place (`ask_answer`). */
+  /** Her ask to the owner, answerable in place (`ask_answer`) or dropped as not needed. */
   askId?: string;
+  /** A node the owner can end in place ("Not needed": a stale promise). */
+  endNodeId?: string;
 }
 
 const SEVERITY_TONE: Record<string, AttentionItem['tone']> = {
@@ -105,25 +108,48 @@ const SEVERITY_TONE: Record<string, AttentionItem['tone']> = {
   info: 'info',
 };
 
-/** Where a server attention item is decided, and the link's label. */
+/** The mind node a server attention item points at (`mind_node`, or `node` on an older core). */
+function nodeRefId(i: Pick<ServerAttentionItem, 'ref'>): string | undefined {
+  return i.ref !== null && (i.ref.type === 'mind_node' || i.ref.type === 'node')
+    ? i.ref.id
+    : undefined;
+}
+
+/**
+ * Where a server attention item is decided, and the link's label. An item about a node opens that
+ * node (its page with its drawer open), not just the page that lists it.
+ */
 export function attentionTarget(i: Pick<ServerAttentionItem, 'kind' | 'ref'>): {
   to: string;
   action: string;
 } {
   const id = i.ref?.id;
+  const node = nodeRefId(i);
   switch (i.kind) {
     case 'owner_ask':
-      return { to: '/mind/curiosities', action: 'Open' };
+      return { to: id !== undefined ? nodeHref(id, 'ask') : '/mind/curiosities', action: 'Open' };
     case 'capability_request':
+      return {
+        to: node !== undefined ? nodeHref(node, 'capability') : '/mind/capabilities',
+        action: 'Decide',
+      };
     case 'capability_gap':
-      return { to: '/mind/capabilities', action: 'Decide' };
+      return {
+        to: node !== undefined ? nodeHref(node, 'gap') : '/mind/capabilities',
+        action: 'Decide',
+      };
     case 'content_review':
       return {
         to: id !== undefined ? `/content?content=${encodeURIComponent(id)}` : '/content',
         action: 'Review',
       };
     case 'stale_commitment':
-      return { to: '/mind/commitments', action: 'Decide' };
+      return i.ref?.type === 'promise'
+        ? { to: '/promises', action: 'Decide' }
+        : {
+            to: node !== undefined ? nodeHref(node, 'commitment') : '/mind/commitments',
+            action: 'Open',
+          };
     case 'merge':
       return { to: '/memory?tab=merges', action: 'Decide' };
     case 'budget':
@@ -137,8 +163,8 @@ export function attentionTarget(i: Pick<ServerAttentionItem, 'kind' | 'ref'>): {
     case 'analysis_warning':
       return { to: '/health', action: 'Open Health' };
     default:
-      return i.ref?.type === 'node' && id !== undefined
-        ? { to: `/mind/explore?node=${encodeURIComponent(id)}`, action: 'Open' }
+      return node !== undefined
+        ? { to: nodeHref(node), action: 'Open' }
         : { to: '/health', action: 'Open' };
   }
 }
@@ -153,6 +179,7 @@ export function serverNeedsYouItems(
 ): NeedsYouItem[] {
   const items: NeedsYouItem[] = attention.items.map((i) => {
     const target = attentionTarget(i);
+    const node = nodeRefId(i);
     return {
       key: i.id,
       tone: SEVERITY_TONE[i.severity] ?? 'info',
@@ -160,6 +187,7 @@ export function serverNeedsYouItems(
       detail: i.detail ?? '',
       ...target,
       ...(i.kind === 'owner_ask' && i.ref !== null ? { askId: i.ref.id } : {}),
+      ...(i.kind === 'stale_commitment' && node !== undefined ? { endNodeId: node } : {}),
     };
   });
   const sorted = items

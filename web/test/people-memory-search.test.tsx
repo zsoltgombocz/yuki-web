@@ -779,7 +779,8 @@ describe('untrusted text in the new views', () => {
     );
     expectInert(html);
     expect(html).toContain('Close');
-    expect(html).toContain('href="/mind/explore?node=n1"');
+    // A mind chip opens the node itself: its list with its drawer.
+    expect(html).toContain('href="/mind/curiosities?node=n1"');
     expect(html).toContain('href="/memory?memory=t1"');
     expect(html).toContain('href="/memory?memory=pp1"');
     expect(html).toContain('doing this now');
