@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { RatePanel } from '../components/voicelab-rate';
-import { ResultsView } from '../components/voicelab-results';
-import { ErrorState, PageHeader, Spinner } from '../components/ui';
+import { ResultsView, VoicelabSteps } from '../components/voicelab-results';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { PageHeader } from '../components/ui';
 import { ApiError, getJson } from '../lib/api';
 import { voicelabKeys, voicelabResultsSchema } from '../lib/voicelab';
 
@@ -20,22 +21,29 @@ function ResultsPanel({ runId }: { runId: string }) {
     retry: false,
     staleTime: 0,
   });
-  if (results.isPending) return <Spinner />;
+  if (results.isPending) return <SkeletonRows rows={3} label="Loading the results" />;
   if (results.isError) {
     if (results.error instanceof ApiError && results.error.code === 'not_rated')
       return (
-        <div className="flex flex-col items-start gap-3">
-          <p>{results.error.message}</p>
-          <p className="text-muted">
-            The variants stay hidden until every situation is ranked, so knowing them cannot steer
-            the ranking.
-          </p>
-          <Link to={`/voicelab/runs/${encodeURIComponent(runId)}`} className="btn btn-primary">
-            Continue rating
-          </Link>
-        </div>
+        <EmptyCard
+          title={results.error.message}
+          action={
+            <Link
+              to={`/voicelab/runs/${encodeURIComponent(runId)}`}
+              className="y-btn"
+              data-variant="primary"
+            >
+              Continue rating
+            </Link>
+          }
+        >
+          The variants stay hidden until every situation is ranked, so knowing them cannot steer the
+          ranking.
+        </EmptyCard>
       );
-    return <ErrorState error={results.error} onRetry={() => void results.refetch()} />;
+    return (
+      <LoadFailed what="The results" error={results.error} onRetry={() => void results.refetch()} />
+    );
   }
   return <ResultsView results={results.data} />;
 }
@@ -47,32 +55,27 @@ export function VoicelabRunPage() {
   const view = params.get('view') === 'results' ? 'results' : 'rate';
   const base = `/voicelab/runs/${encodeURIComponent(id)}`;
   const tab = (to: string, label: string, active: boolean) => (
-    <Link
-      to={to}
-      aria-current={active ? 'page' : undefined}
-      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
-        active ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
-      }`}
-    >
+    <Link to={to} aria-current={active ? 'page' : undefined} className="y-tab">
       {label}
     </Link>
   );
   return (
-    <>
+    <div className="y-page">
       <PageHeader
         title="Voicelab run"
         description="Rank the replies of each situation from best to worst. The labels hide which variant wrote which reply until every situation is rated."
         actions={
-          <Link to="/voicelab?tab=runs" className="btn">
+          <Link to="/voicelab?tab=runs" className="y-btn">
             All runs
           </Link>
         }
       />
-      <nav aria-label="Run" className="mb-4 flex gap-1 border-b border-line">
+      <VoicelabSteps step={view === 'results' ? 3 : 2} />
+      <nav aria-label="Run" className="y-tabs -mt-2">
         {tab(base, 'Rate', view === 'rate')}
         {tab(`${base}?view=results`, 'Results', view === 'results')}
       </nav>
       {view === 'results' ? <ResultsPanel runId={id} /> : <RatePanel runId={id} />}
-    </>
+    </div>
   );
 }

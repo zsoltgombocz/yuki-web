@@ -25,7 +25,8 @@ import {
   type ReportCell,
   type ReportSituation,
 } from '../lib/voicelab';
-import { Badge, EmptyState, ErrorState, Meter, Spinner } from './ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
+import { Badge, Meter } from './ui';
 import { usePersonaName } from '../lib/persona-name';
 
 /**
@@ -47,7 +48,7 @@ export function SituationView({
   const when = [situation.date, situation.time].filter((x) => x !== null).join(' ');
   return (
     <section className="flex flex-col gap-3" aria-label="Situation">
-      {when !== '' && <p className="text-xs text-muted">{when}</p>}
+      {when !== '' && <p className="y-d">{when}</p>}
       {situation.history.length > 0 && (
         <ol className="flex flex-col gap-1.5" aria-label="Earlier messages">
           {situation.history.map((line, i) => (
@@ -58,7 +59,7 @@ export function SituationView({
               <span className="y-bubble" data-role={line.from === 'yuki' ? 'yuki' : 'user'}>
                 {line.text}
               </span>
-              <span className="px-1 text-[11px] text-muted">
+              <span className="y-d px-1">
                 {line.from === 'yuki' ? name : 'You'}
                 {line.at !== null ? ` · ${line.at}` : ''}
               </span>
@@ -66,13 +67,13 @@ export function SituationView({
           ))}
         </ol>
       )}
-      <div className="rounded-lg border border-brand/30 bg-raised px-3 py-2">
-        <span className="label block">Your turn</span>
-        <span className="pre font-sans text-sm">{situation.turn}</span>
+      <div className="y-card y-pad flex flex-col gap-1">
+        <span className="y-d">You said</span>
+        <span className="[overflow-wrap:anywhere] whitespace-pre-wrap">{situation.turn}</span>
       </div>
       {situation.lookFor.trim() !== '' && (
-        <p className="text-muted">
-          <span className="font-medium">Look for: </span>
+        <p className="y-m">
+          <span className="font-medium text-fg">Look for: </span>
           {situation.lookFor}
         </p>
       )}
@@ -80,7 +81,7 @@ export function SituationView({
         <div>
           <button
             type="button"
-            className="text-xs font-medium text-brand-fg underline"
+            className="y-link text-[12.5px] font-medium"
             aria-expanded={showReference}
             aria-controls={referenceId}
             onClick={onToggleReference}
@@ -88,10 +89,7 @@ export function SituationView({
             {showReference ? 'Hide what she actually said' : 'Show what she actually said'}
           </button>
           {showReference && (
-            <p
-              id={referenceId}
-              className="pre mt-1 rounded-md bg-control-hover px-3 py-2 font-sans text-sm"
-            >
+            <p id={referenceId} className="y-voice mt-1.5">
               {situation.reference}
             </p>
           )}
@@ -160,7 +158,7 @@ export function RankingList({
 
   return (
     <div>
-      <p className="mb-2 text-xs text-muted">
+      <p className="y-m mb-2">
         Best first. Drag a reply, use the arrows, or focus a reply and press Alt+↑ / Alt+↓.
       </p>
       <ol className="flex flex-col gap-2" aria-label="Replies, best first">
@@ -190,24 +188,24 @@ export function RankingList({
                 e.preventDefault();
               }}
               onDrop={onDrop(i)}
-              className={`flex gap-3 rounded-xl border bg-surface p-3 transition-colors hover:border-line-strong ${
+              className={`y-card flex cursor-grab gap-3 p-3 transition-colors hover:border-line-strong ${
                 dragging === label ? 'border-brand opacity-60' : 'border-line'
-              } cursor-grab`}
+              }`}
             >
               <div className="flex shrink-0 flex-col items-center gap-1">
-                <span className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-raised text-[13px] font-semibold tabular-nums">
+                <span className="inline-flex size-7 items-center justify-center rounded-lg border border-line bg-raised text-[13px] font-semibold tabular-nums">
                   {i + 1}
                 </span>
                 <Badge tone="accent">{label}</Badge>
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 {c.failed ? (
-                  <p className="text-bad-fg">This reply failed.</p>
+                  <p className="y-err">This reply failed.</p>
                 ) : (
-                  <p className="pre font-sans text-sm">{c.reply}</p>
+                  <p className="y-voice">{c.reply}</p>
                 )}
                 {(c.mood !== null || c.expression !== null) && (
-                  <p className="text-xs text-muted">
+                  <p className="y-d">
                     {[c.mood, c.expression].filter((x) => x !== null).join(' · ')}
                   </p>
                 )}
@@ -215,7 +213,8 @@ export function RankingList({
               <div className="flex shrink-0 flex-col gap-1">
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="y-btn"
+                  data-size="sm"
                   aria-label={`Move ${label} up`}
                   disabled={i === 0}
                   onClick={() => {
@@ -226,7 +225,8 @@ export function RankingList({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="y-btn"
+                  data-size="sm"
                   aria-label={`Move ${label} down`}
                   disabled={i === order.length - 1}
                   onClick={() => {
@@ -306,7 +306,7 @@ function SituationRater({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold">
+        <h2 className="y-h2">
           Situation {index + 1} of {total}
         </h2>
         {rating !== undefined && !changed ? (
@@ -328,7 +328,7 @@ function SituationRater({
         <div className="flex flex-col gap-3">
           <RankingList cells={situation.cells} order={state.order} onAction={dispatch} />
           <div className="flex flex-col gap-1">
-            <label htmlFor={noteId} className="label">
+            <label htmlFor={noteId} className="text-[13px] font-medium">
               Note (optional)
             </label>
             <textarea
@@ -343,24 +343,27 @@ function SituationRater({
             />
           </div>
           {save.isError && (
-            <p role="alert" className="text-bad-fg">
-              {errorMessage(save.error)}
+            <p role="alert" className="y-request" data-tone="bad">
+              <span className="y-request-dot" aria-hidden="true" />
+              <span className="text-fg">{errorMessage(save.error)}</span>
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="y-acts">
             <button
               type="button"
-              className="btn"
-              disabled={onPrevious === null || save.isPending}
+              className="y-btn"
+              data-variant="primary"
+              disabled={save.isPending || onNext === null}
               onClick={() => {
-                onPrevious?.();
+                saveAndGo(onNext);
               }}
             >
-              Previous
+              {rating !== undefined && !changed ? 'Next' : 'Save and next'}
             </button>
             <button
               type="button"
-              className="btn"
+              className="y-btn"
+              aria-busy={save.isPending ? 'true' : undefined}
               disabled={save.isPending || (rating !== undefined && !changed)}
               onClick={() => {
                 saveAndGo(null);
@@ -370,13 +373,14 @@ function SituationRater({
             </button>
             <button
               type="button"
-              className="btn btn-primary ml-auto"
-              disabled={save.isPending || onNext === null}
+              className="y-btn"
+              data-variant="ghost"
+              disabled={onPrevious === null || save.isPending}
               onClick={() => {
-                saveAndGo(onNext);
+                onPrevious?.();
               }}
             >
-              {rating !== undefined && !changed ? 'Next' : 'Save and next'}
+              Previous
             </button>
           </div>
         </div>
@@ -415,13 +419,23 @@ export function RatePanel({ runId }: { runId: string }) {
       ),
   });
 
-  if (report.isPending || ratings.isPending) return <Spinner />;
+  if (report.isPending || ratings.isPending)
+    return <SkeletonRows rows={3} label="Loading the replies to rate" />;
   if (report.isError)
-    return <ErrorState error={report.error} onRetry={() => void report.refetch()} />;
+    return (
+      <LoadFailed what="The replies" error={report.error} onRetry={() => void report.refetch()} />
+    );
   if (ratings.isError)
-    return <ErrorState error={ratings.error} onRetry={() => void ratings.refetch()} />;
+    return (
+      <LoadFailed
+        what="Your ratings"
+        error={ratings.error}
+        onRetry={() => void ratings.refetch()}
+      />
+    );
   const situations = report.data.situations;
-  if (situations.length === 0) return <EmptyState>This run has no situations to rate.</EmptyState>;
+  if (situations.length === 0)
+    return <EmptyCard title="Nothing to rate">This run has no situations to rate.</EmptyCard>;
 
   const progress = ratingProgress(report.data, ratings.data.items);
   const raw = Number(params.get('s'));
@@ -444,7 +458,7 @@ export function RatePanel({ runId }: { runId: string }) {
   const rating = ratings.data.items.find((r) => r.situation === situation.id);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-48">
           <Meter
@@ -453,13 +467,15 @@ export function RatePanel({ runId }: { runId: string }) {
             label={`${String(progress.rated)} of ${String(progress.total)} situations rated`}
           />
         </div>
-        <span className="text-muted">
-          {progress.rated} of {progress.total} rated
+        <span className="y-m">
+          {progress.rated} of {progress.total} rated. You do not see which variant wrote which
+          reply.
         </span>
         {progress.rated === progress.total && (
           <Link
             to={`/voicelab/runs/${encodeURIComponent(runId)}?view=results`}
-            className="btn btn-primary ml-auto"
+            className="y-btn ml-auto"
+            data-variant="primary"
           >
             See the results
           </Link>

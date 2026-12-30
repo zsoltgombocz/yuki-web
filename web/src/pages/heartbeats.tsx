@@ -10,6 +10,7 @@ import { PersonChip, RunChip } from '../components/kit/chips';
 import { Segmented } from '../components/kit/controls';
 import { Cost } from '../components/kit/cost';
 import { DataTable, TableMessage, type Column } from '../components/kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { StatusBadge } from '../components/kit/status-badge';
 import { RunDrawer } from '../components/run-drawer';
 import { getJson } from '../lib/api';
@@ -72,14 +73,14 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="y-card p-4" aria-label={title}>
-      <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="y-card-title">{title}</h2>
-          {sub !== undefined && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
+    <section className="y-sec" aria-label={title}>
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="y-h2">{title}</h2>
+          {sub !== undefined && <p className="y-m">{sub}</p>}
         </div>
         {aside}
-      </header>
+      </div>
       {children}
     </section>
   );
@@ -283,8 +284,8 @@ export function OutreachTable({
   runHref: (runId: string) => string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="y-table">
+    <div className="y-card overflow-x-auto">
+      <table className="y-tbl" data-stack="true">
         <caption className="sr-only">Outreach decisions</caption>
         <thead>
           <tr>
@@ -301,7 +302,9 @@ export function OutreachTable({
             const d = decisionLabel(o.decision);
             return (
               <tr key={`${o.hour}-${o.runId ?? i}`}>
-                <td className="whitespace-nowrap tabular-nums">{hourText(o.hour, now)}</td>
+                <th scope="row" className="whitespace-nowrap tabular-nums">
+                  {hourText(o.hour, now)}
+                </th>
                 <td className="whitespace-nowrap">
                   <StatusBadge
                     tone={d.tone}
@@ -317,7 +320,7 @@ export function OutreachTable({
                     </span>
                   )}
                 </td>
-                <td>
+                <td data-l="To">
                   {o.person !== null ? (
                     <PersonChip id={o.person} name={personLabel(o.person, people)} />
                   ) : (
@@ -333,9 +336,9 @@ export function OutreachTable({
                     <span className="text-subtle">—</span>
                   )}
                 </td>
-                <td className="max-w-[28rem] min-w-[14rem]">
+                <td className="max-w-[28rem] md:min-w-[14rem]">
                   {o.reason !== null ? (
-                    <p className="line-clamp-2 break-words" title={o.reason}>
+                    <p className="line-clamp-2 [overflow-wrap:anywhere]" title={o.reason}>
                       {o.reason}
                     </p>
                   ) : (
@@ -418,7 +421,8 @@ function runColumns(beats: readonly Beat[], now: number): Column<TurnSummary>[] 
  * coloured by what each hour went to, with her outreach decisions on top; the balance warning; the
  * decisions with her reasons; and the heartbeat runs. A run opens in the drawer. With the unified
  * scheduler there is no hourly heartbeat (the thought tick starts habits and promise steps, and the
- * outreach decision runs on its own), so the page is titled Schedule; the route stays.
+ * outreach decision runs on its own), so the page is titled Schedule; the route stays. A run
+ * opens in a full-height drawer over the page.
  */
 export function HeartbeatsPage() {
   const name = usePersonaName();
@@ -481,17 +485,13 @@ export function HeartbeatsPage() {
     .join(' · ');
 
   return (
-    <div
-      className={`grid gap-5 ${drawer.openId !== null ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,540px)]' : ''}`}
-    >
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-tight">
-              {unified ? 'Schedule' : 'Heartbeats'}
-            </h1>
-            <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>
-          </div>
+    <div className="y-page">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">{unified ? 'Schedule' : 'Heartbeats'}</h1>
+          <p className="y-sub">{subtitle}</p>
+        </div>
+        <div className="y-tools">
           <Segmented<View>
             label="Time span"
             value={view}
@@ -512,136 +512,150 @@ export function HeartbeatsPage() {
             }}
           />
         </div>
-        <div className="empty:hidden">
-          <HeartbeatBalanceNotice status={status.data} />
-        </div>
+      </div>
+      <div className="empty:hidden">
+        <HeartbeatBalanceNotice status={status.data} />
+      </div>
 
-        {view === '24h' ? (
-          <Section
-            title="Today, hour by hour"
-            {...(unified
-              ? { sub: 'Habits, promise steps and outreach decisions by the hour they ran' }
-              : {})}
-            aside={<MarkerLegend />}
-          >
-            {loading ? (
-              <div className="y-skeleton h-20 w-full" aria-label="Loading the heartbeats" />
-            ) : (
-              <>
-                <HourStrip cells={strip} onOpen={drawer.open} />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-                  <Legend counts={todayCounts} />
-                  {hb !== undefined && (
-                    <div className="flex items-center gap-3">
-                      <div className="w-40">
-                        <BalanceBar
-                          parts={heartbeatParts(hb)}
-                          label="Heartbeats of the last 24 hours by kind"
-                        />
-                      </div>
-                      <StatusBadge
-                        tone={dominant === null ? 'ok' : 'warn'}
-                        label={
-                          dominant === null
-                            ? 'balanced · last 24 h'
-                            : `${dominant.kind} ${dominant.percent} % · last 24 h`
-                        }
+      {view === '24h' ? (
+        <Section
+          title="Today, hour by hour"
+          {...(unified
+            ? { sub: 'Habits, promise steps and outreach decisions by the hour they ran' }
+            : {})}
+          aside={<MarkerLegend />}
+        >
+          {loading ? (
+            <SkeletonRows rows={1} lines={2} label="Loading the heartbeats" />
+          ) : (
+            <div className="y-card y-pad">
+              <HourStrip cells={strip} onOpen={drawer.open} />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+                <Legend counts={todayCounts} />
+                {hb !== undefined && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-40">
+                      <BalanceBar
+                        parts={heartbeatParts(hb)}
+                        label="Heartbeats of the last 24 hours by kind"
                       />
                     </div>
-                  )}
-                </div>
-                {!hasLog && (
-                  <p className="mt-3 text-[12px] text-muted">
-                    This core does not say what each heartbeat was spent on: hours with a heartbeat
-                    run show as “other”.
-                  </p>
+                    <StatusBadge
+                      tone={dominant === null ? 'ok' : 'warn'}
+                      label={
+                        dominant === null
+                          ? 'balanced · last 24 h'
+                          : `${dominant.kind} ${dominant.percent} % · last 24 h`
+                      }
+                    />
+                  </div>
                 )}
-              </>
-            )}
-          </Section>
-        ) : (
-          <Section title="Last 7 days" sub="One row per day, one block per hour" aside={<Legend />}>
-            {loading ? (
-              <div className="y-skeleton h-40 w-full" aria-label="Loading the heartbeats" />
-            ) : (
-              <WeekGrid rows={weekRows(beats, parsed.outreach, now)} />
-            )}
-          </Section>
-        )}
-
-        <Section
-          title="Outreach decisions"
-          sub={
-            hasLog
-              ? `${decisionSummary(parsed.outreach)} · whether ${name} wrote to someone, and why`
-              : `Each outreach decision is whether ${name} writes to someone`
-          }
-          aside={
-            <Link to="/activity?category=decision" className="y-link text-[12.5px]">
-              All decisions →
-            </Link>
-          }
-        >
-          {jobs.isError ? (
-            <p className="text-[13px] text-muted">The heartbeat log could not be read.</p>
-          ) : hasLog ? (
-            parsed.outreach.length === 0 ? (
-              <TableMessage icon="empty" title="No outreach decisions yet" />
-            ) : (
-              <OutreachTable items={parsed.outreach} people={people} now={now} runHref={runHref} />
-            )
-          ) : decisions.isPending ? (
-            <div className="y-skeleton h-24 w-full" />
-          ) : (
-            <>
-              <ActivityList items={decisions.items.filter((e) => e.type === 'outreach_decision')} />
-              <LoadMore
-                hasMore={decisions.hasNextPage}
-                loading={decisions.isFetchingNextPage}
-                onLoad={() => void decisions.fetchNextPage()}
-              />
-            </>
+              </div>
+              {!hasLog && (
+                <p className="y-d mt-3">
+                  This core does not say what each heartbeat was spent on: hours with a heartbeat
+                  run show as “other”.
+                </p>
+              )}
+            </div>
           )}
         </Section>
-
-        <Section
-          title="Heartbeat runs"
-          aside={
-            <Link to="/runs?kind=heartbeat" className="y-link text-[12.5px]">
-              All in Runs →
-            </Link>
-          }
-        >
-          <div className="overflow-hidden rounded-lg border border-line">
-            <DataTable
-              rows={runs.items}
-              columns={runColumns(beats, now)}
-              rowKey={(t) => t.runId}
-              rowLabel={(t) => `Heartbeat ${relativeTime(t.startedAt, now)}, ${t.outcome}`}
-              onOpen={(t) => {
-                drawer.open(t.runId);
-              }}
-              rowHref={(t) => `/runs/${encodeURIComponent(t.runId)}`}
-              selectedKey={drawer.openId}
-              timeOf={(t) => t.startedAt}
-              now={now}
-              density="dense"
-              state={{
-                loading: runs.isPending,
-                error: runs.error,
-                onRetry: () => void runs.refetch(),
-              }}
-              empty={<TableMessage icon="empty" title="No heartbeat runs in this range" />}
-              caption="Heartbeat runs"
-            />
-            <LoadMore
-              hasMore={runs.hasNextPage}
-              loading={runs.isFetchingNextPage}
-              onLoad={() => void runs.fetchNextPage()}
-            />
-          </div>
+      ) : (
+        <Section title="Last 7 days" sub="One row per day, one block per hour" aside={<Legend />}>
+          {loading ? (
+            <SkeletonRows rows={3} lines={1} tight label="Loading the heartbeats" />
+          ) : (
+            <div className="y-card y-pad">
+              <WeekGrid rows={weekRows(beats, parsed.outreach, now)} />
+            </div>
+          )}
         </Section>
-      </div>
+      )}
+
+      <Section
+        title="Outreach decisions"
+        sub={
+          hasLog
+            ? `${decisionSummary(parsed.outreach)} · whether ${name} wrote to someone, and why`
+            : `Each outreach decision is whether ${name} writes to someone`
+        }
+        aside={
+          <Link to="/activity?category=decision" className="y-link text-[12.5px]">
+            All decisions →
+          </Link>
+        }
+      >
+        {jobs.isError ? (
+          <LoadFailed
+            what="The heartbeat log"
+            error={jobs.error}
+            onRetry={() => void jobs.refetch()}
+          />
+        ) : hasLog ? (
+          parsed.outreach.length === 0 ? (
+            <EmptyCard title="No outreach decisions yet" />
+          ) : (
+            <OutreachTable items={parsed.outreach} people={people} now={now} runHref={runHref} />
+          )
+        ) : decisions.isPending ? (
+          <SkeletonRows rows={2} label="Loading the decisions" />
+        ) : (
+          <>
+            {decisions.items.some((e) => e.type === 'outreach_decision') ? (
+              <div className="y-card y-pad">
+                <ActivityList
+                  items={decisions.items.filter((e) => e.type === 'outreach_decision')}
+                />
+              </div>
+            ) : (
+              <EmptyCard title="No outreach decisions in this range" />
+            )}
+            <LoadMore
+              hasMore={decisions.hasNextPage}
+              loading={decisions.isFetchingNextPage}
+              onLoad={() => void decisions.fetchNextPage()}
+            />
+          </>
+        )}
+      </Section>
+
+      <Section
+        title="Heartbeat runs"
+        aside={
+          <Link to="/runs?kind=heartbeat" className="y-link text-[12.5px]">
+            All in Runs →
+          </Link>
+        }
+      >
+        <div className="y-card overflow-hidden">
+          <DataTable
+            rows={runs.items}
+            columns={runColumns(beats, now)}
+            rowKey={(t) => t.runId}
+            rowLabel={(t) => `Heartbeat ${relativeTime(t.startedAt, now)}, ${t.outcome}`}
+            onOpen={(t) => {
+              drawer.open(t.runId);
+            }}
+            rowHref={(t) => `/runs/${encodeURIComponent(t.runId)}`}
+            selectedKey={drawer.openId}
+            timeOf={(t) => t.startedAt}
+            now={now}
+            density="dense"
+            state={{
+              loading: runs.isPending,
+              error: runs.error,
+              onRetry: () => void runs.refetch(),
+            }}
+            empty={<TableMessage icon="empty" title="No heartbeat runs in this range" />}
+            caption="Heartbeat runs"
+          />
+          <LoadMore
+            hasMore={runs.hasNextPage}
+            loading={runs.isFetchingNextPage}
+            onLoad={() => void runs.fetchNextPage()}
+          />
+        </div>
+      </Section>
       {drawer.openId !== null && (
         <RunDrawer runId={drawer.openId} people={people} now={now} onClose={drawer.close} />
       )}

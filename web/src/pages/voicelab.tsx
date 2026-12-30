@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { NewRunPanel } from '../components/voicelab-new-run';
-import { VoicelabRunsTable } from '../components/voicelab-results';
-import { EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
+import { VoicelabRunsTable, VoicelabSteps } from '../components/voicelab-results';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { PageHeader } from '../components/ui';
 import { getJson } from '../lib/api';
 import { voicelabKeys, voicelabRunsSchema } from '../lib/voicelab';
 import { usePersonaName } from '../lib/persona-name';
@@ -24,11 +25,17 @@ function RunsPanel() {
         ? 10_000
         : false,
   });
-  if (runs.isPending) return <Spinner />;
-  if (runs.isError) return <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />;
-  if (runs.data.items.length === 0) return <EmptyState>No voicelab runs yet.</EmptyState>;
+  if (runs.isPending) return <SkeletonRows rows={3} label="Loading the runs" />;
+  if (runs.isError)
+    return <LoadFailed what="The runs" error={runs.error} onRetry={() => void runs.refetch()} />;
+  if (runs.data.items.length === 0)
+    return (
+      <EmptyCard title="No runs yet">
+        Start one under New run: choose a day, the variants and a spend cap.
+      </EmptyCard>
+    );
   return (
-    <div className="overflow-x-auto">
+    <div className="y-card overflow-x-auto">
       <VoicelabRunsTable items={runs.data.items} />
     </div>
   );
@@ -76,17 +83,13 @@ export function VoicelabPage() {
   };
 
   return (
-    <>
+    <div className="y-page">
       <PageHeader
         title="Voicelab"
         description={`Replay a day of your DM with ${name} through other models or an edited persona, rate the replies without knowing which is which, and see which variant did best. Runs cost real money, up to the spend cap you set.`}
       />
-      <div
-        role="tablist"
-        aria-label="Voicelab"
-        onKeyDown={onKey}
-        className="mb-4 flex gap-1 border-b border-line"
-      >
+      <VoicelabSteps step={1} />
+      <div role="tablist" aria-label="Voicelab" onKeyDown={onKey} className="y-tabs -mt-2">
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -102,9 +105,7 @@ export function VoicelabPage() {
             onClick={() => {
               select(t.id);
             }}
-            className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium ${
-              tab === t.id ? 'border-brand text-fg' : 'border-transparent text-muted hover:text-fg '
-            }`}
+            className="y-tab"
           >
             {t.label}
           </button>
@@ -123,6 +124,6 @@ export function VoicelabPage() {
           <RunsPanel />
         </div>
       )}
-    </>
+    </div>
   );
 }

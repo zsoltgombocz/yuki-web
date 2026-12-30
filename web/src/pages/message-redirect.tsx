@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
 import { runPath } from '../components/turns';
-import { EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { PageHeader } from '../components/ui';
 import { ApiError, getJson } from '../lib/api';
 import { messageRunSchema } from '../lib/schemas';
 
@@ -14,17 +15,23 @@ export function MessageRedirectPage() {
       getJson(`/api/v1/messages/${encodeURIComponent(id)}/run`, messageRunSchema, {}, signal),
     retry: false,
   });
-  if (q.isPending) return <Spinner label="Finding the run for this message" />;
+  if (q.isPending)
+    return (
+      <div className="y-page">
+        <PageHeader title="Message" />
+        <SkeletonRows rows={1} label="Finding the run for this message" />
+      </div>
+    );
   if (q.isError) {
     return (
-      <>
+      <div className="y-page">
         <PageHeader title="Message" />
         {q.error instanceof ApiError && q.error.status === 404 ? (
-          <EmptyState>No run is known for message {id}.</EmptyState>
+          <EmptyCard title="No run for this message">No run is known for message {id}.</EmptyCard>
         ) : (
-          <ErrorState error={q.error} />
+          <LoadFailed what="The run" error={q.error} onRetry={() => void q.refetch()} />
         )}
-      </>
+      </div>
     );
   }
   return <Navigate to={runPath(q.data.runId)} replace />;

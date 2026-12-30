@@ -15,13 +15,14 @@ export function HeartbeatBalanceNotice({
   const w = heartbeatWarningOf(status);
   if (w === null) return null;
   return (
-    <div role="status" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-fg">
-      <p>
+    <div role="status" className="y-request" data-tone="warn">
+      <span className="y-request-dot" aria-hidden="true" />
+      <p className="text-fg">
         <span className="font-medium">Unbalanced heartbeats:</span> {w.text}
         {w.kind === 'promise' && (
           <>
             {' '}
-            <Link to="/promises" className="font-medium underline hover:no-underline">
+            <Link to="/promises" className="y-link font-medium">
               Review the open promises
             </Link>{' '}
             and close or drop the ones that are done or no longer worth the effort.

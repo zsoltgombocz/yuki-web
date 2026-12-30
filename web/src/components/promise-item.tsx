@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { postJson } from '../lib/api';
+import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { createdSchema, isOpenRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
@@ -14,7 +14,6 @@ import {
 import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { PromiseRow, type PromiseRowState } from './promises-view';
 import { SendingBanner } from './request-status';
-import { ErrorState } from './ui';
 
 /*
  * One open promise with its Close (kept) and Drop (archived) requests, shared by the Promises page
@@ -47,7 +46,20 @@ export function FiledOutcome({ requestId }: { requestId: string }) {
     void qc.invalidateQueries({ queryKey: peopleKeys.all });
   }, [done, qc]);
   if (request.isError)
-    return <ErrorState error={request.error} onRetry={() => void request.refetch()} />;
+    return (
+      <p role="alert" className="y-request" data-tone="bad">
+        <span className="y-request-dot" aria-hidden="true" />
+        <span className="text-fg">{errorMessage(request.error)}</span>
+        <button
+          type="button"
+          className="y-btn"
+          data-variant="ghost"
+          onClick={() => void request.refetch()}
+        >
+          Try again
+        </button>
+      </p>
+    );
   if (request.data === undefined) return <SendingBanner />;
   return <RequestOutcome request={request.data} />;
 }
@@ -60,10 +72,13 @@ export function PromiseItem({
   filed,
   onFiled,
   runHref,
+  row = false,
 }: {
   promise: OpenPromise;
   now: number;
   name: string;
+  /** A row in the caller's card instead of a card of its own. */
+  row?: boolean;
   /** Where the run that made the promise opens. */
   runHref?: (runId: string) => string;
   filed: Filed | undefined;
@@ -92,10 +107,14 @@ export function PromiseItem({
       now={now}
       name={name}
       state={state}
+      row={row}
       {...(runHref !== undefined ? { runHref } : {})}
       outcome={
         send.isError ? (
-          <ErrorState error={send.error} />
+          <p role="alert" className="y-request" data-tone="bad">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="text-fg">{errorMessage(send.error)}</span>
+          </p>
         ) : filed !== undefined ? (
           <FiledOutcome requestId={filed.requestId} />
         ) : undefined

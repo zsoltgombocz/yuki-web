@@ -34,7 +34,7 @@ import {
 import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
-import { Card, EmptyState, ErrorState, Spinner } from './ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
 import { usePersonaName } from '../lib/persona-name';
 
 /** What a run's progress card says for a request. Every value is rendered as text. */
@@ -50,14 +50,11 @@ export function RunProgressBody({ request }: { request: AdminRequest }) {
   if (request.status === 'running' && r !== null)
     return (
       <div className="flex flex-col gap-1" aria-live="polite">
-        <p className="flex items-center gap-2">
-          <span
-            className="size-4 animate-spin rounded-full border-2 border-line-strong border-t-brand"
-            aria-hidden="true"
-          />
+        <p className="y-request" data-tone="run">
+          <span className="y-request-dot" data-pulse="true" aria-hidden="true" />
           Running since <time dateTime={r.processedAt}>{formatDateTime(r.processedAt)}</time>.
         </p>
-        <p className="text-muted">
+        <p className="y-m">
           A run takes minutes, longer for a long span or many variants. You can leave this page: the
           run goes on, and this page picks it up again when you come back.
         </p>
@@ -72,7 +69,11 @@ export function RunProgressBody({ request }: { request: AdminRequest }) {
           {r?.voicelab?.costUsd !== undefined ? ` and spent ${formatUsd(r.voicelab.costUsd)}` : ''}.
         </p>
         <div>
-          <Link to={`/voicelab/runs/${encodeURIComponent(request.id)}`} className="btn btn-primary">
+          <Link
+            to={`/voicelab/runs/${encodeURIComponent(request.id)}`}
+            className="y-btn"
+            data-variant="primary"
+          >
             Rate this run
           </Link>
         </div>
@@ -93,24 +94,32 @@ function RunProgress({ id, onDismiss }: { id: string; onDismiss: () => void }) {
     void qc.invalidateQueries({ queryKey: voicelabKeys.runs });
   }, [final, qc]);
   return (
-    <Card
-      title="Run"
-      actions={
-        final || q.isError ? (
-          <button type="button" className="btn btn-sm" onClick={onDismiss}>
+    <section className="y-sec" aria-label="Run">
+      <h2 className="y-h2">The run</h2>
+      {q.isPending ? (
+        <SkeletonRows rows={1} label="Loading the run" />
+      ) : q.isError ? (
+        <LoadFailed what="The run" error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
+        <div className="y-card y-pad flex flex-col gap-3">
+          <RunProgressBody request={q.data} />
+          {final && (
+            <div>
+              <button type="button" className="y-btn" data-variant="ghost" onClick={onDismiss}>
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {q.isError && (
+        <div>
+          <button type="button" className="y-btn" data-variant="ghost" onClick={onDismiss}>
             Dismiss
           </button>
-        ) : undefined
-      }
-    >
-      {q.isPending ? (
-        <Spinner />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : (
-        <RunProgressBody request={q.data} />
+        </div>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -129,7 +138,7 @@ function EstimateView({
     return <RequestOutcome request={request} />;
   const turns = request.result?.voicelab?.turns;
   return (
-    <div className="flex flex-col gap-2" aria-live="polite">
+    <div className="y-m flex flex-col gap-2" aria-live="polite">
       <p>
         {turns !== undefined && (
           <>
@@ -182,7 +191,7 @@ function PersonaOverride({
   const current = selected !== null && names.includes(selected) ? selected : (names[0] ?? null);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-muted">
+      <p className="y-d">
         {changes.length === 0
           ? 'No file changed yet: the run would use the live persona.'
           : `${String(changes.length)} ${changes.length === 1 ? 'file' : 'files'} changed for this run: ${changes.map((c) => c.name).join(', ')}.`}{' '}
@@ -332,7 +341,7 @@ export function NewRunPanel() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-7">
       {tracked !== null && (
         <RunProgress
           key={tracked}
@@ -343,141 +352,144 @@ export function NewRunPanel() {
           }}
         />
       )}
-      <Card title="1 · Time range">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.date} className="label">
+      <section className="y-sec" aria-label="Which day">
+        <h2 className="y-h2">Which day</h2>
+        <div className="y-card y-pad flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-end gap-4">
+            <label htmlFor={ids.date} className="y-lab">
               Day
+              <input
+                id={ids.date}
+                type="date"
+                value={date}
+                max={localDay(new Date(browserClock.now()))}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                }}
+              />
             </label>
-            <input
-              id={ids.date}
-              type="date"
-              value={date}
-              max={localDay(new Date(browserClock.now()))}
-              onChange={(e) => {
-                setDate(e.target.value);
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.from} className="label">
+            <label htmlFor={ids.from} className="y-lab">
               From
+              <input
+                id={ids.from}
+                type="time"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                }}
+              />
             </label>
-            <input
-              id={ids.from}
-              type="time"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.to} className="label">
+            <label htmlFor={ids.to} className="y-lab">
               To
+              <input
+                id={ids.to}
+                type="time"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                }}
+              />
             </label>
-            <input
-              id={ids.to}
-              type="time"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-              }}
-            />
           </div>
+          <p className="y-m">
+            Server-local time. Every message you wrote to {name} in this span becomes a turn; each
+            variant answers it with the real history and only the memories from before it.
+          </p>
         </div>
-        <p className="mt-2 text-xs text-muted">
-          Server-local time. Every message you wrote to {name} in this span becomes a turn; each
-          variant answers it with the real history and only the memories from before it.
-        </p>
-      </Card>
+      </section>
 
-      <Card title="2 · Variants">
+      <section className="y-sec" aria-label="Which models">
+        <h2 className="y-h2">
+          Which models <span className="y-h2-n">{selected.length}</span>
+        </h2>
         {variants.isPending ? (
-          <Spinner />
+          <SkeletonRows rows={3} label="Loading the variants" />
         ) : variants.isError ? (
-          <ErrorState error={variants.error} onRetry={() => void variants.refetch()} />
+          <LoadFailed
+            what="The variants"
+            error={variants.error}
+            onRetry={() => void variants.refetch()}
+          />
         ) : variants.data.variants.length === 0 ? (
-          <EmptyState>
+          <EmptyCard title="No variants yet">
             The server has not published a variant list yet (it does when the admin request
             processor runs).
-          </EmptyState>
+          </EmptyCard>
         ) : (
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="y-card">
             <legend className="sr-only">Variants</legend>
-            <ul className="grid gap-1.5 sm:grid-cols-2">
-              {variants.data.variants.map((v) => {
-                const on = selected.includes(v.id);
-                return (
-                  <li key={v.id}>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={!on && selected.length >= VOICELAB_MAX_VARIANTS}
-                        onChange={() => {
-                          toggle(v.id);
-                        }}
-                      />
-                      <span className="font-mono text-xs">{v.id}</span>
-                      <span className="truncate text-xs text-muted">{v.model}</span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="text-xs text-muted">
-              Up to {VOICELAB_MAX_VARIANTS}. {selected.length} chosen.
-            </p>
+            {variants.data.variants.map((v) => {
+              const on = selected.includes(v.id);
+              return (
+                <label key={v.id} className="y-row y-opt gap-y-0.5">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={!on && selected.length >= VOICELAB_MAX_VARIANTS}
+                    onChange={() => {
+                      toggle(v.id);
+                    }}
+                  />
+                  <span className="font-mono text-[13px]">{v.id}</span>
+                  <span className="y-d [overflow-wrap:anywhere]">{v.model}</span>
+                </label>
+              );
+            })}
           </fieldset>
         )}
-        <div className="mt-4 flex flex-wrap items-end gap-4">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.samples} className="label">
-              Samples per turn
-            </label>
-            <select
-              id={ids.samples}
-              value={samples}
-              onChange={(e) => {
-                setSamples(Number(e.target.value));
-              }}
-            >
-              {Array.from({ length: VOICELAB_MAX_SAMPLES }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.cap} className="label">
-              Spend cap (USD)
-            </label>
-            <input
-              id={ids.cap}
-              type="number"
-              min={0.5}
-              max={VOICELAB_MAX_USD}
-              step={0.5}
-              value={Number.isFinite(maxUsd) ? maxUsd : ''}
-              onChange={(e) => {
-                setMaxUsd(e.target.value === '' ? Number.NaN : Number(e.target.value));
-              }}
-              className="w-28"
-            />
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          The cap is the run&apos;s own budget: the run stops when it is reached, and the server
-          refuses a run whose estimate is above it.
+        <p className="y-m">
+          Up to {VOICELAB_MAX_VARIANTS}. {selected.length} chosen.
         </p>
-      </Card>
+      </section>
 
-      <Card title="3 · Persona">
-        <fieldset className="flex flex-col gap-2">
+      <section className="y-sec" aria-label="How much">
+        <h2 className="y-h2">How much</h2>
+        <div className="y-card y-pad flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-end gap-4">
+            <label htmlFor={ids.samples} className="y-lab">
+              Samples per turn
+              <select
+                id={ids.samples}
+                value={samples}
+                onChange={(e) => {
+                  setSamples(Number(e.target.value));
+                }}
+              >
+                {Array.from({ length: VOICELAB_MAX_SAMPLES }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label htmlFor={ids.cap} className="y-lab">
+              Spend cap (USD)
+              <input
+                id={ids.cap}
+                type="number"
+                min={0.5}
+                max={VOICELAB_MAX_USD}
+                step={0.5}
+                value={Number.isFinite(maxUsd) ? maxUsd : ''}
+                onChange={(e) => {
+                  setMaxUsd(e.target.value === '' ? Number.NaN : Number(e.target.value));
+                }}
+                className="w-28"
+              />
+            </label>
+          </div>
+          <p className="y-m">
+            The cap is the run&apos;s own budget: the run stops when it is reached, and the server
+            refuses a run whose estimate is above it.
+          </p>
+        </div>
+      </section>
+
+      <section className="y-sec" aria-label="Persona">
+        <h2 className="y-h2">Persona</h2>
+        <fieldset className="y-card">
           <legend className="sr-only">Persona for this run</legend>
-          <label className="flex items-center gap-2">
+          <label className="y-row y-opt gap-y-0.5">
             <input
               type="radio"
               name="voicelab-persona"
@@ -486,9 +498,9 @@ export function NewRunPanel() {
                 setPersonaMode('live');
               }}
             />
-            The live persona
+            <span>The live persona</span>
           </label>
-          <label className="flex items-center gap-2">
+          <label className="y-row y-opt gap-y-0.5">
             <input
               type="radio"
               name="voicelab-persona"
@@ -497,76 +509,75 @@ export function NewRunPanel() {
                 setPersonaMode('edited');
               }}
             />
-            Edited copies for this run only
+            <span>Edited copies for this run only</span>
+            <span className="y-d">Used only by this run; the live persona is not touched.</span>
           </label>
         </fieldset>
-        {personaMode === 'edited' && (
-          <div className="mt-3">
-            {live.isPending ? (
-              <Spinner />
-            ) : live.isError ? (
-              <ErrorState error={live.error} onRetry={() => void live.refetch()} />
-            ) : (
-              <PersonaOverride live={live.data} edits={edits} setEdits={setEdits} />
-            )}
-          </div>
-        )}
-      </Card>
+        {personaMode === 'edited' &&
+          (live.isPending ? (
+            <SkeletonRows rows={2} label="Loading the persona" />
+          ) : live.isError ? (
+            <LoadFailed what="The persona" error={live.error} onRetry={() => void live.refetch()} />
+          ) : (
+            <PersonaOverride live={live.data} edits={edits} setEdits={setEdits} />
+          ))}
+      </section>
 
-      <Card title="4 · Estimate and start">
-        <div className="flex flex-col gap-3">
-          {problems.length > 0 && (
-            <ul className="list-disc pl-5 text-bad-fg">
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn"
-              disabled={problems.length > 0 || askEstimate.isPending}
-              onClick={() => {
-                askEstimate.mutate(params);
-              }}
-            >
-              {askEstimate.isPending
-                ? 'Asking…'
-                : estimate === null
-                  ? 'Estimate'
-                  : 'Estimate again'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!canStart}
-              onClick={() => {
-                setDialogError(null);
-                setDialogOpen(true);
-              }}
-            >
-              Start run…
-            </button>
-          </div>
-          {askEstimate.isError && <ErrorState error={askEstimate.error} />}
-          {estimate !== null &&
-            (est === undefined ? (
-              <Spinner label="Estimating" />
-            ) : (
-              <EstimateView request={est} maxUsd={maxUsd} stale={stale} />
+      <section className="y-sec" aria-label="Estimate and start">
+        {problems.length > 0 && (
+          <ul className="y-err list-disc pl-5 text-[13px]">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
             ))}
-          {runOpen && (
-            <p className="text-muted">
-              A run is in progress; start the next one when it has finished.
-            </p>
-          )}
-          <p className="text-xs text-muted">
-            The estimate counts the calls and spends nothing. The report of a run holds your private
-            messages; it stays on this server and is shown only here.
-          </p>
+          </ul>
+        )}
+        <div className="y-line">
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="primary"
+            disabled={!canStart}
+            onClick={() => {
+              setDialogError(null);
+              setDialogOpen(true);
+            }}
+          >
+            Start run…
+          </button>
+          <button
+            type="button"
+            className="y-btn"
+            aria-busy={askEstimate.isPending ? 'true' : undefined}
+            disabled={problems.length > 0 || askEstimate.isPending}
+            onClick={() => {
+              askEstimate.mutate(params);
+            }}
+          >
+            {askEstimate.isPending ? 'Asking…' : estimate === null ? 'Estimate' : 'Estimate again'}
+          </button>
         </div>
-      </Card>
+        {askEstimate.isError && (
+          <p role="alert" className="y-request" data-tone="bad">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="text-fg">{errorMessage(askEstimate.error)}</span>
+          </p>
+        )}
+        {estimate !== null &&
+          (est === undefined ? (
+            <p className="y-m" role="status">
+              Estimating…
+            </p>
+          ) : (
+            <EstimateView request={est} maxUsd={maxUsd} stale={stale} />
+          ))}
+        {runOpen && (
+          <p className="y-m">A run is in progress; start the next one when it has finished.</p>
+        )}
+        <p className="y-d">
+          The estimate counts the calls and spends nothing. The report of a run holds your private
+          messages; it stays on this server and is shown only here.
+        </p>
+      </section>
 
       {dialogOpen && (
         <StepUpDialog
@@ -596,7 +607,7 @@ export function NewRunPanel() {
               Persona: {changes.length === 0 ? 'live' : `${String(changes.length)} edited files`}
             </li>
           </ul>
-          <p className="mt-3 text-muted">
+          <p className="mt-3">
             The run calls the models for real and stops at the cap. It takes minutes; you can follow
             it here.
           </p>

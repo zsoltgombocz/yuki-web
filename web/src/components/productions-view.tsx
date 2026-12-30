@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { postJson } from '../lib/api';
+import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { isRouteUnsupported } from '../lib/core-support';
 import { shortDateTime } from '../lib/mind';
@@ -52,11 +52,11 @@ import {
 import { useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
 import { costText } from './kit/cost';
-import { TableMessage } from './kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
+import { useNameCrumb } from '../lib/crumb';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
 import { RequestStatusBanner, SendingBanner } from './request-status';
-import { ErrorState } from './ui';
 
 /*
  * The Productions page's parts: the queue (waiting for you first), the format mix against the
@@ -65,6 +65,21 @@ import { ErrorState } from './ui';
  * from the web: rendered as React text only, never as markup; a source URL is a link only when
  * it is http(s).
  */
+
+/** A request that could not be sent (or read back): why, and Try again where it helps. */
+function SendFailed({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <p role="alert" className="y-request" data-tone="bad">
+      <span className="y-request-dot" aria-hidden="true" />
+      <span className="text-fg">{errorMessage(error)}</span>
+      {onRetry !== undefined && (
+        <button type="button" className="y-btn" data-variant="ghost" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </p>
+  );
+}
 
 /** A local date and time with the exact time on hover. */
 function LocalTime({ iso }: { iso: string }) {
@@ -78,12 +93,9 @@ function LocalTime({ iso }: { iso: string }) {
 /** The note shown when the core is older than productions. */
 export function ProductionsNeedNewerCore() {
   return (
-    <section className="y-card p-4">
-      <p className="text-[13px] text-muted">
-        Productions needs {PRODUCTIONS_MIN_CORE}. Update yuki-core to see her video productions
-        here.
-      </p>
-    </section>
+    <EmptyCard title="This needs a newer yuki-core">
+      Productions needs {PRODUCTIONS_MIN_CORE}. Update yuki-core to see her video productions here.
+    </EmptyCard>
   );
 }
 
@@ -105,36 +117,33 @@ export function ProductionRow({
   onOpen: (id: string) => void;
 }) {
   return (
-    <li>
-      <button
-        type="button"
-        aria-current={selected ? 'true' : undefined}
-        className={`flex w-full flex-col gap-1 border-b border-line px-4 py-3 text-left last:border-b-0 hover:bg-raised ${selected ? 'bg-raised' : ''}`}
-        onClick={() => {
-          onOpen(item.id);
-        }}
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">
-            {item.title === '' ? '(untitled)' : item.title}
-          </span>
-          <StateBadge state={item.state} />
+    <li className="y-row" data-go="true" aria-current={selected ? 'true' : undefined}>
+      <div className="y-rt">
+        <button
+          type="button"
+          className="y-t after:absolute after:inset-0 after:content-['']"
+          onClick={() => {
+            onOpen(item.id);
+          }}
+        >
+          {item.title === '' ? '(untitled)' : item.title}
+        </button>
+        <StateBadge state={item.state} />
+      </div>
+      <p className="y-m y-dots flex flex-wrap gap-x-2">
+        <span>{item.format ?? 'no format yet'}</span>
+        <span className="tabular-nums">
+          rev {String(item.revision)}
+          {item.approvedRevision !== null && ` · approved rev ${String(item.approvedRevision)}`}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted">
-          <span>{item.format ?? 'no format yet'}</span>
-          <span className="tabular-nums">
-            rev {String(item.revision)}
-            {item.approvedRevision !== null && ` · approved rev ${String(item.approvedRevision)}`}
-          </span>
-          <span className="tabular-nums">{costText(item.costUsd)}</span>
-          <span className="ml-auto">
-            updated <RelTime iso={item.updatedAt} now={now} />
-          </span>
+        <span className="tabular-nums">{costText(item.costUsd)}</span>
+        <span>
+          updated <RelTime iso={item.updatedAt} now={now} />
         </span>
-        {item.failure !== null && item.failure !== '' && (
-          <span className="text-[12px] break-words text-bad-fg">{item.failure}</span>
-        )}
-      </button>
+      </p>
+      {item.failure !== null && item.failure !== '' && (
+        <p className="y-err text-[13px] [overflow-wrap:anywhere]">{item.failure}</p>
+      )}
     </li>
   );
 }
@@ -147,70 +156,70 @@ export function FormatMix({
   const rows = mixRows(formatMix, targetMix);
   if (rows.length === 0) return null;
   return (
-    <section className="y-card p-4" aria-label="Format mix">
-      <h2 className="mb-1 text-[13px] font-semibold">Format mix</h2>
-      <p className="mb-3 text-[12px] text-muted">
+    <section className="y-sec" aria-label="Format mix">
+      <h2 className="y-h2">Format mix</h2>
+      <p className="y-m">
         The formats of her last productions against your target in formats.yaml (a hint for her,
         never enforced).
       </p>
-      <table className="w-full text-[12.5px]">
-        <thead>
-          <tr className="text-left text-[11px] text-muted">
-            <th scope="col" className="py-1 font-normal">
-              Format
-            </th>
-            <th scope="col" className="w-1/2 py-1 font-normal">
-              Now <span className="sr-only">against the target</span>
-            </th>
-            <th scope="col" className="py-1 text-right font-normal">
-              Now
-            </th>
-            <th scope="col" className="py-1 text-right font-normal">
-              Target
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.format} className="border-t border-line">
-              <th scope="row" className="py-1.5 pr-2 text-left font-medium break-words">
-                {r.format}
+      <div className="y-card">
+        <table className="y-tbl">
+          <thead>
+            <tr>
+              <th scope="col">Format</th>
+              <th scope="col" className="w-1/2">
+                Now <span className="sr-only">against the target</span>
               </th>
-              <td className="py-1.5">
-                <svg
-                  viewBox="0 0 100 6"
-                  preserveAspectRatio="none"
-                  className="h-2 w-full"
-                  aria-hidden="true"
-                >
-                  <rect className="y-bar-track" x="0" y="1" width="100" height="4" rx="2" />
-                  <rect
-                    className="fill-brand"
-                    x="0"
-                    y="1"
-                    width={Math.min(100, Math.max(0, r.actual * 100))}
-                    height="4"
-                    rx="2"
-                  />
-                  {r.target !== null && (
-                    <rect
-                      className="fill-fg"
-                      x={Math.min(99.4, Math.max(0, r.target * 100 - 0.3))}
-                      y="0"
-                      width="0.6"
-                      height="6"
-                    />
-                  )}
-                </svg>
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{percent(r.actual)}</td>
-              <td className="py-1.5 text-right text-muted tabular-nums">
-                {r.target === null ? '–' : percent(r.target)}
-              </td>
+              <th scope="col" className="y-num-c">
+                Now
+              </th>
+              <th scope="col" className="y-num-c">
+                Target
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.format}>
+                <th scope="row" className="[overflow-wrap:anywhere]">
+                  {r.format}
+                </th>
+                <td className="align-middle">
+                  <svg
+                    viewBox="0 0 100 6"
+                    preserveAspectRatio="none"
+                    className="h-2 w-full"
+                    aria-hidden="true"
+                  >
+                    <rect className="y-bar-track" x="0" y="1" width="100" height="4" rx="2" />
+                    <rect
+                      className="fill-brand"
+                      x="0"
+                      y="1"
+                      width={Math.min(100, Math.max(0, r.actual * 100))}
+                      height="4"
+                      rx="2"
+                    />
+                    {r.target !== null && (
+                      <rect
+                        className="fill-fg"
+                        x={Math.min(99.4, Math.max(0, r.target * 100 - 0.3))}
+                        y="0"
+                        width="0.6"
+                        height="6"
+                      />
+                    )}
+                  </svg>
+                </td>
+                <td className="y-num-c">{percent(r.actual)}</td>
+                <td className="y-num-c text-muted">
+                  {r.target === null ? '–' : percent(r.target)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -229,40 +238,37 @@ export function ProductionQueue({
 }) {
   if (list.items.length === 0)
     return (
-      <section className="y-card">
-        <TableMessage
-          icon="empty"
-          title="No productions yet"
-          text="A video idea you accept (on the Content page) or a new video of your own shows up here. Once you start it, she researches it and writes a script for your review."
-        />
-      </section>
+      <EmptyCard title="No productions yet">
+        A video idea you accept (on the Content page) or a new video of your own shows up here. Once
+        you start it, she researches it and writes a script for your review.
+      </EmptyCard>
     );
   const waiting = list.items.filter((p) => waitsForOwner(p.state)).length;
   const toStart = list.items.filter((p) => waitsForStart(p.state)).length;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="flex flex-wrap gap-x-3 text-[13px]" aria-live="polite">
+    <div className="flex flex-col gap-7">
+      <p className="y-m flex flex-wrap gap-x-3" aria-live="polite">
         {waiting === 0 ? (
-          <span className="text-muted">Nothing waits for your review.</span>
+          <span>Nothing waits for your review.</span>
         ) : (
-          <span className="font-semibold">
+          <span className="font-semibold text-fg">
             {String(waiting)} {waiting === 1 ? 'production waits' : 'productions wait'} for your
             review
           </span>
         )}
         {toStart > 0 && (
-          <span className="font-semibold">
+          <span className="font-semibold text-fg">
             {String(toStart)} accepted {toStart === 1 ? 'idea waits' : 'ideas wait'} for you to
             start
           </span>
         )}
       </p>
       {groupProductions(list.items).map((g) => (
-        <section key={g.key} aria-label={g.title} className="flex flex-col gap-2">
-          <h2 className="text-[13px] font-semibold">
-            {g.title} <span className="font-normal text-muted tabular-nums">{g.items.length}</span>
+        <section key={g.key} aria-label={g.title} className="y-sec">
+          <h2 className="y-h2">
+            {g.title} <span className="y-h2-n">{g.items.length}</span>
           </h2>
-          <ul className="y-card overflow-hidden">
+          <ul className="y-card">
             {g.items.map((p) => (
               <ProductionRow
                 key={p.id}
@@ -288,7 +294,7 @@ export function SourceUrl({ url }: { url: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-mono text-[11.5px] break-all text-brand-fg underline"
+      className="y-link font-mono text-[12px] break-all"
     >
       {url}
     </a>
@@ -303,16 +309,12 @@ function SourceList({
   productionId: string;
   sources: readonly ProductionSource[];
 }) {
-  if (sources.length === 0) return <p className="text-[12.5px] text-muted">No sources.</p>;
+  if (sources.length === 0) return <p className="y-m">No sources.</p>;
   return (
-    <ol className="flex flex-col gap-2">
+    <ol className="y-card">
       {sources.map((s) => (
-        <li
-          key={s.id}
-          id={sourceAnchor(productionId, s.id)}
-          className="flex flex-col gap-0.5 rounded-lg border border-line px-3 py-2"
-        >
-          <span className="flex flex-wrap items-center gap-2 text-[12.5px]">
+        <li key={s.id} id={sourceAnchor(productionId, s.id)} className="y-row" data-tight="true">
+          <span className="flex flex-wrap items-center gap-2 text-[13px]">
             <span className="y-badge" data-tone="quiet">
               {s.id}
             </span>
@@ -322,7 +324,7 @@ function SourceList({
           </span>
           <SourceUrl url={s.url} />
           {s.note !== '' && (
-            <span className="text-[12px] break-words whitespace-pre-wrap text-muted">{s.note}</span>
+            <span className="y-m [overflow-wrap:anywhere] whitespace-pre-wrap">{s.note}</span>
           )}
         </li>
       ))}
@@ -332,7 +334,7 @@ function SourceList({
 
 /** A small heading inside the script review. */
 function Sub({ children }: { children: string }) {
-  return <h4 className="mt-4 mb-1.5 text-[12.5px] font-semibold">{children}</h4>;
+  return <h4 className="y-h3 mt-5 mb-2">{children}</h4>;
 }
 
 /**
@@ -356,26 +358,26 @@ export function ScriptReview({
       className="flex flex-col text-[13px]"
       aria-label={`Script, revision ${String(revision.revision)}`}
     >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
-        <dt className="text-muted">Working title</dt>
+      <dl className="y-kv">
+        <dt>Working title</dt>
         <dd className="break-words">{pkg.workingTitle}</dd>
-        <dt className="text-muted">Format</dt>
+        <dt>Format</dt>
         <dd className="break-words">
           {pkg.format}
           {pkg.targetSeconds !== null && ` · about ${String(pkg.targetSeconds)} s`}
         </dd>
-        <dt className="text-muted">Core idea</dt>
+        <dt>Core idea</dt>
         <dd className="break-words whitespace-pre-wrap">{pkg.coreIdea}</dd>
-        <dt className="text-muted">Takeaway</dt>
+        <dt>Takeaway</dt>
         <dd className="break-words whitespace-pre-wrap">{pkg.takeaway}</dd>
       </dl>
 
       <Sub>Lines</Sub>
       {revision.check === null ? (
-        <p className="mb-1 text-[12px] text-muted">The fact check has not run yet.</p>
+        <p className="y-m mb-2">The fact check has not run yet.</p>
       ) : (
         (flagged.weak > 0 || flagged.unsupported > 0) && (
-          <p className="mb-1 text-[12px] text-warn-fg" role="note">
+          <p className="y-lw mb-2 text-[13px]" role="note">
             {flagged.unsupported > 0 && `${String(flagged.unsupported)} unsupported`}
             {flagged.unsupported > 0 && flagged.weak > 0 && ' · '}
             {flagged.weak > 0 && `${String(flagged.weak)} weak`} fact line
@@ -383,22 +385,19 @@ export function ScriptReview({
           </p>
         )
       )}
-      <ol className="flex flex-col gap-1.5">
+      <ol className="y-card">
         {lines.map((l) => {
           const flag = l.check !== null && verdictFlagged(l.check.verdict);
           return (
             <li
               key={l.index}
               data-verdict={l.check?.verdict}
-              className={`flex flex-col gap-1 rounded-lg border px-3 py-2 ${
-                l.check?.verdict === 'unsupported'
-                  ? 'border-bad/50 bg-bad/10'
-                  : flag
-                    ? 'border-warn/50 bg-warn/10'
-                    : 'border-line'
+              className={`y-row gap-1 ${
+                l.check?.verdict === 'unsupported' ? 'bg-bad-bg' : flag ? 'bg-warn-bg' : ''
               }`}
+              data-tight="true"
             >
-              <span className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
+              <span className="y-d flex flex-wrap items-center gap-1.5">
                 <span className="tabular-nums">{String(l.index + 1)}</span>
                 <StatusBadge tone={markTone(l.line.mark)} label={l.line.mark} />
                 {l.check !== null && (
@@ -424,10 +423,10 @@ export function ScriptReview({
                   ),
                 )}
               </span>
-              <span className="break-words whitespace-pre-wrap">{l.line.text}</span>
+              <span className="[overflow-wrap:anywhere] whitespace-pre-wrap">{l.line.text}</span>
               {l.check !== null && l.check.reason !== '' && (
                 <span
-                  className={`text-[12px] break-words whitespace-pre-wrap ${flag ? 'text-fg' : 'text-muted'}`}
+                  className={`text-[13px] [overflow-wrap:anywhere] whitespace-pre-wrap ${flag ? 'text-fg' : 'text-muted'}`}
                 >
                   {l.check.reason}
                 </span>
@@ -439,31 +438,33 @@ export function ScriptReview({
 
       <Sub>Scenes</Sub>
       {pkg.scenes.length === 0 ? (
-        <p className="text-[12.5px] text-muted">No scenes.</p>
+        <p className="y-m">No scenes.</p>
       ) : (
-        <ol className="flex flex-col gap-1.5">
+        <ol className="y-card">
           {pkg.scenes.map((s, i) => (
-            <li key={i} className="flex flex-col gap-0.5 rounded-lg border border-line px-3 py-2">
-              <span className="text-[11.5px] text-muted tabular-nums">
-                Scene {String(i + 1)}
-                {s.lines.length > 0 &&
-                  ` · line${s.lines.length === 1 ? '' : 's'} ${s.lines.map((n) => String(n + 1)).join(', ')}`}
-                {s.seconds !== null && ` · ${String(s.seconds)} s`}
-              </span>
-              <span className="break-words whitespace-pre-wrap">
-                <span className="label mr-1.5">Performance</span>
+            <li key={i} className="y-scene">
+              <div>
+                <p className="y-t">Scene {String(i + 1)}</p>
+                <p className="y-d tabular-nums">
+                  {s.seconds !== null && `${String(s.seconds)} s`}
+                  {s.seconds !== null && s.lines.length > 0 && ' · '}
+                  {s.lines.length > 0 &&
+                    `line${s.lines.length === 1 ? '' : 's'} ${s.lines.map((n) => String(n + 1)).join(', ')}`}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+                  <span className="sr-only">Visual: </span>
+                  {s.visual}
+                </p>
+                {s.assets.length > 0 && (
+                  <p className="y-d [overflow-wrap:anywhere]">Assets: {s.assets.join(' · ')}</p>
+                )}
+              </div>
+              <p className="y-said">
+                <span className="sr-only">Performance: </span>
                 {s.performance}
-              </span>
-              <span className="break-words whitespace-pre-wrap">
-                <span className="label mr-1.5">Visual</span>
-                {s.visual}
-              </span>
-              {s.assets.length > 0 && (
-                <span className="break-words">
-                  <span className="label mr-1.5">Assets</span>
-                  {s.assets.join(' · ')}
-                </span>
-              )}
+              </p>
             </li>
           ))}
         </ol>
@@ -471,7 +472,7 @@ export function ScriptReview({
 
       <Sub>On-screen text</Sub>
       {pkg.onScreenText.length === 0 ? (
-        <p className="text-[12.5px] text-muted">None.</p>
+        <p className="y-m">None.</p>
       ) : (
         <ul className="list-disc pl-5">
           {pkg.onScreenText.map((t, i) => (
@@ -497,19 +498,17 @@ export function ScriptReview({
 
       <Sub>Filters</Sub>
       {revision.filter === null ? (
-        <p className="text-[12.5px] text-muted">The filters have not run yet.</p>
+        <p className="y-m">The filters have not run yet.</p>
       ) : (
         <div className="flex flex-col gap-1.5">
           {revision.filter.unchecked && (
-            <p
-              className="rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-[12.5px]"
-              role="note"
-            >
+            <p className="y-request" data-tone="warn" role="note">
+              <span className="y-request-dot" aria-hidden="true" />
               Unchecked: some filter could not run on this revision. Read it with extra care.
             </p>
           )}
           {revision.filter.hits.length === 0 ? (
-            <p className="text-[12.5px] text-muted">
+            <p className="y-m">
               {revision.filter.ok ? 'No filter hits.' : 'Not passed, without a named category.'}
             </p>
           ) : (
@@ -529,33 +528,35 @@ export function ScriptReview({
 
 /** The state changes, newest first: who, from → to, why and when. */
 export function ProductionEvents({ events }: { events: readonly ProductionEvent[] }) {
-  if (events.length === 0) return <p className="text-[12.5px] text-muted">No changes yet.</p>;
+  if (events.length === 0) return <p className="y-m">No changes yet.</p>;
   const sorted = [...events].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts) || b.id - a.id);
   return (
-    <ol className="flex flex-col" aria-label="State changes">
+    <ol className="y-hist" aria-label="State changes">
       {sorted.map((e) => (
-        <li key={e.id} className="flex flex-col gap-0.5 border-b border-line py-2 last:border-b-0">
-          <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-            <LocalTime iso={e.ts} />
-            <span className="y-badge" data-tone="quiet">
-              {e.actor === 'yuki' ? 'her' : e.actor === 'owner' ? 'you' : e.actor}
+        <li key={e.id}>
+          <LocalTime iso={e.ts} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="y-badge" data-tone="quiet">
+                {e.actor === 'yuki' ? 'her' : e.actor === 'owner' ? 'you' : e.actor}
+              </span>
+              <span className="text-fg">
+                {e.from === null ? '' : `${stateLabel(e.from)} → `}
+                {stateLabel(e.to)}
+              </span>
+              {e.runId !== null && (
+                <Link
+                  to={`/runs/${encodeURIComponent(e.runId)}`}
+                  className="y-link font-mono text-[12px]"
+                >
+                  run
+                </Link>
+              )}
             </span>
-            <span className="text-fg">
-              {e.from === null ? '' : `${stateLabel(e.from)} → `}
-              {stateLabel(e.to)}
-            </span>
-            {e.runId !== null && (
-              <Link
-                to={`/runs/${encodeURIComponent(e.runId)}`}
-                className="ml-auto font-mono text-brand-fg hover:underline"
-              >
-                run
-              </Link>
+            {e.reason !== null && e.reason !== '' && (
+              <span className="y-m [overflow-wrap:anywhere] whitespace-pre-wrap">{e.reason}</span>
             )}
           </span>
-          {e.reason !== null && e.reason !== '' && (
-            <span className="text-[12.5px] break-words whitespace-pre-wrap">{e.reason}</span>
-          )}
         </li>
       ))}
     </ol>
@@ -618,11 +619,11 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
   const any = allowed.start || allowed.approve || allowed.changes || allowed.reject;
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Review">
-      {send.isError && <ErrorState error={send.error} />}
+    <section className="y-df flex-col items-stretch" data-sticky="true" aria-label="Review">
+      {send.isError && <SendFailed error={send.error} />}
       {filed !== null &&
         (request.isError ? (
-          <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+          <SendFailed error={request.error} onRetry={() => void request.refetch()} />
         ) : request.data === undefined ? (
           <SendingBanner />
         ) : (
@@ -630,14 +631,41 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
         ))}
       {phase === 'sending' && filed === null && <SendingBanner />}
       {!any ? (
-        <p className="text-[12.5px] text-muted">Nothing to review in this state.</p>
+        <p className="y-m">Nothing to review in this state.</p>
+      ) : mode === 'reject' && allowed.reject ? (
+        <div className="y-acts" role="group" aria-label="Confirm rejecting">
+          <span className="y-m min-w-0 flex-1">
+            She drops this for good and cannot bring it back.
+          </span>
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="danger-fill"
+            aria-busy={busy ? 'true' : undefined}
+            disabled={busy}
+            onClick={() => {
+              send.mutate({ decision: 'reject', note: '' });
+            }}
+          >
+            Reject for good
+          </button>
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="ghost"
+            onClick={() => {
+              setMode('none');
+            }}
+          >
+            Keep it
+          </button>
+        </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="y-acts">
           {allowed.start && (
             <button
               type="button"
               className="y-btn"
-              data-size="sm"
               data-variant="primary"
               aria-expanded={mode === 'start'}
               disabled={busy}
@@ -652,7 +680,6 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             <button
               type="button"
               className="y-btn"
-              data-size="sm"
               data-variant="primary"
               disabled={busy}
               onClick={() => {
@@ -666,7 +693,6 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             <button
               type="button"
               className="y-btn"
-              data-size="sm"
               aria-expanded={mode === 'changes'}
               disabled={busy}
               onClick={() => {
@@ -680,7 +706,6 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             <button
               type="button"
               className="y-btn"
-              data-size="sm"
               data-variant="danger"
               disabled={busy}
               onClick={() => {
@@ -701,7 +726,7 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             if (startProblem === null) send.mutate({ decision: 'start', note });
           }}
         >
-          <label htmlFor={noteId} className="text-[12.5px] font-medium">
+          <label htmlFor={noteId} className="text-[13px] font-medium">
             A note for her (optional)
           </label>
           <textarea
@@ -753,7 +778,7 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
             if (problem === null) send.mutate({ decision: 'changes', note });
           }}
         >
-          <label htmlFor={noteId} className="text-[12.5px] font-medium">
+          <label htmlFor={noteId} className="text-[13px] font-medium">
             What should she change?
           </label>
           <textarea
@@ -798,40 +823,6 @@ export function ReviewActions({ production }: { production: Pick<Production, 'id
           </div>
         </form>
       )}
-      {mode === 'reject' && allowed.reject && (
-        <div
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-[12.5px]"
-          role="group"
-          aria-label="Confirm rejecting"
-        >
-          <span className="min-w-0 flex-1">
-            Reject this production? It ends here and she will not work on it again.
-          </span>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            data-variant="ghost"
-            onClick={() => {
-              setMode('none');
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            data-variant="danger"
-            disabled={busy}
-            onClick={() => {
-              send.mutate({ decision: 'reject', note: '' });
-            }}
-          >
-            Reject production
-          </button>
-        </div>
-      )}
     </section>
   );
 }
@@ -847,14 +838,13 @@ function Revisions({
   const latest = latestRevision(revisions);
   const [picked, setPicked] = useState<number | null>(null);
   const [showDiff, setShowDiff] = useState(false);
-  if (latest === null)
-    return <p className="text-[12.5px] text-muted">She has not written a script yet.</p>;
+  if (latest === null) return <p className="y-m">She has not written a script yet.</p>;
   const current = revisions.find((r) => r.revision === picked) ?? latest;
   const prev = previousRevision(revisions, current.revision);
   const ordered = [...revisions].sort((a, b) => b.revision - a.revision);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+      <div className="y-line text-[13px]">
         <label className="flex items-center gap-1.5">
           <span className="text-muted">Revision</span>
           <select
@@ -871,14 +861,11 @@ function Revisions({
             ))}
           </select>
         </label>
-        <span className="text-muted">
+        <span className="y-d">
           written <LocalTime iso={current.createdAt} />
         </span>
         {current.runId !== null && (
-          <Link
-            to={`/runs/${encodeURIComponent(current.runId)}`}
-            className="text-brand-fg hover:underline"
-          >
+          <Link to={`/runs/${encodeURIComponent(current.runId)}`} className="y-link">
             run
           </Link>
         )}
@@ -920,15 +907,24 @@ export function ProductionPanel({ id }: { id: string }) {
   // is gone, so it says both.
   if (q.isError && isRouteUnsupported(q.error))
     return (
-      <section className="flex flex-col gap-2">
-        <p className="text-[13px] text-muted">
-          No such production here. Productions needs {PRODUCTIONS_MIN_CORE}.
-        </p>
-      </section>
+      <div className="y-db">
+        <EmptyCard title="No such production here">
+          Productions needs {PRODUCTIONS_MIN_CORE}.
+        </EmptyCard>
+      </div>
     );
   if (q.isPending)
-    return <div className="y-skeleton h-60 w-full" aria-label="Loading the production" />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+    return (
+      <div className="y-db">
+        <SkeletonRows rows={4} label="Loading the production" />
+      </div>
+    );
+  if (q.isError)
+    return (
+      <div className="y-db">
+        <LoadFailed what="The production" error={q.error} onRetry={() => void q.refetch()} />
+      </div>
+    );
   const { production: p, revisions, events } = q.data;
   return <ProductionDetailView production={p} revisions={revisions} events={events} />;
 }
@@ -943,79 +939,88 @@ export function ProductionDetailView({
   revisions: readonly ProductionRevision[];
   events: readonly ProductionEvent[];
 }) {
+  useNameCrumb(p.title === '' ? undefined : p.title);
   return (
-    <article className="flex flex-col gap-4" aria-label={`Production ${p.title}`}>
-      <header className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-[17px] font-semibold break-words">
+    <article className="flex min-h-full flex-col" aria-label={`Production ${p.title}`}>
+      <header className="y-dh pr-[104px] max-md:pr-[100px]">
+        <div>
+          <h2 className="y-h1 text-[18px] [overflow-wrap:anywhere]">
             {p.title === '' ? '(untitled)' : p.title}
           </h2>
-          <StateBadge state={p.state} />
+          <div className="y-line">
+            <StateBadge state={p.state} />
+            <span className="y-d y-dots flex flex-wrap gap-x-2">
+              <span>{p.format ?? 'no format yet'}</span>
+              <span className="tabular-nums">rev {String(p.revision)}</span>
+              {p.approvedRevision !== null && (
+                <span className="tabular-nums">approved rev {String(p.approvedRevision)}</span>
+              )}
+              <span className="tabular-nums">{costText(p.costUsd)}</span>
+              <span>
+                started <LocalTime iso={p.createdAt} />
+              </span>
+            </span>
+          </div>
         </div>
+      </header>
+
+      <div className="y-db">
         {p.pitch !== '' && (
-          <p className="text-[13.5px] break-words whitespace-pre-wrap">{p.pitch}</p>
+          <section className="y-sec" aria-label="What it is about">
+            <h3 className="y-h2">What it is about</h3>
+            <p className="y-said">{p.pitch}</p>
+          </section>
         )}
-        <p className="flex flex-wrap gap-x-3 text-[12px] text-muted">
-          <span>{p.format ?? 'no format yet'}</span>
-          <span className="tabular-nums">rev {String(p.revision)}</span>
-          {p.approvedRevision !== null && (
-            <span className="tabular-nums">approved rev {String(p.approvedRevision)}</span>
-          )}
-          <span className="tabular-nums">{costText(p.costUsd)}</span>
-          <span>
-            started <LocalTime iso={p.createdAt} />
-          </span>
-        </p>
         {p.failure !== null && p.failure !== '' && (
-          <p
-            className="rounded-lg border border-bad/50 bg-bad/10 px-3 py-2 text-[12.5px] break-words whitespace-pre-wrap"
-            role="note"
-          >
-            <span className="font-semibold">Failed: </span>
-            {p.failure}
+          <p className="y-request" data-tone="bad" role="note">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="text-fg [overflow-wrap:anywhere] whitespace-pre-wrap">
+              <span className="font-semibold">Failed: </span>
+              {p.failure}
+            </span>
           </p>
         )}
         {p.note !== null && p.note !== '' && (
-          <p className="rounded-lg border border-line px-3 py-2 text-[12.5px] break-words whitespace-pre-wrap">
-            <span className="label mr-1.5">Your last note</span>
-            {p.note}
-          </p>
+          <section className="y-sec" aria-label="Your last note">
+            <h3 className="y-h2">Your last note</h3>
+            <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{p.note}</p>
+          </section>
         )}
         {waitsForStart(p.state) && (
-          <p className="text-[12px] text-muted">
+          <p className="y-m">
             This idea waits for you to start it: nothing is researched for a video before you do.
           </p>
         )}
         {p.state === 'producing' && (
-          <p className="text-[12px] text-muted">
+          <p className="y-m">
             The script is approved. Video production is not built yet, so it waits here.
           </p>
         )}
-      </header>
+
+        <section className="y-sec" aria-label="Script">
+          <h3 className="y-h2">Script</h3>
+          <Revisions key={p.id} production={p} revisions={revisions} />
+        </section>
+
+        {p.research !== null && p.research !== '' && (
+          <details className="y-card y-fold">
+            <summary>Her research</summary>
+            <div className="flex flex-col gap-3 px-4 pb-4">
+              <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{p.research}</p>
+              {p.sources.length > 0 && (
+                <SourceList productionId={`${p.id}-research`} sources={p.sources} />
+              )}
+            </div>
+          </details>
+        )}
+
+        <section className="y-sec" aria-label="History">
+          <h3 className="y-h2">History</h3>
+          <ProductionEvents events={events} />
+        </section>
+      </div>
 
       <ReviewActions key={p.id} production={p} />
-
-      <section className="flex flex-col gap-2" aria-label="Script">
-        <h3 className="text-[13px] font-semibold">Script</h3>
-        <Revisions key={p.id} production={p} revisions={revisions} />
-      </section>
-
-      {p.research !== null && p.research !== '' && (
-        <details className="rounded-lg border border-line px-3 py-2">
-          <summary className="cursor-pointer text-[12.5px] font-medium">Her research</summary>
-          <p className="mt-2 text-[12.5px] break-words whitespace-pre-wrap">{p.research}</p>
-          {p.sources.length > 0 && (
-            <div className="mt-2">
-              <SourceList productionId={`${p.id}-research`} sources={p.sources} />
-            </div>
-          )}
-        </details>
-      )}
-
-      <section className="flex flex-col gap-1" aria-label="History">
-        <h3 className="text-[13px] font-semibold">History</h3>
-        <ProductionEvents events={events} />
-      </section>
     </article>
   );
 }
@@ -1078,10 +1083,10 @@ export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) 
 
   return (
     <section className="flex flex-col gap-2" aria-label="New video">
-      {send.isError && <ErrorState error={send.error} />}
+      {send.isError && <SendFailed error={send.error} />}
       {filed !== null &&
         (request.isError ? (
-          <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+          <SendFailed error={request.error} onRetry={() => void request.refetch()} />
         ) : request.data === undefined ? (
           <SendingBanner />
         ) : (
@@ -1091,11 +1096,11 @@ export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) 
           />
         ))}
       {started !== null && (
-        <p className="text-[12.5px]">
+        <p className="text-[13px]">
           She starts researching it.{' '}
           <button
             type="button"
-            className="text-brand-fg hover:underline"
+            className="y-link"
             onClick={() => {
               onOpen(started);
             }}
@@ -1109,7 +1114,6 @@ export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) 
           <button
             type="button"
             className="y-btn"
-            data-size="sm"
             disabled={busy}
             onClick={() => {
               setOpen(true);
@@ -1127,11 +1131,11 @@ export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) 
             if (problem === null) send.mutate({ title, pitch });
           }}
         >
-          <p className="text-[12.5px] text-muted">
+          <p className="y-m">
             A video on your own topic. She starts researching it at once and writes a script for
             your review; nothing is published by her.
           </p>
-          <label htmlFor={titleId} className="text-[12.5px] font-medium">
+          <label htmlFor={titleId} className="text-[13px] font-medium">
             Title
           </label>
           <input
@@ -1145,7 +1149,7 @@ export function NewProductionForm({ onOpen }: { onOpen: (id: string) => void }) 
             }}
             className="y-control w-full text-[13px]"
           />
-          <label htmlFor={pitchId} className="text-[12.5px] font-medium">
+          <label htmlFor={pitchId} className="text-[13px] font-medium">
             What it should be about
           </label>
           <textarea

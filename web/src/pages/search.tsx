@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ItemIcon, Marked } from '../components/command-palette';
-import { Avatar } from '../components/kit/chips';
+import { Marked } from '../components/command-palette';
+import { IconSearch } from '../components/icons';
 import { SearchBox } from '../components/kit/controls';
-import { TableMessage } from '../components/kit/data-table';
-import { ErrorState } from '../components/ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { getJson } from '../lib/api';
 import { isRouteUnsupported } from '../lib/core-support';
 import { useUrlFilters } from '../lib/filters';
@@ -42,44 +41,26 @@ function HitRow({
   const meta = [
     group !== 'people' && hit.personName !== null ? hit.personName : null,
     hit.kind !== '' && group !== 'people' ? hit.kind.replace(/_/g, ' ') : null,
+    hit.when !== null ? relativeTime(hit.when, now) : null,
   ].filter((x): x is string => x !== null && x.trim() !== '');
   return (
-    <li>
-      <Link
-        to={hitHref(group, hit)}
-        className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-hover"
-      >
-        {group === 'people' || group === 'messages' ? (
-          <Avatar name={hit.personName ?? hit.title} />
-        ) : (
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-control text-muted">
-            <ItemIcon type={group} />
-          </span>
-        )}
-        <span className="min-w-0 flex-1 text-[13px] leading-snug">
-          <span className="block break-words">
-            <Marked text={hit.title} query={q} />
-          </span>
-          {hit.snippet !== null && hit.snippet.trim() !== '' && hit.snippet !== hit.title && (
-            <span className="line-clamp-2 block break-words text-muted">
-              <Marked text={hit.snippet} query={q} />
-            </span>
-          )}
-          {meta.length > 0 && (
-            <span className="block text-[11.5px] text-subtle">{meta.join(' · ')}</span>
-          )}
-        </span>
-        {hit.when !== null && (
-          <span className="shrink-0 text-[11.5px] text-muted tabular-nums">
-            {relativeTime(hit.when, now)}
-          </span>
-        )}
-      </Link>
+    <li className="y-row" data-tight="true">
+      <div className="y-rt">
+        <Link to={hitHref(group, hit)} className="y-t">
+          <Marked text={hit.title} query={q} />
+        </Link>
+        {meta.length > 0 && <span className="y-d max-w-[45%] text-right">{meta.join(' · ')}</span>}
+      </div>
+      {hit.snippet !== null && hit.snippet.trim() !== '' && hit.snippet !== hit.title && (
+        <p className="y-m line-clamp-2 [overflow-wrap:anywhere]">
+          <Marked text={hit.snippet} query={q} />
+        </p>
+      )}
     </li>
   );
 }
 
-/** The results of one group as a card with "see all". */
+/** The results of one group: a section with its count, the hits in a card, and "see all". */
 export function SearchGroupCard({
   group,
   title,
@@ -94,20 +75,20 @@ export function SearchGroupCard({
   now: number;
 }) {
   return (
-    <section className="y-card p-4" aria-label={title}>
-      <header className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="y-card-title">
-          {title} <span className="font-normal text-muted tabular-nums">{hits.length}</span>
-        </h2>
-        <Link to={seeAllHref(group, q)} className="text-[12.5px] text-brand-fg hover:underline">
-          {group === 'mindNodes' ? 'Open Mind →' : 'See all →'}
-        </Link>
-      </header>
-      <ul className="-mx-2 flex flex-col">
+    <section className="y-sec" aria-label={title}>
+      <h2 className="y-h2">
+        {title} <span className="y-h2-n">{hits.length}</span>
+      </h2>
+      <ul className="y-card">
         {hits.map((h) => (
           <HitRow key={h.id} group={group} hit={h} q={q} now={now} />
         ))}
       </ul>
+      <div>
+        <Link to={seeAllHref(group, q)} className="y-btn" data-variant="ghost">
+          {group === 'mindNodes' ? 'Open Mind' : `See all ${title.toLowerCase()}`}
+        </Link>
+      </div>
     </section>
   );
 }
@@ -129,12 +110,12 @@ export function SearchResults({
   );
   if (groups.length === 0)
     return (
-      <section className="y-card">
-        <TableMessage icon="empty" title={`Nothing matches “${q}”`} text="Try another word." />
-      </section>
+      <EmptyCard icon={<IconSearch className="size-[26px]" />} title={`Nothing matches “${q}”`}>
+        Try another word.
+      </EmptyCard>
     );
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <>
       {groups.map((g) => (
         <SearchGroupCard
           key={g.key}
@@ -145,7 +126,7 @@ export function SearchResults({
           now={now}
         />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -155,7 +136,7 @@ function isGroup(v: string): v is SearchGroup {
 
 /**
  * Search results: everything that matches a text, grouped (people, runs, messages, memories,
- * promises, mind), with a tab per group and its count. Each hit opens its entity.
+ * promises, mind), with a chip per group and its count. Each hit opens its entity.
  */
 export function SearchPage() {
   const now = useNow();
@@ -174,72 +155,79 @@ export function SearchPage() {
   const unsupported = search.isError && isRouteUnsupported(search.error);
   const result = search.data;
 
+  const chips = result !== undefined && enabled && !unsupported && (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kind">
+      {[
+        { key: '' as const, title: 'Everything' },
+        // A kind without results is no use as a filter (unless it is the one chosen).
+        ...SEARCH_GROUPS.filter((g) => result[g.key].length > 0 || group === g.key),
+      ].map((g) => {
+        const n = g.key === '' ? null : result[g.key].length;
+        return (
+          <button
+            key={g.key || 'all'}
+            type="button"
+            className="y-chipbtn"
+            aria-pressed={group === g.key}
+            onClick={() => {
+              setFilters({ group: g.key });
+            }}
+          >
+            {g.title}
+            {n !== null && <i>{n}</i>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="y-page">
+      <div className="y-head">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">
-            {q === '' ? 'Search' : `Results for “${q}”`}
-          </h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {result !== undefined && enabled
-              ? `${hitCount(result)} results · at most ${PAGE_LIMIT} per group`
-              : 'People, runs, messages, memories, promises and her mind'}
+          <h1 className="y-h1">Search</h1>
+          <p className="y-sub">
+            {result !== undefined && enabled ? (
+              <>
+                <b className="font-semibold text-fg">{hitCount(result)} results</b> for “{q}”, at
+                most {PAGE_LIMIT} of each kind.
+              </>
+            ) : (
+              'People, runs, messages, memories, promises and her mind.'
+            )}
           </p>
         </div>
-        <SearchBox
-          label="Search everything"
-          placeholder="Search everything…"
-          value={draft}
-          className="w-72"
-          onChange={(v) => {
-            setDraft(v);
-            setFilters({ q: v });
-          }}
-        />
+        <div className="y-tools">
+          <SearchBox
+            label="Search everything"
+            placeholder="Search everything…"
+            value={draft}
+            className="w-72 max-md:w-full"
+            onChange={(v) => {
+              setDraft(v);
+              setFilters({ q: v });
+            }}
+          />
+        </div>
       </div>
+      {chips}
       {unsupported ? (
         <NeedsNewerCore what="Searching everything" />
       ) : !enabled ? (
-        <p className="text-[13px] text-muted">
+        <EmptyCard icon={<IconSearch className="size-[26px]" />} title="What are you looking for?">
           Type at least {SEARCH_MIN_CHARS} characters to search.
-        </p>
+        </EmptyCard>
       ) : search.isError ? (
-        <ErrorState error={search.error} onRetry={() => void search.refetch()} />
+        <LoadFailed what="The results" error={search.error} onRetry={() => void search.refetch()} />
       ) : result === undefined ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="y-skeleton h-40" />
-          ))}
-        </div>
+        ['People', 'Runs', 'Memories'].map((t) => (
+          <section key={t} className="y-sec">
+            <h2 className="y-h2">{t}</h2>
+            <SkeletonRows rows={2} tight label={`Loading the ${t.toLowerCase()}`} />
+          </section>
+        ))
       ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Group">
-            {[{ key: '' as const, title: 'All' }, ...SEARCH_GROUPS].map((g) => {
-              const n = g.key === '' ? hitCount(result) : result[g.key].length;
-              return (
-                <button
-                  key={g.key || 'all'}
-                  type="button"
-                  role="radio"
-                  aria-checked={group === g.key}
-                  onClick={() => {
-                    setFilters({ group: g.key });
-                  }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
-                    group === g.key
-                      ? 'border-brand/50 bg-brand-soft text-fg'
-                      : 'border-line bg-control text-muted hover:text-fg'
-                  }`}
-                >
-                  {g.title}
-                  <span className="tabular-nums opacity-70">{n}</span>
-                </button>
-              );
-            })}
-          </div>
-          <SearchResults result={result} q={q} group={group} now={now} />
-        </>
+        <SearchResults result={result} q={q} group={group} now={now} />
       )}
     </div>
   );
