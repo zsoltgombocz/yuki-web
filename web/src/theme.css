@@ -143,6 +143,10 @@ html.dark,
   --color-selected: var(--y-selected);
   --color-ok: var(--y-ok);
   --color-ok-fg: var(--y-ok-fg);
+  --color-ok-bg: var(--y-ok-bg);
+  --color-warn-bg: var(--y-warn-bg);
+  --color-bad-bg: var(--y-bad-bg);
+  --color-run-bg: var(--y-run-bg);
   --color-warn: var(--y-warn);
   --color-warn-fg: var(--y-warn-fg);
   --color-bad: var(--y-bad);
@@ -628,10 +632,10 @@ html.dark,
 
   /* The step-up (authenticator code) dialog and the request status line under an action. */
   .y-dialog {
-    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line-strong bg-raised p-0 text-fg shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px];
+    @apply m-auto w-[calc(100%-2rem)] max-w-[440px] rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[2px];
   }
   .y-code-box {
-    @apply inline-flex h-11 w-10 items-center justify-center rounded-lg border border-line-strong bg-control font-mono text-[18px] font-semibold tabular-nums transition-colors duration-150;
+    @apply inline-flex h-12 w-11 items-center justify-center rounded-lg border border-line-strong bg-field font-mono text-[20px] font-semibold tabular-nums transition-colors duration-150 max-md:w-10;
   }
   .peer:focus-visible ~ .y-code-row .y-code-box[data-active='true'],
   .peer:focus ~ .y-code-row .y-code-box[data-active='true'] {

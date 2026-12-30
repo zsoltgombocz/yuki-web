@@ -8,7 +8,7 @@ import {
   TOTP_DIGITS,
   type StepUpMode,
 } from '../lib/step-up';
-import { IconCheck, IconKey } from './icons';
+import { IconCheck } from './icons';
 
 /**
  * The step-up dialog of every action that needs the authenticator (persona apply, rollback and
@@ -86,21 +86,22 @@ export function StepUpDialog({
       className="y-dialog"
     >
       <form onSubmit={submit} className="flex flex-col gap-4 p-5">
-        <header className="flex items-start gap-3">
-          <span className="y-cat-icon" data-cat="reply" aria-hidden="true">
-            <IconKey className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-[15px] font-semibold">
-              {title}
-            </h2>
-            <p className="text-[12px] text-muted">Step-up check · needs your authenticator</p>
-          </div>
+        <header className="flex flex-col gap-1">
+          <h2 id={titleId} className="y-big">
+            {title}
+          </h2>
+          <p className="y-m">
+            {mode === 'totp'
+              ? 'Enter the code from your authenticator.'
+              : 'Enter one of your recovery codes.'}
+          </p>
         </header>
-        <div className="max-h-64 overflow-y-auto text-[13px] leading-relaxed">{children}</div>
+        <div className="max-h-64 overflow-y-auto text-[13px] leading-relaxed text-muted">
+          {children}
+        </div>
         {withNote && (
           <div className="flex flex-col gap-1">
-            <label htmlFor={noteId} className="text-[12px] font-medium text-muted">
+            <label htmlFor={noteId} className="text-[13px] font-medium">
               Note (optional)
             </label>
             <input
@@ -117,7 +118,7 @@ export function StepUpDialog({
           </div>
         )}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={codeId} className="text-[12px] font-medium text-muted">
+          <label htmlFor={codeId} className="text-[13px] font-medium">
             {mode === 'totp' ? '6-digit code from your authenticator app' : 'Recovery code'}
           </label>
           {mode === 'totp' ? (
@@ -142,11 +143,8 @@ export function StepUpDialog({
               />
               <div className="y-code-row flex items-center gap-2" aria-hidden="true">
                 {codeBoxes(code).map((b, i) => (
-                  <span key={i} className="contents">
-                    {i === 3 && <span className="text-subtle">–</span>}
-                    <span className="y-code-box" data-active={b.active ? 'true' : undefined}>
-                      {b.digit}
-                    </span>
+                  <span key={i} className="y-code-box" data-active={b.active ? 'true' : undefined}>
+                    {b.digit}
                   </span>
                 ))}
               </div>
@@ -169,8 +167,10 @@ export function StepUpDialog({
               className="y-control px-3 font-mono tracking-widest"
             />
           )}
-          <p id={hintId} className="text-[12px] text-muted">
-            {mode === 'totp' ? 'Codes refresh every 30 s · ' : 'Each recovery code works once · '}
+          <p id={hintId} className="y-d">
+            {mode === 'totp'
+              ? 'The code changes every 30 seconds · '
+              : 'Each recovery code works once · '}
             <button type="button" className="y-link" onClick={switchMode}>
               {mode === 'totp' ? 'Use a recovery code' : 'Use the authenticator'}
             </button>
@@ -182,18 +182,25 @@ export function StepUpDialog({
             <span className="text-fg">{error}</span>
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="y-btn" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
+        <div className="y-acts">
           <button
             type="submit"
             className="y-btn"
             data-variant="primary"
+            aria-busy={busy ? 'true' : undefined}
             disabled={busy || confirmDisabled || !ready}
           >
-            <IconCheck className="size-4" />
+            {!busy && <IconCheck className="size-4" />}
             {busy ? 'Sending…' : confirmLabel}
+          </button>
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="ghost"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
           </button>
         </div>
       </form>

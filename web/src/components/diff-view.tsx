@@ -5,11 +5,11 @@ import { Badge } from './ui';
 
 const ROW: Record<DiffLine['kind'], string> = {
   context: '',
-  add: 'bg-ok/10 text-fg',
-  remove: 'bg-bad/10 text-fg',
+  add: 'bg-ok-bg text-fg',
+  remove: 'bg-bad-bg text-fg',
   note: 'text-muted italic',
 };
-const MARK: Record<DiffLine['kind'], string> = { context: ' ', add: '+', remove: '-', note: '\\' };
+const MARK: Record<DiffLine['kind'], string> = { context: ' ', add: '+', remove: '−', note: '\\' };
 
 type Layout = 'split' | 'inline';
 
@@ -69,8 +69,8 @@ export function FileDiffView({
   const diff = unifiedDiff(before ?? '', after ?? '');
   const kind = before === null ? 'new' : after === null ? 'removed' : 'changed';
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-surface">
-      <header className="flex flex-wrap items-center gap-2 border-b border-line bg-raised px-3 py-2">
+    <section className="y-card overflow-hidden">
+      <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
         <h3 className="font-mono text-[12.5px] font-semibold">{name}</h3>
         <Badge tone={kind === 'new' ? 'good' : kind === 'removed' ? 'bad' : 'info'}>{kind}</Badge>
         <span className="font-mono text-xs">
@@ -92,7 +92,7 @@ export function FileDiffView({
         )}
       </header>
       {diff.hunks.length === 0 ? (
-        <p className="px-3 py-2 text-muted">No changes.</p>
+        <p className="y-m px-4 py-3">No changes.</p>
       ) : layout === 'split' ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] table-fixed border-collapse font-mono text-xs leading-relaxed">
