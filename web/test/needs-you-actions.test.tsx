@@ -496,7 +496,7 @@ const contentDetail = (
   ...rest,
 });
 
-describe('Content: what you need to do now', () => {
+describe('Content: what needs you now', () => {
   it('keeps only what needs the owner, in the order to do it, and says what is in the works', () => {
     const items = [
       summary({ id: 'p', status: 'published', attention: false }),
@@ -555,16 +555,17 @@ describe('Content: what you need to do now', () => {
     act(() => {
       root.render(wrap(<ContentPage />, client(), '/content'));
     });
-    const strip = (): Element | null =>
-      container.querySelector('section[aria-label="What you need to do now"]');
+    const strip = (): Element | null => container.querySelector('section[aria-label="Needs you"]');
     await waitFor(() => {
       expect(strip()?.textContent).toContain('Approve this text');
       expect(strip()?.textContent).toContain('I posted it, here is the link');
     });
     expect(strip()?.textContent).toContain('Tides turn twice a day: the moon pulls');
-    expect(strip()?.textContent).toContain('1 checking: the core is checking it, nothing to do');
-    // The checking item is not in the strip.
-    expect(strip()?.querySelectorAll(':scope > ul > li')).toHaveLength(2);
+    // The checking item is not in Needs you: it is in the works.
+    expect(strip()?.querySelectorAll('article')).toHaveLength(2);
+    expect(container.querySelector('section[aria-label="In the works"]')?.textContent).toContain(
+      'the core is checking it, nothing to do',
+    );
     // No hash on the page by default.
     expect(container.textContent).not.toContain(HASH);
 

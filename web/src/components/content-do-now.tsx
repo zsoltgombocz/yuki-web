@@ -1,47 +1,85 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   activeApproval,
   approveBody,
+  checksPassed,
   CONTENT_PATHS,
   contentDetailQuery,
+  contentImagePath,
   copyText,
   currentVersionOf,
   decideBody,
   doNowAction,
-  doNowItems,
-  inTheWorks,
   kindLabel,
   lengthFails,
+  sourceLabel,
   stateHint,
   versionMax,
-  type ContentList,
   type ContentSummary,
 } from '../lib/content';
 import {
   ContentRequestStatus,
   ContentStatusBadge,
   FollowDecision,
-  FollowLink,
   PlannedMark,
   PostOnX,
   PostsView,
   RecordUrlForm,
   useContentRequest,
 } from './content-item';
-import { useNow } from '../lib/shell-data';
 import { CopyButton } from './kit/details-block';
+import { RelTime } from './kit/rel-time';
 import { ErrorState } from './ui';
 
 /*
- * The top of the Content page: only what needs the owner now, each with one primary button
- * (approve the exact text shown; "I posted it, here is the link"; draft an idea; open it), and in
- * one line what is in the works and needs nothing from him. Every text is the model's or the
- * owner's: rendered as React text only.
+ * The rows of the Content page's "Needs you": each with the one move it asks for (approve the
+ * exact text shown; post it on X and record the link; say whether you followed an account; draft
+ * an idea), and the quieter rows of what is in the works, out there and closed. Every text is the
+ * model's or the owner's: rendered as React text only.
  */
 
+/** The title of an item as the button that opens it in the drawer. */
+export function ItemTitle({
+  item,
+  onOpen,
+}: {
+  item: ContentSummary;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="y-t"
+      onClick={() => {
+        onOpen(item.id);
+      }}
+    >
+      {item.title === '' ? '(untitled)' : item.title}
+    </button>
+  );
+}
+
+/** "post · 2 h ago": the kind and when it last moved. */
+function KindWhen({ item, now }: { item: ContentSummary; now: number }) {
+  return (
+    <span className="y-d">
+      {kindLabel(item.kind)} · <RelTime iso={item.updatedAt} now={now} />
+    </span>
+  );
+}
+
 /** Approve the current version as shown, or open the item when it cannot be approved here. */
-function ApproveNow({ id, onOpen }: { id: string; onOpen: () => void }) {
+function ApproveNow({
+  item,
+  now,
+  onOpen,
+}: {
+  item: ContentSummary;
+  now: number;
+  onOpen: () => void;
+}) {
+  const id = item.id;
   // Shared with the item's drawer: fresh for a while, so opening both reads it once.
   const q = useQuery({ ...contentDetailQuery(id), staleTime: 30_000 });
   const req = useContentRequest();
@@ -59,10 +97,30 @@ function ApproveNow({ id, onOpen }: { id: string; onOpen: () => void }) {
           : current.label === 'private'
             ? 'written from private context'
             : null;
+  const checks = current === null ? null : checksPassed(current);
   return (
     <div className="flex flex-col gap-2">
-      {current !== null && <PostsView posts={current.posts} max={versionMax(current)} />}
-      <div className="flex flex-wrap items-center gap-2">
+      {current !== null && (
+        <PostsView
+          posts={current.posts}
+          max={versionMax(current)}
+          foot={
+            <>
+              {checks !== null && (
+                <span className={checks.passed === checks.total ? 'text-ok-fg' : 'text-bad-fg'}>
+                  {String(checks.passed)} of {String(checks.total)} checks passed
+                </span>
+              )}
+              <span>
+                {current.label === 'private'
+                  ? 'written from a private conversation'
+                  : `from ${sourceLabel(item.source.type)}`}
+              </span>
+            </>
+          }
+        />
+      )}
+      <div className="y-acts">
         {blocker === null && current !== null ? (
           <button
             type="button"
@@ -76,28 +134,30 @@ function ApproveNow({ id, onOpen }: { id: string; onOpen: () => void }) {
           >
             Approve this text
           </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="y-btn"
-              data-size="sm"
-              data-variant="primary"
-              onClick={onOpen}
-            >
-              Review
-            </button>
-            <span className="text-[12px] text-muted">{blocker}</span>
-          </>
-        )}
+        ) : null}
+        <button
+          type="button"
+          className="y-btn"
+          data-size="sm"
+          data-variant={blocker === null ? undefined : 'primary'}
+          onClick={onOpen}
+        >
+          Review
+        </button>
+        {blocker !== null && <span className="y-d">{blocker}</span>}
+        <KindWhen item={item} now={now} />
       </div>
       <ContentRequestStatus req={req} />
     </div>
   );
 }
 
-/** Copy the approved text, then "I posted it, here is the link" opens the field for the link. */
-function RecordNow({ id }: { id: string }) {
+/**
+ * The approved text, "Post on X" with the picture to add, "I posted it, here is the link" (opens
+ * the field for the link) and copying the text.
+ */
+function RecordNow({ item }: { item: ContentSummary }) {
+  const id = item.id;
   // Shared with the item's drawer: fresh for a while, so opening both reads it once.
   const q = useQuery({ ...contentDetailQuery(id), staleTime: 30_000 });
   const [open, setOpen] = useState(false);
@@ -107,11 +167,24 @@ function RecordNow({ id }: { id: string }) {
   const version =
     approval === null ? null : (q.data.versions.find((v) => v.id === approval.versionId) ?? null);
   if (approval === null || version === null)
-    return <p className="text-[12px] text-muted">No approved version to post.</p>;
+    return <p className="y-m">No approved version to post.</p>;
+  const image = q.data.item.image ?? null;
   return (
     <div className="flex flex-col gap-2">
-      <PostOnX posts={version.posts} item={q.data.item} replyTo={version.targetUrl} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-3.5">
+        {image !== null && (
+          <img
+            src={contentImagePath(id)}
+            alt={`The picture for ${item.title === '' ? 'this item' : item.title}`}
+            className="aspect-[16/10] w-[132px] shrink-0 rounded-lg border border-line object-cover"
+            loading="lazy"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <PostsView posts={version.posts} max={versionMax(version)} />
+        </div>
+      </div>
+      <PostOnX posts={version.posts} item={q.data.item} replyTo={version.targetUrl}>
         <button
           type="button"
           className="y-btn"
@@ -128,18 +201,18 @@ function RecordNow({ id }: { id: string }) {
           text={copyText(version.posts)}
           label={version.posts.length > 1 ? 'Copy the thread' : 'Copy the text'}
         />
-      </div>
+      </PostOnX>
       {open && <RecordUrlForm itemId={id} approvalId={approval.id} />}
     </div>
   );
 }
 
-/** Accept an idea (she drafts it). */
-function DraftNow({ id, onOpen }: { id: string; onOpen: () => void }) {
+/** Accept an idea (she drafts it), or open it. */
+function DraftNow({ id, onOpen, meta }: { id: string; onOpen: () => void; meta: ReactNode }) {
   const req = useContentRequest();
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="y-acts">
         <button
           type="button"
           className="y-btn"
@@ -152,28 +225,43 @@ function DraftNow({ id, onOpen }: { id: string; onOpen: () => void }) {
         >
           Draft it
         </button>
-        <button
-          type="button"
-          className="y-btn"
-          data-size="sm"
-          data-variant="ghost"
-          onClick={onOpen}
-        >
+        <button type="button" className="y-btn" data-size="sm" onClick={onOpen}>
           Open
         </button>
+        {meta}
       </div>
       <ContentRequestStatus req={req} />
     </div>
   );
 }
 
-function DoNowRow({
+/** The marks a row may carry beside its title: private, a picture, the planned day. */
+function RowMarks({ item, now }: { item: ContentSummary; now: number }) {
+  return (
+    <>
+      {item.label === 'private' && (
+        <span className="y-badge" data-tone="warn">
+          private
+        </span>
+      )}
+      <PlannedMark item={item} now={now} />
+    </>
+  );
+}
+
+/**
+ * One row of "Needs you", with the move its state asks for: a text to approve, one ready to post,
+ * an account to follow, or one of her ideas.
+ */
+export function NeedsYouRow({
   item,
   now,
+  selected,
   onOpen,
 }: {
   item: ContentSummary;
   now: number;
+  selected: boolean;
   onOpen: (id: string) => void;
 }) {
   const action = doNowAction(item);
@@ -181,85 +269,109 @@ function DoNowRow({
     onOpen(item.id);
   };
   return (
-    <li className="flex flex-col gap-2 border-b border-line px-3 py-3 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold hover:underline"
-          onClick={open}
-        >
-          {item.title === '' ? '(untitled)' : item.title}
-        </button>
-        <PlannedMark item={item} now={now} />
-        <span className="text-[12px] text-muted">{kindLabel(item.kind)}</span>
-        <ContentStatusBadge status={item.status} kind={item.kind} />
+    <article
+      className="y-row"
+      aria-label={item.title === '' ? '(untitled)' : item.title}
+      aria-current={selected ? 'true' : undefined}
+      data-attention={item.attention ? 'true' : undefined}
+    >
+      <div className="y-rt">
+        <span>
+          <ItemTitle item={item} onOpen={onOpen} />
+        </span>
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <RowMarks item={item} now={now} />
+          <ContentStatusBadge status={item.status} kind={item.kind} />
+        </span>
       </div>
-      <p className="text-[12px] text-muted">{stateHint(item)}</p>
-      {action === 'follow' ? (
-        <div className="flex flex-col gap-2">
-          {item.pitch !== '' && (
-            <p className="text-[12.5px] break-words whitespace-pre-wrap">{item.pitch}</p>
-          )}
-          <FollowLink url={item.targetUrl} />
-          <FollowDecision id={item.id} allowed={['accept', 'defer', 'reject']} />
-        </div>
-      ) : action === 'approve' ? (
-        <ApproveNow id={item.id} onOpen={open} />
+      {action === 'approve' ? (
+        <ApproveNow item={item} now={now} onOpen={open} />
       ) : action === 'record' ? (
-        <RecordNow id={item.id} />
-      ) : action === 'decide' ? (
-        <DraftNow id={item.id} onOpen={open} />
+        <RecordNow item={item} />
+      ) : action === 'follow' ? (
+        <>
+          {item.pitch !== '' && <p className="y-said">“{item.pitch}”</p>}
+          <FollowDecision
+            id={item.id}
+            allowed={['accept', 'defer', 'reject']}
+            url={item.targetUrl}
+          />
+        </>
       ) : (
-        <div>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            data-variant="primary"
-            onClick={open}
-          >
-            Open
-          </button>
-        </div>
+        <>
+          {item.pitch !== '' && <p className="y-said">“{item.pitch}”</p>}
+          {action === 'decide' ? (
+            <DraftNow
+              id={item.id}
+              onOpen={open}
+              meta={
+                <span className="y-d">
+                  {kindLabel(item.kind)} · from {sourceLabel(item.source.type)},{' '}
+                  <RelTime iso={item.updatedAt} now={now} />
+                </span>
+              }
+            />
+          ) : (
+            <div className="y-acts">
+              <button
+                type="button"
+                className="y-btn"
+                data-size="sm"
+                data-variant={action === null ? undefined : 'primary'}
+                onClick={open}
+              >
+                Open
+              </button>
+              <span className="y-d">{stateHint(item)}</span>
+              <KindWhen item={item} now={now} />
+            </div>
+          )}
+        </>
       )}
-    </li>
+    </article>
   );
 }
 
-/** "What you need to do now": the actionable items, then one line on what is in the works. */
-export function DoNowStrip({ list, onOpen }: { list: ContentList; onOpen: (id: string) => void }) {
-  const items = doNowItems(list.items);
-  const now = useNow(60_000);
-  const works = inTheWorks(list.counts);
+/** A quiet row (in the works, followed, closed): its title, state and what that means. */
+export function QuietRow({
+  item,
+  now,
+  selected,
+  onOpen,
+  children,
+}: {
+  item: ContentSummary;
+  now: number;
+  selected: boolean;
+  onOpen: (id: string) => void;
+  /** Replaces the state's hint. */
+  children?: ReactNode;
+}) {
   return (
-    <section aria-label="What you need to do now" className="flex flex-col gap-2">
-      <h2 className="text-[13px] font-semibold">
-        What you need to do now{' '}
-        <span className="font-normal text-muted tabular-nums">{items.length}</span>
-      </h2>
-      {items.length === 0 ? (
-        <p className="y-card px-3 py-2.5 text-[12.5px] text-muted">Nothing needs you.</p>
-      ) : (
-        <ul className="y-card overflow-hidden">
-          {items.map((i) => (
-            <DoNowRow key={i.id} item={i} now={now} onOpen={onOpen} />
-          ))}
-        </ul>
-      )}
-      {works.length > 0 && (
-        <p className="text-[12px] text-muted">
-          In the works:{' '}
-          {works.map((w, k) => (
-            <span key={w.status}>
-              {k > 0 && ' · '}
-              <span className="font-medium text-fg">
-                {String(w.count)} {w.status}
-              </span>
-              : {w.hint}
+    <div
+      className="y-row"
+      data-tight="true"
+      aria-label={item.title === '' ? '(untitled)' : item.title}
+      aria-current={selected ? 'true' : undefined}
+      data-attention={item.attention ? 'true' : undefined}
+    >
+      <div className="y-rt">
+        <span>
+          <ItemTitle item={item} onOpen={onOpen} />
+        </span>
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {item.attention && (
+            <span className="y-badge" data-tone="warn" title="Needs you">
+              new
             </span>
-          ))}
-        </p>
-      )}
-    </section>
+          )}
+          <RowMarks item={item} now={now} />
+          <ContentStatusBadge status={item.status} kind={item.kind} />
+        </span>
+      </div>
+      <p className="y-m">
+        {children ?? stateHint(item)} <KindWhen item={item} now={now} />
+      </p>
+    </div>
   );
 }

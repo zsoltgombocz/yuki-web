@@ -6,7 +6,6 @@ import {
   ContentNeedsNewerCore,
   NewContentForm,
 } from '../components/content-board';
-import { DoNowStrip } from '../components/content-do-now';
 import { ContentPanel } from '../components/content-item';
 import { DetailDrawer } from '../components/kit/drawer';
 import { ErrorState } from '../components/ui';
@@ -17,12 +16,12 @@ import { usePersonaName } from '../lib/persona-name';
 import { useNow } from '../lib/shell-data';
 
 /**
- * Content: her posts, threads and replies for X (and her video ideas, which keep their production).
- * On top only what needs you now, each with one button; then three lanes (what waits for your
- * review, what is approved and ready for you to post, what is out there), her ideas, what she is
- * drafting and what is closed below. An item opens in the
- * drawer (its own URL: `?content=`) with its versions, checks, history and your moves. Nothing is
- * posted by her: you copy the approved text, post it yourself and record the link.
+ * Content: her posts, threads and replies for X, and the accounts she wants to follow (and her
+ * video ideas, which keep their production). First what needs you, each with its one move
+ * (approve the exact text, post it and record the link, say whether you followed an account, draft
+ * an idea); then what she is writing, what is out there with its numbers, and what is closed. An
+ * item opens in the drawer (its own URL: `?content=`) with its text, checks, history and your
+ * moves. Nothing is posted by her: you post the approved text yourself and record the link.
  */
 export function ContentPage() {
   const name = usePersonaName();
@@ -31,49 +30,43 @@ export function ContentPage() {
   const list = useQuery(contentListQuery());
   const [filters, setFilters] = useState<ContentFilters>(NO_CONTENT_FILTERS);
   const unsupported = list.isError && isRouteUnsupported(list.error);
-  const compact = drawer.openId !== null;
 
   return (
-    <div
-      className={`grid gap-5 ${compact ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,640px)]' : ''}`}
-    >
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex max-w-[1360px] flex-col gap-7">
+      <div className="y-head">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Content</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            What {name} wants to post on X. You approve the exact text, post it yourself and record
-            the link.
+          <h1 className="y-h1">Content</h1>
+          <p className="y-sub">
+            What {name} wants to put on X, and who she wants to follow. You approve the exact text
+            and post it yourself.
           </p>
         </div>
-        {!unsupported && list.data !== undefined && (
-          <DoNowStrip list={list.data} onOpen={drawer.open} />
-        )}
         {!unsupported && (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <NewContentForm />
+          <>
             {list.data !== undefined && list.data.items.length > 0 && (
               <ContentFilterBar items={list.data.items} filters={filters} onChange={setFilters} />
             )}
-          </div>
-        )}
-        {unsupported ? (
-          <ContentNeedsNewerCore />
-        ) : list.isError ? (
-          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : list.isPending ? (
-          <div className="y-skeleton h-48 w-full" aria-label="Loading the content" />
-        ) : (
-          <ContentBoard
-            list={list.data}
-            filters={filters}
-            now={now}
-            selectedId={drawer.openId}
-            onOpen={drawer.open}
-          />
+            <NewContentForm />
+          </>
         )}
       </div>
+      {unsupported ? (
+        <ContentNeedsNewerCore />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.isPending ? (
+        <div className="y-skeleton h-48 w-full" aria-label="Loading the content" />
+      ) : (
+        <ContentBoard
+          list={list.data}
+          filters={filters}
+          now={now}
+          selectedId={drawer.openId}
+          onOpen={drawer.open}
+        />
+      )}
       {drawer.openId !== null && !unsupported && (
-        <DetailDrawer label={`Content ${drawer.openId}`} onClose={drawer.close}>
+        <DetailDrawer overlay label={`Content ${drawer.openId}`} onClose={drawer.close}>
           <ContentPanel id={drawer.openId} />
         </DetailDrawer>
       )}

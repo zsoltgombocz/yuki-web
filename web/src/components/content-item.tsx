@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -67,6 +67,7 @@ import { personaKeys } from '../lib/persona-queries';
 import { reviewPhase } from '../lib/productions';
 import { useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
+import { IconExternal } from './icons';
 import { costText } from './kit/cost';
 import { Collapsible, CopyButton } from './kit/details-block';
 import { StatusBadge } from './kit/status-badge';
@@ -95,41 +96,67 @@ export function ContentStatusBadge({ status, kind }: { status: string; kind?: st
   return <StatusBadge tone={statusTone(status)} label={statusLabel(status, kind)} />;
 }
 
+/** The http(s) link of a follow candidate's profile, or null. */
+function profileHref(url: string | null | undefined): string | null {
+  return url === null || url === undefined ? null : safeLink(url);
+}
+
 /** A follow candidate's profile: the link that opens it on X, to follow it there. */
 export function FollowLink({ url }: { url: string | null | undefined }) {
-  const href = url === null || url === undefined ? null : safeLink(url);
-  if (href === null)
-    return <p className="text-[12.5px] text-muted">No profile link came with it.</p>;
+  const href = profileHref(url);
+  if (href === null) return <p className="y-m">No profile link came with it.</p>;
   return (
-    <p className="flex flex-wrap items-center gap-2 text-[12.5px]">
+    <p className="y-m flex flex-wrap items-center gap-2">
+      <span>Profile on X:</span>
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="y-btn"
-        data-size="sm"
-        data-variant="primary"
+        className="font-mono text-[12px] break-all text-brand-fg hover:text-fg"
       >
-        Open on X
+        {href}
       </a>
-      <span className="font-mono text-[11.5px] break-all text-muted">{href}</span>
     </p>
   );
 }
 
-/** The owner's answer to a follow candidate: followed, later or not. */
-export function FollowDecision({ id, allowed }: { id: string; allowed: readonly string[] }) {
+/** "Open on X": the candidate's profile in a new tab, to follow it there. */
+function OpenOnX({ href }: { href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="y-btn" data-size="sm">
+      <IconExternal className="size-4" />
+      Open on X
+    </a>
+  );
+}
+
+/**
+ * The owner's answer to a follow candidate: "I followed it", the profile on X to follow it there,
+ * later or not for me.
+ */
+export function FollowDecision({
+  id,
+  allowed,
+  url,
+}: {
+  id: string;
+  allowed: readonly string[];
+  /** The profile (its "Open on X" button sits with the answers). */
+  url?: string | null | undefined;
+}) {
   const req = useContentRequest();
   const can = (m: string): boolean => allowed.includes(m);
+  const href = profileHref(url);
   if (!['accept', 'defer', 'reject'].some(can)) return null;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="y-acts">
         {can('accept') && (
           <button
             type="button"
             className="y-btn"
             data-size="sm"
+            data-variant="primary"
             disabled={req.busy}
             onClick={() => {
               req.send(CONTENT_PATHS.decide, decideBody(id, 'accept'));
@@ -138,6 +165,7 @@ export function FollowDecision({ id, allowed }: { id: string; allowed: readonly 
             I followed it
           </button>
         )}
+        {href !== null && <OpenOnX href={href} />}
         {can('defer') && (
           <button
             type="button"
@@ -277,28 +305,42 @@ export function LengthCounter({ text, max }: { text: string; max: number }) {
   );
 }
 
-/** The posts of a version: one box each, a thread's posts with a visible separator between. */
-export function PostsView({ posts, max }: { posts: readonly { text: string }[]; max: number }) {
+/**
+ * The posts of a version, in her voice: one block each with its character count, a thread's posts
+ * with a visible separator between. `foot` adds to the last block's line (checks, where it came
+ * from).
+ */
+export function PostsView({
+  posts,
+  max,
+  foot,
+}: {
+  posts: readonly { text: string }[];
+  max: number;
+  foot?: ReactNode;
+}) {
   return (
     <ol className="flex flex-col" aria-label="Text">
       {posts.map((p, i) => (
         <li key={i} className="flex flex-col">
           {i > 0 && (
-            <span className="my-1 text-center text-[11px] text-muted" aria-hidden="true">
+            <span
+              className="my-1 max-w-[78ch] text-center text-[11px] text-muted"
+              aria-hidden="true"
+            >
               ---
             </span>
           )}
-          <div className="flex flex-col gap-1 rounded-lg border border-line px-3 py-2">
-            <p className="text-[13.5px] break-words whitespace-pre-wrap">{p.text}</p>
-            <span className="flex items-center gap-2 text-[11.5px]">
+          <div className="y-voice">
+            <p>{p.text}</p>
+            <span className="y-voice-foot">
+              <LengthCounter text={p.text} max={max} />
               {posts.length > 1 && (
-                <span className="text-muted">
+                <span>
                   post {String(i + 1)} of {String(posts.length)}
                 </span>
               )}
-              <span className="ml-auto">
-                <LengthCounter text={p.text} max={max} />
-              </span>
+              {i === posts.length - 1 && foot}
             </span>
           </div>
         </li>
@@ -404,6 +446,7 @@ export function PostOnX({
   item,
   showRest = true,
   replyTo = null,
+  children,
 }: {
   posts: readonly { text: string }[];
   /** The post a reply answers (its link). */
@@ -411,13 +454,15 @@ export function PostOnX({
   item: Pick<ContentSummary, 'id' | 'image'>;
   /** List the rest of a thread with copy buttons (off where they are copied post by post already). */
   showRest?: boolean;
+  /** More buttons for the same row (record the link, copy the text). */
+  children?: ReactNode;
 }) {
   const first = posts[0];
   if (first === undefined) return null;
   const image = item.image ?? null;
   return (
     <div className="flex flex-col gap-1.5" aria-label="Post on X">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="y-acts">
         <a
           href={xIntentUrl(first.text, replyTo)}
           target="_blank"
@@ -434,12 +479,14 @@ export function PostOnX({
             download={`picture-${item.id}.${image.mime === 'image/jpeg' ? 'jpg' : image.mime.replace('image/', '')}`}
             className="y-btn"
             data-size="sm"
+            data-variant="ghost"
           >
             Download the picture
           </a>
         )}
+        {children}
       </div>
-      <p className="text-[12px] text-muted">
+      <p className="y-d">
         {posts.length > 1
           ? `Opens X with post 1 filled in. Post it, then reply to it with posts 2 to ${String(posts.length)} (copy them below).`
           : 'Opens X with the text filled in.'}
@@ -747,8 +794,8 @@ export function RecordUrlForm({ itemId, approvalId }: { itemId: string; approval
 function Publications({ items }: { items: readonly ContentPublication[] }) {
   if (items.length === 0) return null;
   return (
-    <section className="flex flex-col gap-1" aria-label="Out there">
-      <h3 className="text-[13px] font-semibold">Out there</h3>
+    <section className="y-sec" aria-label="Out there">
+      <h3 className="y-h2">Out there</h3>
       <ul className="flex flex-col gap-1">
         {items.map((p) => (
           <li key={`${p.platform}-${p.url}`} className="flex flex-wrap items-center gap-2">
@@ -774,21 +821,28 @@ export function ContentEvents({ events }: { events: readonly ContentEvent[] }) {
   return (
     <ol className="flex flex-col" aria-label="History">
       {sorted.map((e) => (
-        <li key={e.id} className="flex flex-col gap-0.5 border-b border-line py-2 last:border-b-0">
-          <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+        <li
+          key={e.id}
+          className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 py-1.5 text-[13px] max-md:grid-cols-[86px_minmax(0,1fr)]"
+        >
+          <span className="text-subtle">
             <LocalTime iso={e.ts} />
-            <span className="y-badge" data-tone="quiet">
-              {e.actor === 'yuki' ? 'her' : e.actor === 'owner' ? 'you' : e.actor}
-            </span>
-            <span className="text-fg">
-              {e.type === 'status' && e.to !== null
-                ? `${e.from === null ? '' : `${statusLabel(e.from)} → `}${statusLabel(e.to)}`
-                : e.type.replaceAll('_', ' ')}
-            </span>
           </span>
-          {e.reason !== null && e.reason !== '' && (
-            <span className="text-[12.5px] break-words whitespace-pre-wrap">{e.reason}</span>
-          )}
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="y-badge" data-tone="quiet">
+                {e.actor === 'yuki' ? 'her' : e.actor === 'owner' ? 'you' : e.actor}
+              </span>
+              <span>
+                {e.type === 'status' && e.to !== null
+                  ? `${e.from === null ? '' : `${statusLabel(e.from)} → `}${statusLabel(e.to)}`
+                  : e.type.replaceAll('_', ' ')}
+              </span>
+            </span>
+            {e.reason !== null && e.reason !== '' && (
+              <span className="break-words whitespace-pre-wrap text-muted">{e.reason}</span>
+            )}
+          </span>
         </li>
       ))}
     </ol>
@@ -976,7 +1030,11 @@ export function ContentActions({
   const anyMove = ['accept', 'defer', 'approve', 'changes', 'edit', 'withdraw', 'reject'].some(can);
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Decide">
+    <section
+      className="y-df flex-col items-stretch"
+      data-sticky={mode === 'none' ? 'true' : undefined}
+      aria-label="Decide"
+    >
       <ContentRequestStatus req={req} />
       {can('approve') && displayed?.label === 'private' && (
         <p
@@ -997,7 +1055,7 @@ export function ContentActions({
         </p>
       )}
       {!anyMove ? (
-        <p className="text-[12.5px] text-muted">Nothing for you to decide in this state.</p>
+        <p className="y-m">Nothing for you to decide in this state.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {can('accept') && (
@@ -1096,6 +1154,7 @@ export function ContentActions({
               Reject
             </button>
           )}
+          {can('approve') && <span className="y-d">Approving does not post it.</span>}
         </div>
       )}
       {mode === 'changes' && can('changes') && (
@@ -1213,9 +1272,9 @@ function VersionText({ displayed }: { displayed: ContentVersion | null }) {
   if (displayed === null)
     return <p className="text-[12.5px] text-muted">She has not written a version yet.</p>;
   return (
-    <div className="flex flex-col gap-2">
-      <CheckBadges checks={displayed.checks} posts={displayed.posts} />
+    <div className="flex flex-col gap-2.5">
       <PostsView posts={displayed.posts} max={versionMax(displayed)} />
+      <CheckBadges checks={displayed.checks} posts={displayed.posts} />
       {displayed.targetUrl !== null && (
         <p className="text-[12.5px]">
           <span className="label mr-1.5">Reply to</span>
@@ -1318,7 +1377,7 @@ function VersionMeta({
   );
 }
 
-/** One item as rendered from its detail (the panel's body; tests render it directly). */
+/** One item as rendered from its detail (the drawer's head, body and foot; tests render it directly). */
 export function ContentItemView({ detail }: { detail: ContentDetail }) {
   const { item } = detail;
   const now = useNow(60_000);
@@ -1326,150 +1385,169 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
   const current = currentVersionOf(item, detail.versions);
   // A picked version that is gone (or none picked) shows the current one.
   const displayed = detail.versions.find((v) => v.n === picked) ?? current;
+  const follow = isFollow(item);
   return (
-    <article className="flex flex-col gap-4" aria-label={`Content ${item.title}`}>
-      <header className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {item.attention && (
-            <span className="y-badge" data-tone="warn">
-              new
-            </span>
-          )}
-          <h2 className="min-w-0 flex-1 text-[17px] font-semibold break-words">
+    <article className="flex min-h-full flex-col" aria-label={`Content ${item.title}`}>
+      <header className="y-dh pr-[104px] max-md:pr-[100px]">
+        <div>
+          <h2 className="y-h1 text-[18px] break-words">
             {item.title === '' ? '(untitled)' : item.title}
           </h2>
-          <ContentStatusBadge status={item.status} kind={item.kind} />
-        </div>
-        {item.pitch !== '' && (
-          <p className="text-[13.5px] break-words whitespace-pre-wrap">{item.pitch}</p>
-        )}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
-          <span>
-            {kindLabel(item.kind)}
-            {item.platforms.length > 0 &&
-              ` for ${item.platforms.map((p) => (p === 'x' ? 'X' : p)).join(', ')}`}
-          </span>
-          {item.label === 'private' && (
-            <span className="y-badge" data-tone="warn">
-              private
-            </span>
-          )}
-          <span>
-            from {sourceLabel(item.source.type)}
-            {item.source.nodeId !== null && (
-              <>
-                {' '}
-                <Link
-                  to={mindNodeHref(item.source.nodeId)}
-                  className="text-brand-fg hover:underline"
-                >
-                  open in Mind
-                </Link>
-              </>
+          <div className="y-line">
+            {item.attention && (
+              <span className="y-badge" data-tone="warn">
+                new
+              </span>
             )}
-          </span>
-        </p>
-        {item.productionId !== null && (
-          <p className="text-[12.5px]">
-            <Link to={productionHref(item.productionId)} className="text-brand-fg hover:underline">
-              Open the production
-            </Link>{' '}
-            <span className="text-muted">(the video's script, checks and review)</span>
-          </p>
-        )}
+            <ContentStatusBadge status={item.status} kind={item.kind} />
+            {item.label === 'private' && (
+              <span className="y-badge" data-tone="warn">
+                private
+              </span>
+            )}
+            <span className="y-d">
+              {kindLabel(item.kind)}
+              {item.platforms.length > 0 &&
+                ` for ${item.platforms.map((p) => (p === 'x' ? 'X' : p)).join(', ')}`}{' '}
+              · from {sourceLabel(item.source.type)}
+              {item.source.nodeId !== null && (
+                <>
+                  {' '}
+                  <Link
+                    to={mindNodeHref(item.source.nodeId)}
+                    className="text-brand-fg hover:text-fg"
+                  >
+                    open in Mind
+                  </Link>
+                </>
+              )}
+            </span>
+          </div>
+          {item.productionId !== null && (
+            <p className="y-m">
+              <Link to={productionHref(item.productionId)} className="text-brand-fg hover:text-fg">
+                Open the production
+              </Link>{' '}
+              (the video's script, checks and review)
+            </p>
+          )}
+        </div>
       </header>
 
-      {isFollow(item) && (
-        <section className="flex flex-col gap-3" aria-label="Account to follow">
-          <FollowLink url={item.targetUrl} />
-          <FollowDecision id={item.id} allowed={detail.allowed} />
-        </section>
-      )}
-
-      {!isFollow(item) && item.status === 'approved' && (
-        <section className="flex flex-col gap-2 rounded-lg border border-ok/40 p-3">
-          <h3 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-            Ready to post <PlannedMark item={item} now={now} />
-          </h3>
-          <ReadyToPost detail={detail} />
-        </section>
-      )}
-
-      {!isFollow(item) &&
-        (detail.allowed.includes('plan') ||
-          detail.allowed.includes('image') ||
-          (item.plannedFor ?? null) !== null ||
-          (item.image ?? null) !== null) && (
-          <section className="flex flex-col gap-3" aria-label="Posting">
-            <h3 className="text-[13px] font-semibold">Posting</h3>
-            <PlanForm
-              key={`plan-${item.plannedFor ?? ''}`}
-              item={item}
-              canPlan={detail.allowed.includes('plan')}
-            />
-            <ItemPicture item={item} canAttach={detail.allowed.includes('image')} />
+      <div className="y-db">
+        {item.pitch !== '' && (
+          <section
+            className="y-sec"
+            aria-label={follow ? 'Why she wants to follow it' : 'Her idea'}
+          >
+            <h3 className="y-h2">{follow ? 'Why she wants to follow it' : 'Her idea'}</h3>
+            {follow ? (
+              <div className="y-voice">{item.pitch}</div>
+            ) : (
+              <p className="y-said">{item.pitch}</p>
+            )}
           </section>
         )}
 
-      {!isFollow(item) && <Publications items={item.publications} />}
+        {follow && (
+          <section className="y-sec" aria-label="Account to follow">
+            <h3 className="y-h2">The account</h3>
+            <FollowLink url={item.targetUrl} />
+          </section>
+        )}
 
-      {!isFollow(item) && (
-        <section className="flex flex-col gap-2" aria-label="Text">
-          <h3 className="text-[13px] font-semibold">
-            Text
-            {displayed !== null && current !== null && displayed.id !== current.id && (
-              <span className="ml-2 font-normal text-muted">
-                v{String(displayed.n)}, not the current
-              </span>
-            )}
-          </h3>
-          <VersionText displayed={displayed} />
+        {!follow && item.status === 'approved' && (
+          <section className="y-sec" aria-label="Ready to post">
+            <h3 className="y-h2">
+              Ready to post <PlannedMark item={item} now={now} />
+            </h3>
+            <ReadyToPost detail={detail} />
+          </section>
+        )}
+
+        {!follow && (
+          <section className="y-sec" aria-label="Text">
+            <h3 className="y-h2">
+              The exact text
+              {displayed !== null && current !== null && displayed.id !== current.id && (
+                <span className="y-h2-n">v{String(displayed.n)}, not the current</span>
+              )}
+            </h3>
+            <VersionText displayed={displayed} />
+          </section>
+        )}
+
+        {!follow &&
+          (detail.allowed.includes('plan') ||
+            detail.allowed.includes('image') ||
+            (item.plannedFor ?? null) !== null ||
+            (item.image ?? null) !== null) && (
+            <section className="y-sec" aria-label="Posting">
+              <h3 className="y-h2">Posting</h3>
+              <PlanForm
+                key={`plan-${item.plannedFor ?? ''}`}
+                item={item}
+                canPlan={detail.allowed.includes('plan')}
+              />
+              <ItemPicture item={item} canAttach={detail.allowed.includes('image')} />
+            </section>
+          )}
+
+        {!follow && <Publications items={item.publications} />}
+
+        <section className="y-sec" aria-label="Item history">
+          <h3 className="y-h2">History</h3>
+          <ContentEvents events={detail.events} />
         </section>
+
+        <section aria-label="Details">
+          <Collapsible
+            title="Details"
+            note={`${String(detail.versions.length)} versions · ${String(detail.events.length)} changes`}
+          >
+            <div className="flex flex-col gap-4">
+              <section className="flex flex-col gap-2" aria-label="Versions">
+                <h3 className="text-[13px] font-semibold">Versions</h3>
+                <VersionMeta detail={detail} onPick={setPicked} displayed={displayed} />
+              </section>
+              <p className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+                <span className="tabular-nums" title="What drafting and checking it cost">
+                  {costText(item.costUsd)}
+                </span>
+                <span>
+                  created <LocalTime iso={item.createdAt} />
+                </span>
+              </p>
+              {item.links.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5 text-[12px]" aria-label="Linked in her mind">
+                  {item.links.map((l) => (
+                    <li key={`${l.edge}-${l.nodeId}`}>
+                      <Link
+                        to={mindNodeHref(l.nodeId, l.type)}
+                        className="y-badge hover:underline"
+                        data-tone="quiet"
+                        title={`${l.edge.replaceAll('_', ' ')} · ${l.type}`}
+                      >
+                        {l.title === '' ? l.type : l.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Collapsible>
+        </section>
+      </div>
+
+      {follow ? (
+        detail.allowed.some((m) => ['accept', 'defer', 'reject'].includes(m)) && (
+          <section className="y-df" data-sticky="true" aria-label="Your answer">
+            <FollowDecision id={item.id} allowed={detail.allowed} url={item.targetUrl} />
+          </section>
+        )
+      ) : (
+        <ContentActions key={item.id} detail={detail} displayed={displayed} />
       )}
-
-      {!isFollow(item) && <ContentActions key={item.id} detail={detail} displayed={displayed} />}
-
-      <section className="border-t border-line" aria-label="Details">
-        <Collapsible
-          title="Details"
-          note={`${String(detail.versions.length)} versions · ${String(detail.events.length)} changes`}
-        >
-          <div className="flex flex-col gap-4">
-            <section className="flex flex-col gap-2" aria-label="Versions">
-              <h3 className="text-[13px] font-semibold">Versions</h3>
-              <VersionMeta detail={detail} onPick={setPicked} displayed={displayed} />
-            </section>
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
-              <span className="tabular-nums" title="What drafting and checking it cost">
-                {costText(item.costUsd)}
-              </span>
-              <span>
-                created <LocalTime iso={item.createdAt} />
-              </span>
-            </p>
-            {item.links.length > 0 && (
-              <ul className="flex flex-wrap gap-1.5 text-[12px]" aria-label="Linked in her mind">
-                {item.links.map((l) => (
-                  <li key={`${l.edge}-${l.nodeId}`}>
-                    <Link
-                      to={mindNodeHref(l.nodeId, l.type)}
-                      className="y-badge hover:underline"
-                      data-tone="quiet"
-                      title={`${l.edge.replaceAll('_', ' ')} · ${l.type}`}
-                    >
-                      {l.title === '' ? l.type : l.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <section className="flex flex-col gap-1" aria-label="Item history">
-              <h3 className="text-[13px] font-semibold">History</h3>
-              <ContentEvents events={detail.events} />
-            </section>
-          </div>
-        </Collapsible>
-      </section>
     </article>
   );
 }
@@ -1480,11 +1558,21 @@ export function ContentPanel({ id }: { id: string }) {
   // A 404 is either an older core or an item that is gone, so it says both.
   if (q.isError && isRouteUnsupported(q.error))
     return (
-      <p className="text-[13px] text-muted">
+      <p className="y-m p-5 pr-[104px]">
         No such content item here. Content needs {CONTENT_MIN_CORE}.
       </p>
     );
-  if (q.isPending) return <div className="y-skeleton h-60 w-full" aria-label="Loading the item" />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isPending)
+    return (
+      <div className="p-5 pr-[104px]">
+        <div className="y-skeleton h-60 w-full" aria-label="Loading the item" />
+      </div>
+    );
+  if (q.isError)
+    return (
+      <div className="p-5 pr-[104px]">
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </div>
+    );
   return <ContentItemView key={q.data.item.id} detail={q.data} />;
 }

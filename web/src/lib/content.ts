@@ -583,6 +583,23 @@ export function lengthFails(v: {
   return v.checks?.length.ok === false || !postsFit(v.posts, versionMax(v));
 }
 
+/**
+ * How many of a version's three checks passed (the filters ran clean, nothing private, it fits),
+ * or null before the checks ran.
+ */
+export function checksPassed(v: {
+  checks: ContentChecks | null;
+  posts: readonly { text: string }[];
+}): { passed: number; total: number } | null {
+  if (v.checks === null) return null;
+  const results = [
+    v.checks.filter.ok && !v.checks.filter.unchecked,
+    v.checks.privateGuard.ok,
+    !lengthFails(v),
+  ];
+  return { passed: results.filter(Boolean).length, total: results.length };
+}
+
 /** The latest version (highest number), or null when she has written none yet. */
 export function latestVersion(versions: readonly ContentVersion[]): ContentVersion | null {
   let best: ContentVersion | null = null;

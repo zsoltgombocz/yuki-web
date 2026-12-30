@@ -9,8 +9,10 @@ import {
   CONTENT_PITCH_MAX,
   CONTENT_TITLE_MAX,
   contentKeys,
+  countText,
   filterOptions,
   groupContent,
+  isFollow,
   kindLabel,
   latestMetrics,
   newContentBody,
@@ -25,18 +27,18 @@ import { createdSchema } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { reviewPhase } from '../lib/productions';
 import { useAdminRequest } from './admin-requests';
-import { ContentStatusBadge, MetricsLine, PlannedMark } from './content-item';
+import { ItemTitle, NeedsYouRow, QuietRow } from './content-do-now';
+import { IconCheck, IconContent, IconExternal } from './icons';
 import { Select } from './kit/controls';
-import { TableMessage } from './kit/data-table';
 import { RelTime } from './kit/rel-time';
 import { RequestStatusBanner, SendingBanner } from './request-status';
 import { ErrorState } from './ui';
 
 /*
- * The Content page's board: three lanes on top (waiting for you, ready to post, out there), the
- * ideas, the items in progress and the closed ones collapsed below, each counted from the list's
- * `counts`; filters for kind and source; and the form for a new item of the owner's own. Every
- * title and pitch is the model's or the owner's: rendered as React text only.
+ * The Content page's board: "Needs you" first (what to approve, post, follow or draft), then what
+ * is in the works, what is out there and what is closed, each counted from the list's `counts`;
+ * filters for kind and source; and the form for a new item of the owner's own. Every title and
+ * pitch is the model's or the owner's: rendered as React text only.
  */
 
 /** The note shown when the core is older than content. */
@@ -48,68 +50,6 @@ export function ContentNeedsNewerCore() {
         here.
       </p>
     </section>
-  );
-}
-
-/** One item on the board: title, kind, status, where it came from, cost and when it moved. */
-export function ContentCard({
-  item,
-  now,
-  selected,
-  onOpen,
-  children,
-}: {
-  item: ContentSummary;
-  now: number;
-  selected: boolean;
-  onOpen: (id: string) => void;
-  /** Shown under the card (the ready-to-post block in that lane). */
-  children?: ReactNode;
-}) {
-  return (
-    <li className="border-b border-line last:border-b-0">
-      <button
-        type="button"
-        aria-current={selected ? 'true' : undefined}
-        data-attention={item.attention ? 'true' : undefined}
-        className={`flex w-full flex-col gap-1 px-3 py-2.5 text-left hover:bg-raised ${selected ? 'bg-raised' : ''} ${item.attention ? 'border-l-2 border-l-warn' : ''}`}
-        onClick={() => {
-          onOpen(item.id);
-        }}
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          {item.attention && (
-            <span className="y-badge" data-tone="warn" title="Needs you">
-              new
-            </span>
-          )}
-          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
-            {item.title === '' ? '(untitled)' : item.title}
-          </span>
-          <ContentStatusBadge status={item.status} kind={item.kind} />
-        </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted">
-          <span>{kindLabel(item.kind)}</span>
-          {item.label === 'private' && (
-            <span className="y-badge" data-tone="warn">
-              private
-            </span>
-          )}
-          <span>from {sourceLabel(item.source.type)}</span>
-          {(item.image ?? null) !== null && (
-            <span className="y-badge" data-tone="quiet" title="A picture is attached">
-              picture
-            </span>
-          )}
-          <PlannedMark item={item} now={now} />
-          <span className="ml-auto">
-            <RelTime iso={item.updatedAt} now={now} />
-          </span>
-        </span>
-        {item.status === 'published' && <MetricsLine metrics={latestMetrics(item)} />}
-      </button>
-      {children !== undefined && children !== false && <div className="px-3 pb-3">{children}</div>}
-    </li>
   );
 }
 
@@ -125,7 +65,11 @@ export function ContentFilterBar({
 }) {
   const opts = filterOptions(items);
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+    <div
+      className="flex flex-wrap items-center gap-2 max-md:w-full"
+      role="group"
+      aria-label="Filters"
+    >
       <Select
         label="Kind"
         value={filters.kind}
@@ -163,13 +107,188 @@ function GroupCount({
   filtered: boolean;
 }) {
   return (
-    <span className="font-normal text-muted tabular-nums">
+    <span className="y-h2-n">
       {filtered ? `${String(shown)} of ${String(count)}` : String(count)}
     </span>
   );
 }
 
-/** The board: the three lanes, then the collapsed groups. */
+/** An empty section's card: an icon, what it means and what comes next. */
+function EmptyCard({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+  return (
+    <div className="y-card y-empty">
+      <span className="text-subtle" aria-hidden="true">
+        {icon}
+      </span>
+      <p className="y-t">{title}</p>
+      <p className="y-m">{text}</p>
+    </div>
+  );
+}
+
+type Group = ReturnType<typeof groupContent>[number];
+
+/** One part of "Needs you": a small heading and its rows. */
+function NeedsYouPart({
+  title,
+  items,
+  now,
+  selectedId,
+  onOpen,
+}: {
+  title: string;
+  items: readonly ContentSummary[];
+  now: number;
+  selectedId: string | null;
+  onOpen: (id: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h3 className="y-h3">{title}</h3>
+      <div className="y-card">
+        {items.map((i) => (
+          <NeedsYouRow
+            key={i.id}
+            item={i}
+            now={now}
+            selected={selectedId === i.id}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The numbers of a post on X as table cells (a dash before they are read). */
+function MetricCells({ item }: { item: ContentSummary }) {
+  const m = latestMetrics(item);
+  const cell = (label: string, v: number | null | undefined) => (
+    <td className="y-num-c" data-l={label}>
+      {m === null || v === null || v === undefined ? '–' : countText(v)}
+    </td>
+  );
+  if (m?.status === 'gone')
+    return (
+      <td className="y-d" colSpan={4} data-l="On X">
+        not on X any more
+      </td>
+    );
+  return (
+    <>
+      {cell('Seen', m?.impressions)}
+      {cell('Likes', m?.likes)}
+      {cell('Reposts', m?.reposts)}
+      {cell('Replies', m?.replies)}
+    </>
+  );
+}
+
+/** "Out there": the posts with their numbers on X, then the accounts you followed. */
+function OutThere({
+  group,
+  filtered,
+  now,
+  selectedId,
+  onOpen,
+}: {
+  group: Group;
+  filtered: boolean;
+  now: number;
+  selectedId: string | null;
+  onOpen: (id: string) => void;
+}) {
+  const posts = group.items.filter((i) => !isFollow(i));
+  const follows = group.items.filter((i) => isFollow(i));
+  return (
+    <section className="y-sec" aria-label={group.title}>
+      <h2 className="y-h2">
+        {group.title}{' '}
+        <GroupCount shown={group.items.length} count={group.count} filtered={filtered} />
+      </h2>
+      {group.items.length === 0 ? (
+        <EmptyCard
+          icon={<IconExternal className="size-[26px]" />}
+          title="Nothing is posted yet"
+          text="Posts and their numbers appear here after you record the link."
+        />
+      ) : (
+        <>
+          {posts.length > 0 && (
+            <>
+              <div className="y-card">
+                <table className="y-tbl" data-stack="true">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="w-[40%]">
+                        Posted
+                      </th>
+                      <th scope="col" className="w-[18%]">
+                        When
+                      </th>
+                      <th scope="col" className="y-num-c w-[12%]">
+                        Seen
+                      </th>
+                      <th scope="col" className="y-num-c w-[10%]">
+                        Likes
+                      </th>
+                      <th scope="col" className="y-num-c w-[10%]">
+                        Reposts
+                      </th>
+                      <th scope="col" className="y-num-c w-[10%]">
+                        Replies
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {posts.map((i) => (
+                      <tr
+                        key={i.id}
+                        aria-current={selectedId === i.id ? 'true' : undefined}
+                        data-attention={i.attention ? 'true' : undefined}
+                        className={selectedId === i.id ? '[&>*]:bg-selected' : ''}
+                      >
+                        <th scope="row">
+                          <ItemTitle item={i} onOpen={onOpen} />
+                        </th>
+                        <td className="whitespace-nowrap">
+                          <RelTime iso={i.publications[0]?.at ?? i.updatedAt} now={now} />
+                        </td>
+                        <MetricCells item={i} />
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="y-d">Numbers arrive a few hours after a post goes out.</p>
+            </>
+          )}
+          {follows.length > 0 && (
+            <div className="y-card">
+              {follows.map((i) => (
+                <QuietRow
+                  key={i.id}
+                  item={i}
+                  now={now}
+                  selected={selectedId === i.id}
+                  onOpen={onOpen}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The board, in the order the owner works through it: "Needs you" (texts to approve, posts ready
+ * to go out, accounts she wants to follow, her ideas), what is in the works, what is out there
+ * with its numbers, and what is closed, folded. Each count comes from the list's `counts`; the
+ * kind and source filters narrow every list.
+ */
 export function ContentBoard({
   list,
   filters,
@@ -184,66 +303,121 @@ export function ContentBoard({
   onOpen: (id: string) => void;
 }) {
   const groups = groupContent(list, filters);
-  const lanes = groups.filter((g) => !g.collapsed);
-  const below = groups.filter((g) => g.collapsed);
+  const group = (key: Group['key']): Group => {
+    const g = groups.find((x) => x.key === key);
+    if (g === undefined) throw new Error(`no content group ${key}`);
+    return g;
+  };
   const filtered = filters.kind !== 'all' || filters.source !== 'all';
-  if (list.items.length === 0 && groups.every((g) => g.count === 0))
-    return (
-      <section className="y-card">
-        <TableMessage
-          icon="empty"
-          title="No content yet"
-          text="Her ideas and anything you start with New item show up here. Nothing is posted by her."
-        />
-      </section>
-    );
+  const review = group('review');
+  const approved = group('approved');
+  const ideas = group('ideas');
+  const progress = group('progress');
+  const closed = group('closed');
+  const needsCount = review.count + approved.count + ideas.count;
+  const needsShown = review.items.length + approved.items.length + ideas.items.length;
+  const empty = list.items.length === 0 && groups.every((g) => g.count === 0);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-3">
-        {lanes.map((g) => (
-          <section key={g.key} aria-label={g.title} className="flex min-w-0 flex-col gap-2">
-            <h2 className="text-[13px] font-semibold">
-              {g.title} <GroupCount shown={g.items.length} count={g.count} filtered={filtered} />
-            </h2>
-            {g.items.length === 0 ? (
-              <p className="y-card px-3 py-2.5 text-[12.5px] text-muted">{g.empty}</p>
-            ) : (
-              <ul className="y-card overflow-hidden">
-                {g.items.map((i) => (
-                  <ContentCard
-                    key={i.id}
-                    item={i}
-                    now={now}
-                    selected={selectedId === i.id}
-                    onOpen={onOpen}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </div>
-      {below.map((g) => (
+    <div className="flex flex-col gap-7">
+      <section className="y-sec" aria-label="Needs you">
+        <h2 className="y-h2">
+          Needs you <GroupCount shown={needsShown} count={needsCount} filtered={filtered} />
+        </h2>
+        {needsShown === 0 ? (
+          <EmptyCard
+            icon={<IconCheck className="size-[26px]" />}
+            title="Nothing needs you"
+            text={`When she finishes a text or finds an account she likes, it shows up here first.${empty ? ' Nothing is posted by her.' : ''}`}
+          />
+        ) : (
+          <>
+            <NeedsYouPart
+              title="Texts to approve"
+              items={review.items}
+              now={now}
+              selectedId={selectedId}
+              onOpen={onOpen}
+            />
+            <NeedsYouPart
+              title="Ready to post"
+              items={approved.items}
+              now={now}
+              selectedId={selectedId}
+              onOpen={onOpen}
+            />
+            <NeedsYouPart
+              title="Accounts she wants to follow"
+              items={ideas.items.filter((i) => isFollow(i))}
+              now={now}
+              selectedId={selectedId}
+              onOpen={onOpen}
+            />
+            <NeedsYouPart
+              title="Her new ideas"
+              items={ideas.items.filter((i) => !isFollow(i))}
+              now={now}
+              selectedId={selectedId}
+              onOpen={onOpen}
+            />
+          </>
+        )}
+      </section>
+
+      <section className="y-sec" aria-label="In the works">
+        <h2 className="y-h2">
+          In the works{' '}
+          <GroupCount shown={progress.items.length} count={progress.count} filtered={filtered} />
+        </h2>
+        {progress.items.length === 0 ? (
+          <EmptyCard
+            icon={<IconContent className="size-[26px]" />}
+            title="She is not writing anything"
+            text="You can give her a topic with New item, or wait until she has an idea of her own."
+          />
+        ) : (
+          <div className="y-card">
+            {progress.items.map((i) => (
+              <QuietRow
+                key={i.id}
+                item={i}
+                now={now}
+                selected={selectedId === i.id}
+                onOpen={onOpen}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <OutThere
+        group={group('published')}
+        filtered={filtered}
+        now={now}
+        selectedId={selectedId}
+        onOpen={onOpen}
+      />
+
+      {closed.count > 0 && (
         <details
-          key={g.key}
-          className="y-card"
-          aria-label={g.title}
-          open={g.items.some((i) => i.id === selectedId) || undefined}
+          className="y-card y-fold"
+          aria-label="Closed"
+          open={closed.items.some((i) => i.id === selectedId) || undefined}
         >
-          <summary className="cursor-pointer px-3 py-2.5 text-[13px] font-semibold">
-            {g.title} <GroupCount shown={g.items.length} count={g.count} filtered={filtered} />
-            {g.items.some((i) => i.attention) && (
-              <span className="y-badge ml-2" data-tone="warn">
+          <summary>
+            Closed{' '}
+            <GroupCount shown={closed.items.length} count={closed.count} filtered={filtered} />
+            {closed.items.some((i) => i.attention) && (
+              <span className="y-badge" data-tone="warn">
                 needs you
               </span>
             )}
           </summary>
-          {g.items.length === 0 ? (
-            <p className="border-t border-line px-3 py-2.5 text-[12.5px] text-muted">{g.empty}</p>
+          {closed.items.length === 0 ? (
+            <p className="y-m border-t border-line px-4 py-2.5">{closed.empty}</p>
           ) : (
-            <ul className="border-t border-line">
-              {g.items.map((i) => (
-                <ContentCard
+            <div className="border-t border-line">
+              {closed.items.map((i) => (
+                <QuietRow
                   key={i.id}
                   item={i}
                   now={now}
@@ -251,10 +425,10 @@ export function ContentBoard({
                   onOpen={onOpen}
                 />
               ))}
-            </ul>
+            </div>
           )}
         </details>
-      ))}
+      )}
     </div>
   );
 }
@@ -306,37 +480,41 @@ export function NewContentForm() {
   const busy = phase === 'sending' || phase === 'waiting';
   const problem = newContentProblem(title, pitch);
 
+  // The section's own box is dropped: its button sits with the page's tools, and the form and
+  // the request's status line take a whole row under the page's head.
   return (
-    <section className="flex flex-col gap-2" aria-label="New item">
-      {send.isError && <ErrorState error={send.error} />}
-      {filed !== null &&
-        (request.isError ? (
-          <ErrorState error={request.error} onRetry={() => void request.refetch()} />
-        ) : request.data === undefined ? (
-          <SendingBanner />
-        ) : (
-          <RequestStatusBanner
-            request={request.data}
-            aside={<span className="truncate">{filed.title}</span>}
-          />
-        ))}
-      {!open ? (
-        <div>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            disabled={busy}
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            New item
-          </button>
+    <section className="contents" aria-label="New item">
+      {(send.isError || filed !== null) && (
+        <div className="order-last flex basis-full flex-col gap-2">
+          {send.isError && <ErrorState error={send.error} />}
+          {filed !== null &&
+            (request.isError ? (
+              <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+            ) : request.data === undefined ? (
+              <SendingBanner />
+            ) : (
+              <RequestStatusBanner
+                request={request.data}
+                aside={<span className="truncate">{filed.title}</span>}
+              />
+            ))}
         </div>
+      )}
+      {!open ? (
+        <button
+          type="button"
+          className="y-btn"
+          data-size="sm"
+          disabled={busy}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          New item
+        </button>
       ) : (
         <form
-          className="y-card flex flex-col gap-2 p-4"
+          className="y-card order-last flex basis-full flex-col gap-2 p-4"
           aria-label="A new item on your topic"
           onSubmit={(e) => {
             e.preventDefault();

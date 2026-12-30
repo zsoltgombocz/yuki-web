@@ -399,7 +399,7 @@ describe('content data', () => {
 });
 
 describe('content rendering', () => {
-  it('shows the three lanes with counts from `counts`, flags items that need you and keeps text as text', () => {
+  it('groups the board into Needs you, In the works, Out there and Closed, counted from `counts`, flags items that need you and keeps text as text', () => {
     const l = list();
     const html = renderStatic(
       <ContentBoard
@@ -415,15 +415,22 @@ describe('content rendering', () => {
     );
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
-    expect(html).toMatch(/Waiting for you <span[^>]*>2<\/span>/);
-    expect(html).toMatch(/Ready to post <span[^>]*>1<\/span>/);
+    // Needs you: the texts to review, the ones ready to post and her ideas.
+    expect(html).toMatch(/Needs you <span[^>]*>7<\/span>/);
+    expect(html).toContain('>Texts to approve</h3>');
+    expect(html).toContain('>Ready to post</h3>');
+    expect(html).toContain('>Her new ideas</h3>');
+    expect(html).not.toContain('>Accounts she wants to follow</h3>');
+    expect(html).toMatch(/In the works <span[^>]*>3<\/span>/);
     expect(html).toMatch(/Out there <span[^>]*>7<\/span>/);
-    expect(html).toMatch(/Ideas <span[^>]*>4<\/span>/);
-    expect(html).toMatch(/In progress <span[^>]*>3<\/span>/);
-    expect(html).toMatch(/Deferred, rejected, failed <span[^>]*>4<\/span>/);
-    // Collapsed groups are closed details.
-    expect(html).toMatch(/<details[^>]*aria-label="Ideas"/);
-    expect(html).not.toMatch(/<details[^>]*open=""[^>]*aria-label="Ideas"/);
+    expect(html).toMatch(/Closed <span[^>]*>4<\/span>/);
+    // What is closed is folded.
+    expect(html).toMatch(/<details[^>]*aria-label="Closed"/);
+    expect(html).not.toMatch(/<details[^>]*open=""[^>]*aria-label="Closed"/);
+    expect(html).not.toMatch(/<details[^>]*aria-label="Closed"[^>]*open=""/);
+    // A post out there is a table row; its numbers are a dash until X has been read.
+    expect(html).toMatch(/<th scope="row"><button[^>]*>Why tides turn twice a day<\/button><\/th>/);
+    expect(html).toContain('data-l="Likes">–</td>');
     expect((html.match(/data-attention="true"/g) ?? []).length).toBe(
       l.items.filter((i) => i.attention).length,
     );
@@ -439,7 +446,61 @@ describe('content rendering', () => {
         onOpen={() => undefined}
       />,
     );
-    expect(html).toMatch(/Waiting for you <span[^>]*>1 of 2<\/span>/);
+    expect(html).toMatch(/Needs you <span[^>]*>1 of 7<\/span>/);
+  });
+
+  it('lists an account to follow under Needs you with Open on X and three answers', () => {
+    const follow = summary({
+      id: 'f_tides',
+      kind: 'follow',
+      title: '@tidewatcher',
+      pitch: 'Tide charts with jokes',
+      status: 'idea',
+      currentVersion: 0,
+      targetUrl: 'https://x.com/tidewatcher',
+    });
+    const followed = summary({
+      id: 'f_moon',
+      kind: 'follow',
+      title: '@moonwatch',
+      status: 'published',
+      attention: false,
+      targetUrl: 'https://x.com/moonwatch',
+    });
+    const html = renderStatic(
+      <ContentBoard
+        list={{ items: [follow, followed], counts: counts({ idea: 1, published: 1 }) }}
+        filters={{ kind: 'all', source: 'all' }}
+        now={NOW}
+        selectedId="f_tides"
+        onOpen={() => undefined}
+      />,
+    );
+    expect(html).toContain('>Accounts she wants to follow</h3>');
+    expect(html).toContain('“Tide charts with jokes”');
+    expect(html).toContain('href="https://x.com/tidewatcher"');
+    for (const label of ['I followed it', 'Open on X', 'Later', 'Not for me'])
+      expect(html).toContain(label);
+    // The open one is marked; a followed account is out there, without a table of numbers.
+    expect(html).toMatch(/<article[^>]*aria-current="true"/);
+    expect(html).toContain('you followed it');
+    expect(html).not.toContain('<table');
+  });
+
+  it('says what each section waits for when there is no content yet', () => {
+    const html = renderStatic(
+      <ContentBoard
+        list={{ items: [], counts: counts() }}
+        filters={{ kind: 'all', source: 'all' }}
+        now={NOW}
+        selectedId={null}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(html).toContain('Nothing needs you');
+    expect(html).toContain('She is not writing anything');
+    expect(html).toContain('Nothing is posted yet');
+    expect(html).not.toContain('aria-label="Closed"');
   });
 
   it('shows the pitch, a link into the Mind page, checks, cost, history and the moves allowed', () => {
