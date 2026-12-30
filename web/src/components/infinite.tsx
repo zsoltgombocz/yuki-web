@@ -31,10 +31,16 @@ export function LoadMore({
       io.disconnect();
     };
   }, [hasMore]);
-  if (!hasMore) return <div className="py-4 text-center text-xs text-muted">End of list</div>;
+  if (!hasMore) return <p className="y-d py-4 text-center">End of list</p>;
   return (
     <div ref={ref} className="flex justify-center py-4">
-      <button type="button" className="btn" disabled={loading} onClick={onLoad}>
+      <button
+        type="button"
+        className="y-btn"
+        aria-busy={loading ? 'true' : undefined}
+        disabled={loading}
+        onClick={onLoad}
+      >
         {loading ? 'Loading…' : 'Load more'}
       </button>
     </div>

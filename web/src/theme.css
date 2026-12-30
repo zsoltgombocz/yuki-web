@@ -1518,6 +1518,11 @@ html.dark,
   .y-lab {
     @apply flex flex-col gap-1.5 text-[13px] font-medium;
   }
+  .y-lab > input,
+  .y-lab > select,
+  .y-lab > textarea {
+    @apply font-normal;
+  }
   .y-chk {
     @apply inline-flex items-center gap-2 text-[13px] text-muted;
   }
@@ -1647,7 +1652,7 @@ html.dark,
   }
   /* A screen that is one card in the middle (log in, first setup). */
   .y-solo {
-    @apply grid min-h-screen place-items-center px-3.5 py-8;
+    @apply grid min-h-screen grid-cols-[minmax(0,1fr)] place-items-center px-3.5 py-8;
   }
   .y-solo > .y-card {
     @apply flex w-[440px] max-w-full flex-col gap-[18px] p-7 max-md:p-5;
