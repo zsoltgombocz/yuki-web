@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-30
+
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is now 2.41.0.
+
 ### Changed
 
 - **A new look, after the admin design**, in the dark and the light theme: new colours, type sizes, corners and 32px controls; her own words in their own voice colour; badges, buttons and fields follow it on every page.
@@ -723,7 +727,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.22.0...v0.22.1

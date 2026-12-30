@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "yuki-core observability API",
-    "version": "2.40.0",
+    "version": "2.41.0",
     "description": "Owner-only API of the yuki-core daemon: read-only, except two talk page routes. Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`: the owner token, except the `/api/v1/talk/` routes, which take only the talk app token (and a session in `x-talk-session`, except the Discord login). JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
   },
   "servers": [
@@ -343,7 +343,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -405,7 +406,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -467,7 +469,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -529,7 +532,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -591,7 +595,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -795,7 +800,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -857,7 +863,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -919,7 +926,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -981,7 +989,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1043,7 +1052,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1502,7 +1512,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1564,7 +1575,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1626,7 +1638,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1688,7 +1701,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1750,7 +1764,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -1812,7 +1827,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2597,7 +2613,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2659,7 +2676,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2721,7 +2739,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2783,7 +2802,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2845,7 +2865,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -2907,7 +2928,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4312,7 +4334,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4374,7 +4397,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4436,7 +4460,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4498,7 +4523,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4560,7 +4586,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4622,7 +4649,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4727,7 +4755,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4789,7 +4818,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4851,7 +4881,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4913,7 +4944,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -4975,7 +5007,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5037,7 +5070,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5301,7 +5335,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5363,7 +5398,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5425,7 +5461,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5487,7 +5524,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5549,7 +5587,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5611,7 +5650,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5843,7 +5883,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5905,7 +5946,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -5967,7 +6009,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6029,7 +6072,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6091,7 +6135,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6153,7 +6198,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6421,7 +6467,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6483,7 +6530,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6545,7 +6593,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6607,7 +6656,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6669,7 +6719,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6893,7 +6944,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -6955,7 +7007,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7017,7 +7070,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7079,7 +7133,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7141,7 +7196,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7438,7 +7494,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7500,7 +7557,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7562,7 +7620,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7624,7 +7683,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7686,7 +7746,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -7978,7 +8039,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8040,7 +8102,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8102,7 +8165,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8164,7 +8228,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8226,7 +8291,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8417,7 +8483,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8479,7 +8546,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8541,7 +8609,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8603,7 +8672,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -8665,7 +8735,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10446,7 +10517,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10508,7 +10580,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10570,7 +10643,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10632,7 +10706,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10694,7 +10769,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10838,7 +10914,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10900,7 +10977,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -10962,7 +11040,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11024,7 +11103,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11086,7 +11166,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11327,7 +11408,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11389,7 +11471,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11451,7 +11534,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11513,7 +11597,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11575,7 +11660,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11760,7 +11846,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11822,7 +11909,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11884,7 +11972,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -11946,7 +12035,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12008,7 +12098,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12291,7 +12382,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12353,7 +12445,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12415,7 +12508,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12477,7 +12571,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12539,7 +12634,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12776,7 +12872,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12838,7 +12935,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12900,7 +12998,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -12962,7 +13061,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13024,7 +13124,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13386,7 +13487,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13448,7 +13550,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13510,7 +13613,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13572,7 +13676,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13634,7 +13739,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13915,7 +14021,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -13977,7 +14084,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14039,7 +14147,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14101,7 +14210,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14163,7 +14273,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14413,7 +14524,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14475,7 +14587,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14537,7 +14650,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14599,7 +14713,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -14661,7 +14776,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15249,7 +15365,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15311,7 +15428,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15373,7 +15491,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15435,7 +15554,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15497,7 +15617,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15559,7 +15680,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15769,7 +15891,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15831,7 +15954,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15893,7 +16017,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -15955,7 +16080,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16017,7 +16143,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16490,7 +16617,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16552,7 +16680,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16614,7 +16743,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16676,7 +16806,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -16738,7 +16869,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17407,7 +17539,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17469,7 +17602,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17531,7 +17665,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17593,7 +17728,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17655,7 +17791,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17717,7 +17854,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17823,7 +17961,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17885,7 +18024,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -17947,7 +18087,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18009,7 +18150,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18071,7 +18213,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18133,7 +18276,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18339,7 +18483,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18401,7 +18546,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18463,7 +18609,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18525,7 +18672,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -18587,7 +18735,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19126,7 +19275,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19188,7 +19338,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19250,7 +19401,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19312,7 +19464,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19374,7 +19527,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19436,7 +19590,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19649,7 +19804,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19711,7 +19867,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19773,7 +19930,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19835,7 +19993,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -19897,7 +20056,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -20084,7 +20244,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -20146,7 +20307,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -20208,7 +20370,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -20270,7 +20433,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -20332,7 +20496,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -22278,7 +22443,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -22340,7 +22506,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -22402,7 +22569,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -22464,7 +22632,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -22526,7 +22695,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -24606,7 +24776,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -24668,7 +24839,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -24730,7 +24902,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -24792,7 +24965,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -24854,7 +25028,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25139,7 +25314,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25201,7 +25377,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25263,7 +25440,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25325,7 +25503,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25387,7 +25566,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25681,7 +25861,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25743,7 +25924,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25805,7 +25987,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25867,7 +26050,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25929,7 +26113,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -25991,7 +26176,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -26188,7 +26374,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -26250,7 +26437,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -26312,7 +26500,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -26374,7 +26563,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -26436,7 +26626,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27468,7 +27659,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27530,7 +27722,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27592,7 +27785,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27654,7 +27848,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27716,7 +27911,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -27778,7 +27974,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28496,7 +28693,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28558,7 +28756,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28620,7 +28819,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28682,7 +28882,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28744,7 +28945,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28867,7 +29069,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28929,7 +29132,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -28991,7 +29195,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29053,7 +29258,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29115,7 +29321,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29177,7 +29384,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29270,7 +29478,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29332,7 +29541,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29394,7 +29604,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29456,7 +29667,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29518,7 +29730,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29580,7 +29793,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29712,7 +29926,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29774,7 +29989,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29836,7 +30052,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29898,7 +30115,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -29960,7 +30178,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30022,7 +30241,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30428,7 +30648,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30490,7 +30711,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30552,7 +30774,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30614,7 +30837,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30676,7 +30900,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30738,7 +30963,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30872,7 +31098,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30934,7 +31161,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -30996,7 +31224,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31058,7 +31287,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31120,7 +31350,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31182,7 +31413,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31283,7 +31515,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31345,7 +31578,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31407,7 +31641,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31469,7 +31704,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31531,7 +31767,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31593,7 +31830,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31703,7 +31941,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31765,7 +32004,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31827,7 +32067,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31889,7 +32130,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -31951,7 +32193,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32013,7 +32256,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32129,7 +32373,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32191,7 +32436,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32253,7 +32499,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32315,7 +32562,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32377,7 +32625,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32439,7 +32688,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32774,7 +33024,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32836,7 +33087,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32898,7 +33150,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -32960,7 +33213,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33022,7 +33276,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33084,7 +33339,1117 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/talk/my-data": {
+      "get": {
+        "operationId": "getTalkMyData",
+        "summary": "The session person's own data, to download (since 2.41.0)",
+        "description": "Talk token and `x-talk-session`. One JSON document: their request to talk (if any), their talk sessions (no tokens), their talk page conversation, and her memory entries and mind nodes private to them alone. Nothing shared with anyone else, nothing of the owner's and nothing of another person is ever in it. Bounded: the newest 2000 messages, 500 memory entries and 500 mind nodes, cut further (newest kept, `truncated: true`) to stay well under `max_response_bytes`.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "exportedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "person": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string",
+                          "description": "Their id here (`discord:<id>`)."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The name she knows them by."
+                        }
+                      },
+                      "required": ["personId", "name"],
+                      "additionalProperties": false
+                    },
+                    "request": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "discordName": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": ["string", "null"]
+                            },
+                            "accountCreatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "adultConfirmedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["pending", "approved", "rejected", "blocked"]
+                            },
+                            "appliedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "decidedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "logins": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "discordName",
+                            "email",
+                            "accountCreatedAt",
+                            "adultConfirmedAt",
+                            "status",
+                            "appliedAt",
+                            "decidedAt",
+                            "logins"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Their request to talk, when they filed one (null for an account on `talk.discord_login`)."
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "lastSeenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "revokedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["id", "createdAt", "lastSeenAt", "revokedAt"],
+                        "additionalProperties": false
+                      },
+                      "description": "Their talk page sessions, newest first (never a token or its hash)."
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": ["person", "yuki"]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "time": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "mood": {
+                            "type": "string"
+                          },
+                          "expression": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "role", "text", "time"],
+                        "additionalProperties": false
+                      },
+                      "description": "Their talk page conversation, oldest first: what they wrote and her replies (the newest 2000; pictures are not included)."
+                    },
+                    "memories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "What kind of entry: `person_fact` (a fact about them), `person_page` (her page about them), `episode`, `segment` (a conversation summary), `thread`, `promise`, …"
+                          },
+                          "title": {
+                            "type": ["string", "null"]
+                          },
+                          "content": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "title",
+                          "content",
+                          "status",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Her memory entries private to them alone, newest first (at most 500)."
+                    },
+                    "mindNodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "body",
+                          "status",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "What her mind holds private to them alone (commitments, situations, asks, …), newest first (at most 500)."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "Some part had more than its bound, or the document was cut to fit: the newest are kept."
+                    }
+                  },
+                  "required": [
+                    "exportedAt",
+                    "person",
+                    "request",
+                    "sessions",
+                    "messages",
+                    "memories",
+                    "mindNodes",
+                    "truncated"
+                  ],
+                  "additionalProperties": false,
+                  "title": "TalkMyData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters (unknown parameter, bad value, bad cursor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token, or no live talk session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the talk token (the talk routes take only it).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A single object larger than max_response_bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The talk page is off, or too many live streams.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/talk/delete-me": {
+      "post": {
+        "operationId": "postTalkDeleteMe",
+        "summary": "Delete the session person's data (since 2.41.0)",
+        "description": "Talk token and `x-talk-session`; the body must be `{ \"confirm\": \"DELETE\" }` (400 otherwise). Deletes their talk page conversation (messages, its summaries, the stored text and pictures of what they sent), forgets for good the memory entries and mind nodes private to them alone (like her forget tool), ends all their sessions and removes their request to talk, so a later login files a new request for the owner to decide. Anything shared with other people stays. An account on `talk.discord_login` (the owner and the people they listed) cannot do this here: 403 `listed_account`. Recorded in the activity log with ids and counts only.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "const": "DELETE"
+                  }
+                },
+                "required": ["confirm"],
+                "additionalProperties": false,
+                "title": "TalkDeleteMeParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "messages": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "memories": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mindNodes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Sessions ended."
+                    }
+                  },
+                  "required": ["deleted", "messages", "memories", "mindNodes", "sessions"],
+                  "additionalProperties": false,
+                  "title": "TalkDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters (unknown parameter, bad value, bad cursor).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token, or no live talk session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the talk token (the talk routes take only it).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A single object larger than max_response_bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["path", "message"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["code", "message"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false,
+                  "title": "Error",
+                  "description": "Every non-2xx response."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The talk page is off, or too many live streams.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request",
+                            "unauthorized",
+                            "not_found",
+                            "method_not_allowed",
+                            "too_large",
+                            "rate_limited",
+                            "unavailable",
+                            "internal",
+                            "forbidden",
+                            "no_session",
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33314,7 +34679,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33376,7 +34742,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33438,7 +34805,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33500,7 +34868,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33562,7 +34931,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33877,7 +35247,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -33939,7 +35310,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34001,7 +35373,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34063,7 +35436,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34125,7 +35499,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34637,7 +36012,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34699,7 +36075,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34761,7 +36138,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34823,7 +36201,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -34885,7 +36264,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35114,7 +36494,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35176,7 +36557,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35238,7 +36620,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35300,7 +36683,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35362,7 +36746,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35658,7 +37043,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35720,7 +37106,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35782,7 +37169,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35844,7 +37232,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -35906,7 +37295,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -36233,7 +37623,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -36295,7 +37686,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -36357,7 +37749,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -36419,7 +37812,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -36481,7 +37875,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37677,7 +39072,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37739,7 +39135,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37801,7 +39198,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37863,7 +39261,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37925,7 +39324,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -37987,7 +39387,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38134,7 +39535,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38196,7 +39598,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38258,7 +39661,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38320,7 +39724,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38382,7 +39787,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38644,7 +40050,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38706,7 +40113,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38768,7 +40176,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38830,7 +40239,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -38892,7 +40302,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39117,7 +40528,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39179,7 +40591,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39241,7 +40654,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39303,7 +40717,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39365,7 +40780,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39626,7 +41042,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39688,7 +41105,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39750,7 +41168,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39812,7 +41231,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -39874,7 +41294,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -40054,7 +41475,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -40116,7 +41538,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -40178,7 +41601,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -40240,7 +41664,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -40302,7 +41727,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -42677,7 +44103,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -42739,7 +44166,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -42801,7 +44229,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -42863,7 +44292,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -42925,7 +44355,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -43534,7 +44965,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -43596,7 +45028,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -43658,7 +45091,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -43720,7 +45154,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
@@ -43782,7 +45217,8 @@
                             "not_allowed",
                             "pending",
                             "adult_required",
-                            "daily_limit"
+                            "daily_limit",
+                            "listed_account"
                           ]
                         },
                         "message": {
