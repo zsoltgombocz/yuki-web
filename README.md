@@ -134,17 +134,21 @@ address without a TLS proxy in front.
 ## Using it
 
 The sidebar is a tree. On top are the five monitors: **Live** (the home page, `/`), **Mind**,
-**People**, **Content** and **Health**. Below them two quiet sections stay folded until you open
-them (or are on one of their pages): **Settings** (Config, Persona, Access, which is the talk
-sessions page) and **Advanced** (Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis,
-and the **System** group: Backup, Update, Doctor, Export). Promises and Heartbeats left the
+**People**, **Content** and **Health**, then **Settings** (Config, Persona, Access, which is the
+talk sessions page). **Advanced** stays folded until you open it (or are on one of its pages):
+Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis, and the **System** group: Backup,
+Update, Doctor, Export. Promises and Heartbeats left the
 navigation (their pages still work; commitments and decisions are on the Mind pages). Every page
 kept its URL; `/overview` leads to Live, and the old graph links `/mind?node=…` lead to Mind ›
 Explore. Costs is opened from Health, Productions from Content, Search
 from ⌘K, and Voicelab (no longer in the navigation) still works at `/voicelab`. The sidebar
-collapses to icons; badges mark stale promises, merge proposals to review, a failed backup and an
-available update, and a folded section shows a dot when one of its pages has a badge. Account,
-the theme and **Log out** are in the user menu at the foot of the sidebar.
+collapses to icons (the collapse button beside the name; the letter expands it again) and shows
+the yuki-core release at its foot. Each page has a counter for the items of **Needs you** that are
+decided there (costs, backup and update count on Health; promises and heartbeats on Mind); a page
+with nothing waiting shows none. Badges mark a failed backup, merge proposals to review and an
+available update, and a folded section shows a dot when one of its pages has one. The top bar
+ends with her state (resting, thinking, quiet or paused) and today's cost against the daily
+budget, which lead to Live, and the account menu: Account, the theme and **Log out**.
 
 **Needs you** in the top bar opens a drawer with everything that waits for you, worst first, each
 with a link that opens that item itself (a question, commitment or capability opens on its Mind
@@ -161,7 +165,8 @@ heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page, search th
 activity log, or search everything (people, runs, messages, memories, promises and her mind,
 grouped; the arrow keys move through every hit and Enter opens it); "All results" opens the
 Search page. `/` focuses a page's search box. The console is dark first. On a phone a bottom bar
-holds Live, Mind, Content, Needs you (the drawer) and More (the full menu).
+holds Live, Mind, People, Content and More (every other page, as cards); Needs you stays in the
+top bar.
 
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
 config apply and rollback, voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
@@ -605,18 +610,19 @@ core checks each one (content filters, a guard against private details, the leng
 it waits for you. Nothing is posted by her: you approve the exact text, post it yourself and
 record the link.
 
-- **What you need to do now**, at the top: only the items that need you, each with one primary
-  button: an item in review shows its current text and **Approve this text** (exactly that
-  version and hash; a private or too long version says why and offers **Review** instead), an
-  approved one **I posted it, here is the link** (the field for the link) beside **Copy the text**,
-  an idea waiting for you **Draft it**, anything else **Open**. One line under it says what is in
-  the works and needs nothing from you ("1 checking: the core is checking it, nothing to do").
-- **Board**: three lanes, **Waiting for you** (in review), **Ready to post** (approved) and **Out
-  there** (posted, with links). **Ideas**, **In
-  progress** (drafting, checking, revising) and **Deferred, rejected, failed** are folded below.
-  Each count comes from the core's count per status; items that need you are marked "new" and
-  come first. Filters for kind and source (where the idea came from) show "n of total" while set.
-  An item opens in a drawer (its own URL: `?content=`).
+- **Needs you**, at the top, in four parts, each item with its move: **Texts to approve** show the
+  current text, how many of its checks passed and **Approve this text** (exactly that version and
+  hash; a private or too long version says why and leaves **Review**); **Ready to post** shows the
+  approved text with **Post on X**, **I posted it, here is the link** (the field for the link) and
+  **Copy the text**; **Accounts she wants to follow** have **I followed it**, **Open on X**,
+  **Later** and **Not for me**; **Her new ideas** have **Draft it** when one waits for you, else
+  **Open**.
+- Then **In the works** (drafting, checking, revising: nothing for you to do), **Out there**
+  (posts with their numbers on X as a table, a dash until they are read, then the accounts you
+  followed) and **Closed** (deferred, rejected, failed), folded. Each count comes from the core's
+  count per status. Filters for kind and source (where the idea came from) narrow every list and
+  show "n of total" while set. An item opens in a drawer over the page (its own URL: `?content=`),
+  with its moves in a sticky foot and a button that copies the item's link.
 - **New item**: a kind (post, thread or reply), a title (at most 120 characters) and what it should
   be about (at most 600), filed as `content_new` through `POST /admin/content/new`; she drafts it.
 - **Item**: the pitch, where it came from with a link into the Mind page, the text with the check

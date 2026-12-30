@@ -252,7 +252,7 @@ export function CommandPalette({
         type="button"
         aria-label="Close the command palette"
         tabIndex={-1}
-        className="y-scrim absolute"
+        className="y-scrim absolute z-0"
         onClick={onClose}
       />
       <div role="dialog" aria-modal="true" aria-label="Command palette" className="y-palette">

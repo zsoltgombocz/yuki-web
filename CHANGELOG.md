@@ -7,6 +7,12 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Changed
+
+- **A new look, after the admin design**, in the dark and the light theme: new colours, type sizes, corners and 32px controls; her own words in their own voice colour; badges, buttons and fields follow it on every page.
+- **The app shell**: a 240px sidebar with Monitor, Settings (now always open) and a folded Advanced, a counter on each page for what waits there (hidden when nothing does), a collapse button and the yuki-core release at its foot. The top bar has the breadcrumb, a "Go to or search… ⌘K" pill for the command palette, a "Needs you" pill with its count, her state (resting, thinking, quiet or paused) with today's cost against the budget, and the account menu (Account, theme, Log out), which moved there from the sidebar's foot. On a phone the bottom bar is Live, Mind, People, Content and More, which opens every other page as cards; "Needs you" is in the top bar on every width.
+- **Content** reads top to bottom: Needs you (texts to approve with the exact text and how many checks passed, posts ready to go out, accounts she wants to follow, her ideas), In the works, Out there (posts with their numbers on X as a table, then the accounts you followed) and Closed, folded. An account to follow has **I followed it**, **Open on X**, **Later** and **Not for me** side by side. An item opens in a full-height drawer over the page, with its moves in a sticky foot and a button that copies the item's link. Every move and request is the same as before.
+
 ## [0.24.0] - 2026-12-30
 
 yuki-core contract `^2.35.0` (unchanged; requests to talk come from yuki-core with contract 2.40.0 and the card stays hidden on an older core). The contract mirror in `contracts/` is now 2.40.0.

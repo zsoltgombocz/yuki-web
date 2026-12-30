@@ -322,8 +322,10 @@ export function NeedsYouRow({
               >
                 Open
               </button>
-              <span className="y-d">{stateHint(item)}</span>
-              <KindWhen item={item} now={now} />
+              <span className="y-d">
+                {stateHint(item)} · {kindLabel(item.kind)} ·{' '}
+                <RelTime iso={item.updatedAt} now={now} />
+              </span>
             </div>
           )}
         </>
@@ -370,7 +372,10 @@ export function QuietRow({
         </span>
       </div>
       <p className="y-m">
-        {children ?? stateHint(item)} <KindWhen item={item} now={now} />
+        {children ?? stateHint(item)}
+        <span className="ml-2">
+          <KindWhen item={item} now={now} />
+        </span>
       </p>
     </div>
   );
