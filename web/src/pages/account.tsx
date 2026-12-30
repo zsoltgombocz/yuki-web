@@ -4,11 +4,10 @@ import { z } from 'zod';
 import { AuditTable, SessionsTable } from '../components/account-view';
 import { ChangeAuthenticatorDialog } from '../components/change-authenticator';
 import { ChangePasswordCard } from '../components/change-password';
-import { IconKey, IconLock, IconShield } from '../components/icons';
+import { IconKey, IconLock } from '../components/icons';
 import { LoadMore } from '../components/infinite';
-import { TableMessage } from '../components/kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { StatusBadge } from '../components/kit/status-badge';
-import { ErrorState } from '../components/ui';
 import { errorMessage, getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePagedList } from '../lib/paged';
@@ -18,99 +17,113 @@ import { useNow } from '../lib/shell-data';
 /** The command that resets the password and the authenticator on the server. */
 export const RESET_COMMAND = 'sudo yukictl web reset-password';
 
-/** A card of the Account page: an icon, a title, a line under it, an action and its body. */
-function AccountCard({
-  icon,
+/** One way to sign in: what it is, its state, a line about it and what you can do. */
+function WayRow({
   title,
-  sub,
-  aside,
+  badge,
   children,
+  acts,
+  after,
 }: {
-  icon?: ReactNode;
   title: string;
-  sub?: ReactNode;
-  aside?: ReactNode;
+  badge?: ReactNode;
   children?: ReactNode;
+  acts?: ReactNode;
+  /** What opens under the buttons (the change-password form). */
+  after?: ReactNode;
 }) {
   return (
-    <section className="y-card flex min-w-0 flex-col gap-3 p-4" aria-label={title}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          {icon !== undefined && (
-            <span className="y-cat-icon" data-cat="reply" aria-hidden="true">
-              {icon}
-            </span>
-          )}
-          <div className="min-w-0">
-            <h2 className="y-card-title">{title}</h2>
-            {sub !== undefined && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
-          </div>
-        </div>
-        {aside}
-      </header>
+    <article className="y-row" aria-label={title}>
+      <div className="y-rt">
+        <span className="y-t">{title}</span>
+        {badge}
+      </div>
       {children}
-    </section>
-  );
-}
-
-/** The password, the authenticator and the recovery codes: what each is and how to change it. */
-export function AccountSecurityCards({
-  onChangeAuthenticator,
-}: {
-  onChangeAuthenticator: () => void;
-}) {
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-3">
-      <AccountCard
-        icon={<IconLock className="size-4" />}
-        title="Password"
-        sub="Signs you in, together with the authenticator"
-      >
-        <p className="text-[13px] text-muted">
-          Want a new one? Change it below with the current password and an authenticator code.
-          Forgot it? Run{' '}
-          <code className="rounded bg-control px-1 py-0.5 font-mono text-[12px] text-fg">
-            {RESET_COMMAND}
-          </code>{' '}
-          on the server: it sets a new password and a new authenticator and signs every session out.
-        </p>
-      </AccountCard>
-      <AccountCard
-        icon={<IconKey className="size-4" />}
-        title="Authenticator"
-        sub="Confirms sign-ins and admin actions"
-        aside={<StatusBadge tone="ok" label="set up" />}
-      >
-        <p className="text-[13px] text-muted">
-          Moving to a new phone? Change it with your password and a current code (or a recovery
-          code). You get new recovery codes, and every other session is signed out.
-        </p>
-        <div>
-          <button type="button" className="y-btn" onClick={onChangeAuthenticator}>
-            <IconKey className="size-4" />
-            Change authenticator
-          </button>
-        </div>
-      </AccountCard>
-      <AccountCard
-        icon={<IconShield className="size-4" />}
-        title="Recovery codes"
-        sub="Each works once in place of an authenticator code"
-      >
-        <p className="text-[13px] text-muted">
-          They were shown once, when the authenticator was set up or last changed. Changing the
-          authenticator gives you a fresh set and the old ones stop working. Lost them and the
-          phone? Use the reset command on the server.
-        </p>
-      </AccountCard>
-    </div>
+      {acts !== undefined && <div className="y-acts">{acts}</div>}
+      {after}
+    </article>
   );
 }
 
 /**
- * Account: the password (changed with the current one and a code), the authenticator (changed through the shared step-up dialog), the
- * recovery codes, the signed-in sessions (end any other one), the login audit, and logging out
- * here or everywhere.
+ * The ways to sign in: the password (and, when `passwordForm` is given, "Change it" opens the
+ * form under it), the authenticator (changed through the step-up dialog) and the recovery codes.
+ */
+export function AccountSecurityCards({
+  onChangeAuthenticator,
+  passwordForm,
+}: {
+  onChangeAuthenticator: () => void;
+  /** The change-password form, opened under the password with "Change it". */
+  passwordForm?: ReactNode;
+}) {
+  const [changing, setChanging] = useState(false);
+  return (
+    <section className="y-sec" aria-label="Ways to sign in">
+      <h2 className="y-h2">
+        Ways to sign in <span className="y-h2-n">3</span>
+      </h2>
+      <div className="y-card">
+        <WayRow
+          title="Password"
+          badge={<StatusBadge tone="ok" label="set" />}
+          after={changing ? passwordForm : undefined}
+          acts={
+            passwordForm === undefined ? undefined : (
+              <button
+                type="button"
+                className="y-btn"
+                aria-expanded={changing}
+                onClick={() => {
+                  setChanging(!changing);
+                }}
+              >
+                <IconLock className="size-4" />
+                {changing ? 'Close the form' : 'Change it'}
+              </button>
+            )
+          }
+        >
+          <p className="y-m">
+            Signs you in, together with the authenticator. Want a new one? Change it below with the
+            current password and an authenticator code. Forgot it? Run{' '}
+            <code className="y-setkey text-fg">{RESET_COMMAND}</code> on the server: it sets a new
+            password and a new authenticator and signs every session out.
+          </p>
+        </WayRow>
+        <WayRow
+          title="Authenticator app"
+          badge={<StatusBadge tone="ok" label="on" />}
+          acts={
+            <button type="button" className="y-btn" onClick={onChangeAuthenticator}>
+              <IconKey className="size-4" />
+              Change authenticator
+            </button>
+          }
+        >
+          <p className="y-m">
+            Confirms sign-ins and admin actions. Moving to a new phone? Change it with your password
+            and a current code (or a recovery code). You get new recovery codes, and every other
+            session is signed out.
+          </p>
+        </WayRow>
+        <WayRow title="Recovery codes">
+          <p className="y-m">
+            Each works once in place of an authenticator code. They were shown once, when the
+            authenticator was set up or last changed. Changing the authenticator gives you a fresh
+            set and the old ones stop working. Lost them and the phone? Use the reset command on the
+            server.
+          </p>
+        </WayRow>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Account: the ways to sign in (the password, changed with the current one and a code; the
+ * authenticator, changed through the shared step-up dialog; the recovery codes), where you are
+ * signed in (end any other session), the recent sign-ins, and logging out here or everywhere.
  */
 export function AccountPage() {
   const auth = useAuth();
@@ -145,15 +158,15 @@ export function AccountPage() {
   const others = list === undefined ? 0 : list.items.filter((s) => s.id !== list.currentId).length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex max-w-[960px] flex-col gap-7">
+      <div className="y-head">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Account</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            How you sign in, where you are signed in, and every attempt
+          <h1 className="y-h1">Account</h1>
+          <p className="y-sub">
+            How you sign in to this app, where you are signed in, and every attempt.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="y-tools">
           <button type="button" className="y-btn" onClick={run(() => auth.logout())}>
             Log out
           </button>
@@ -167,37 +180,47 @@ export function AccountPage() {
           </button>
         </div>
       </div>
-      {error !== null && <ErrorState error={new Error(error)} />}
+      {error !== null && (
+        <p className="y-request" data-tone="bad" role="alert">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span className="text-fg">{error}</span>
+        </p>
+      )}
 
       <AccountSecurityCards
         onChangeAuthenticator={() => {
           setChanging(true);
         }}
-      />
-
-      <ChangePasswordCard
-        onChanged={() => {
-          void qc.invalidateQueries({ queryKey: ['sessions'] });
-          void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
-        }}
-      />
-
-      <AccountCard
-        title="Sessions"
-        sub={
-          list === undefined
-            ? 'Where you are signed in'
-            : `${list.items.length} signed in · ${
-                others === 0
-                  ? 'only this browser'
-                  : `${others} other ${others === 1 ? 'session' : 'sessions'}`
-              }`
+        passwordForm={
+          <ChangePasswordCard
+            onChanged={() => {
+              void qc.invalidateQueries({ queryKey: ['sessions'] });
+              void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
+            }}
+          />
         }
-      >
+      />
+
+      <section className="y-sec" aria-label="Where you are signed in">
+        <h2 className="y-h2">
+          Where you are signed in{' '}
+          {list !== undefined && <span className="y-h2-n">{list.items.length}</span>}
+        </h2>
+        {list !== undefined && (
+          <p className="y-m">
+            {others === 0
+              ? 'Only this browser.'
+              : `This browser and ${String(others)} other ${others === 1 ? 'session' : 'sessions'}.`}
+          </p>
+        )}
         {sessions.isPending ? (
-          <div className="y-skeleton h-16 w-full" aria-label="Loading the sessions" />
+          <SkeletonRows rows={2} lines={2} tight label="Loading the sessions" />
         ) : sessions.isError ? (
-          <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />
+          <LoadFailed
+            what="The sessions"
+            error={sessions.error}
+            onRetry={() => void sessions.refetch()}
+          />
         ) : (
           <SessionsTable
             items={sessions.data.items}
@@ -209,29 +232,28 @@ export function AccountPage() {
             }}
           />
         )}
-      </AccountCard>
+      </section>
 
-      <AccountCard
-        title="Login audit"
-        sub="Sign-ins, failures, step-ups and sign-outs, newest first"
-      >
+      <section className="y-sec" aria-label="Recent sign-ins">
+        <h2 className="y-h2">Recent sign-ins</h2>
+        <p className="y-m">Sign-ins, failures, step-ups and sign-outs, newest first.</p>
         {audit.isPending ? (
-          <div className="y-skeleton h-24 w-full" aria-label="Loading the audit" />
+          <SkeletonRows rows={3} lines={2} tight label="Loading the sign-ins" />
         ) : audit.isError ? (
-          <ErrorState error={audit.error} />
+          <LoadFailed what="The sign-ins" error={audit.error} />
         ) : audit.items.length === 0 ? (
-          <TableMessage icon="empty" title="No entries yet" />
+          <EmptyCard title="No sign-ins yet">Every sign-in and failed try shows up here.</EmptyCard>
         ) : (
-          <>
+          <div className="y-card">
             <AuditTable items={audit.items} now={now} />
             <LoadMore
               hasMore={audit.hasNextPage}
               loading={audit.isFetchingNextPage}
               onLoad={() => void audit.fetchNextPage()}
             />
-          </>
+          </div>
         )}
-      </AccountCard>
+      </section>
 
       {changing && (
         <ChangeAuthenticatorDialog

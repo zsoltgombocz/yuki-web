@@ -1,4 +1,43 @@
 /* Page styles for this group of pages (merged into theme.css later). */
 
 @layer components {
+  /* A person's card on People: the whole card lights up under the pointer; the open one is marked. */
+  .y-pcard:has(a.y-t:hover) {
+    @apply bg-hover;
+  }
+  .y-pcard[aria-current='true'] {
+    border-color: var(--y-accent);
+  }
+}
+
+@layer components {
+  /* A table whose rows hold a button: every cell sits in the middle of the row. */
+  .y-tbl[data-mid='true'] th,
+  .y-tbl[data-mid='true'] td {
+    @apply align-middle;
+  }
+}
+
+@layer components {
+  /* The sign-ins: times like "Mon 15:10" need a wider time column than the Live feed. */
+  .y-afeed > .y-fi {
+    @apply grid-cols-[88px_minmax(0,1fr)] max-md:grid-cols-[76px_minmax(0,1fr)];
+  }
+}
+
+@layer components {
+  /*
+   * Logging in and the first setup. The one column must be able to shrink below the card's 440px
+   * on a phone (as in the design; belongs on .y-solo in theme.css). Fields in the regular weight,
+   * big touch targets on a phone.
+   */
+  .y-solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .y-solo .y-control {
+    @apply font-normal max-md:h-11 max-md:text-[16px];
+  }
+  .y-solo .y-btn {
+    @apply max-md:h-11;
+  }
 }

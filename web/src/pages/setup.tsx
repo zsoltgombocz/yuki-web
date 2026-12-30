@@ -18,7 +18,8 @@ function takeTokenFromHash(): string {
 
 /**
  * First setup and password reset: `/setup#<token>` from `yukictl web setup` (or reset-password).
- * Sets the password, enrols TOTP and shows the recovery codes once.
+ * Four steps in one card: scan the authenticator, choose the password, confirm with a code (the
+ * one request that creates the account), and save the recovery codes, shown once.
  */
 export function SetupPage() {
   const navigate = useNavigate();
@@ -35,6 +36,7 @@ export function SetupPage() {
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [saved, setSaved] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   useEffect(() => {
     if (token === '') return;
@@ -90,17 +92,25 @@ export function SetupPage() {
       });
   };
 
+  const errorLine =
+    error !== null ? (
+      <p role="alert" className="y-request" data-tone="bad">
+        <span className="y-request-dot" aria-hidden="true" />
+        <span className="text-fg">{error}</span>
+      </p>
+    ) : null;
+
   if (codes !== null) {
     return (
-      <AuthFrame title="Save your recovery codes" wide>
-        <p className="mb-4">
+      <AuthFrame title="Save your recovery codes">
+        <SetupSteps at={4} />
+        <p className="y-m">
           Each code works once, in place of an authenticator code, for confirming admin actions.
-          They are shown <strong>only now</strong>: store them somewhere safe.
+          Without them and without your phone, you cannot get back in. They are shown{' '}
+          <strong className="text-fg">only now</strong>: store them somewhere safe.
         </p>
-        <div className="mb-4">
-          <RecoveryCodes codes={codes} />
-        </div>
-        <label className="mb-4 flex items-center gap-2">
+        <RecoveryCodes codes={codes} />
+        <label className="y-chk">
           <input
             type="checkbox"
             checked={saved}
@@ -112,7 +122,8 @@ export function SetupPage() {
         </label>
         <button
           type="button"
-          className="btn btn-primary"
+          className="y-btn"
+          data-variant="primary"
           disabled={!saved}
           onClick={() => {
             void auth.refresh().then(() => navigate('/', { replace: true }));
@@ -124,111 +135,201 @@ export function SetupPage() {
     );
   }
 
-  return (
-    <AuthFrame
-      title={
-        enrolment?.purpose === 'reset'
-          ? 'Reset password and authenticator'
-          : 'Set up the owner account'
-      }
-      wide
-    >
-      {error !== null && (
-        <p role="alert" className="mb-4 rounded-md border border-bad/30 bg-bad/10 p-3 text-fg">
-          {error}
-        </p>
-      )}
-      {enrolment === null ? (
-        token !== '' && error === null && <p className="text-muted">Checking the setup link…</p>
-      ) : (
-        <form onSubmit={submit} className="grid gap-6 sm:grid-cols-2">
-          <div className="flex flex-col gap-3">
-            <h2 className="font-semibold">1. Authenticator</h2>
-            <p className="text-muted">
-              Scan the code with an authenticator app (TOTP, 6 digits, 30 seconds), or type the
-              secret.
-            </p>
-            {qr !== null ? (
-              <img
-                src={qr}
-                alt="QR code for the authenticator app"
-                width={220}
-                height={220}
-                className="rounded-md bg-white p-1"
-              />
-            ) : (
-              <div className="size-[220px] animate-pulse rounded-md bg-control-hover" />
-            )}
-            <div>
-              <div className="label mb-1">Secret</div>
-              <code className="block rounded-md bg-control-hover px-2 py-1.5 font-mono text-sm break-all select-all">
-                {groupSecret(enrolment.secret)}
-              </code>
-            </div>
+  const title =
+    enrolment?.purpose === 'reset'
+      ? 'Reset password and authenticator'
+      : 'Set up the owner account';
+  if (enrolment === null)
+    return (
+      <AuthFrame title={title}>
+        {errorLine}
+        {token !== '' && error === null && (
+          <div role="status" aria-label="Checking the setup link" className="y-skr">
+            <span className="y-sk" data-w="2" />
+            <span className="y-sk" data-w="3" />
+            <span className="sr-only">Checking the setup link…</span>
           </div>
-          <div className="flex flex-col gap-3">
-            <h2 className="font-semibold">2. Password</h2>
-            <label className="flex flex-col gap-1">
-              <span className="label">New password (at least {MIN_PASSWORD} characters)</span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={MIN_PASSWORD}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="label">Repeat it</span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                value={confirm}
-                onChange={(e) => {
-                  setConfirm(e.target.value);
-                }}
-              />
-            </label>
-            {passwordProblem !== null && <p className="text-sm text-bad-fg">{passwordProblem}</p>}
-            <h2 className="mt-2 font-semibold">3. Confirm</h2>
-            <label className="flex flex-col gap-1">
-              <span className="label">Code from the app</span>
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9 ]{6,7}"
-                required
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value);
-                }}
-                placeholder="123 456"
-              />
-            </label>
+        )}
+      </AuthFrame>
+    );
+
+  const passwordOk =
+    passwordProblem === null && password.length >= MIN_PASSWORD && confirm === password;
+
+  return (
+    <AuthFrame title={title}>
+      <SetupSteps at={step} />
+      {step === 1 && (
+        <>
+          <p className="y-m">
+            Scan this with an authenticator app on your phone (TOTP, 6 digits, 30 seconds).
+          </p>
+          {qr !== null ? (
+            <img
+              src={qr}
+              alt="QR code for the authenticator app"
+              width={168}
+              height={168}
+              className="y-qr size-[168px]"
+            />
+          ) : (
+            <span
+              className="y-sk block size-[168px]"
+              role="status"
+              aria-label="Making the QR code"
+            />
+          )}
+          <details className="y-fold">
+            <summary>I cannot scan it</summary>
+            <p className="mt-2 text-[13px]">Type this secret into the app instead:</p>
+            <code className="y-code mt-1.5 block break-all select-all">
+              {groupSecret(enrolment.secret)}
+            </code>
+          </details>
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="primary"
+            onClick={() => {
+              setStep(2);
+            }}
+          >
+            I scanned it
+          </button>
+        </>
+      )}
+      {step === 2 && (
+        <form
+          className="flex flex-col gap-[18px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (passwordOk) setStep(3);
+          }}
+        >
+          <label className="y-lab">
+            New password
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              autoFocus
+              minLength={MIN_PASSWORD}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+              }}
+              className="y-control px-3"
+            />
+          </label>
+          <label className="y-lab">
+            The same password again
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirm}
+              aria-invalid={confirm.length > 0 && confirm !== password}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+              }}
+              className="y-control px-3"
+            />
+          </label>
+          {passwordProblem !== null ? (
+            <p className="y-err text-[13px]" role="alert">
+              {passwordProblem}
+            </p>
+          ) : (
+            <p className="y-d">At least {MIN_PASSWORD} characters. A sentence works well.</p>
+          )}
+          <div className="y-acts">
+            <button type="submit" className="y-btn" data-variant="primary" disabled={!passwordOk}>
+              Go on
+            </button>
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="ghost"
+              onClick={() => {
+                setStep(1);
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </form>
+      )}
+      {step === 3 && (
+        <form onSubmit={submit} className="flex flex-col gap-[18px]">
+          {errorLine}
+          <label className="y-lab">
+            Type the code your authenticator shows now
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]{6,7}"
+              required
+              autoFocus
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+              }}
+              placeholder="123 456"
+              className="y-control h-12 px-3 text-center font-mono text-[20px] tracking-[0.3em]"
+            />
+          </label>
+          {enrolment.purpose === 'reset' && (
+            <p className="y-d">
+              This replaces the password and the authenticator and ends every session.
+            </p>
+          )}
+          <div className="y-acts">
             <button
               type="submit"
-              className="btn btn-primary mt-2"
-              disabled={
-                busy ||
-                passwordProblem !== null ||
-                password.length < MIN_PASSWORD ||
-                confirm !== password
-              }
+              className="y-btn"
+              data-variant="primary"
+              aria-busy={busy ? 'true' : undefined}
+              disabled={busy || !passwordOk || code.replace(/\s/g, '').length < 6}
             >
               {busy ? 'Saving…' : 'Create account'}
             </button>
-            {enrolment.purpose === 'reset' && (
-              <p className="text-xs text-muted">
-                This replaces the password and the authenticator and ends every session.
-              </p>
-            )}
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setStep(2);
+              }}
+            >
+              Back
+            </button>
           </div>
         </form>
       )}
     </AuthFrame>
+  );
+}
+
+/** The setup's four steps, the ones done in green and the current one bold. */
+export function SetupSteps({ at }: { at: 1 | 2 | 3 | 4 }) {
+  const steps = ['Authenticator', 'Password', 'Confirm', 'Recovery codes'];
+  return (
+    <ol className="y-steps" aria-label="Setup steps">
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const text = `${String(n)}. ${label}`;
+        return n === at ? (
+          <li key={label} aria-current="step">
+            <b>{text}</b>
+          </li>
+        ) : (
+          <li key={label} data-done={n < at ? 'true' : undefined}>
+            {text}
+            {n < at && <span className="sr-only"> (done)</span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

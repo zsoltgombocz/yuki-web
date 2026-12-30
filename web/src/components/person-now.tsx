@@ -15,10 +15,10 @@ import {
 } from '../lib/mind2';
 import { nodeHref } from './monitor-kit';
 import { StatusBadge } from './kit/status-badge';
-import { ErrorState } from './ui';
+import { LoadFailed, SkeletonRows } from './kit/states';
 
 /*
- * A person's "Now" card: what is live between her and them (commitments, finished work, their
+ * A person's "Now" section: what is live between her and them (commitments, finished work, their
  * situations, open asks, facts and her impression), from `GET /people/{id}/now`. A core without
  * the route shows nothing. Titles are the model's: rendered as text.
  */
@@ -26,18 +26,25 @@ import { ErrorState } from './ui';
 function Row({ n, now, line }: { n: MindNodeItem; now: number; line?: string }) {
   const stale = staleReason(n, now);
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-      <Link to={nodeHref(n.id, n.type)} className="break-words">
-        {n.title}
-      </Link>
-      <StatusBadge word={n.status} label={n.status.replaceAll('_', ' ')} />
-      {line !== undefined && line !== '' && <span className="text-[12px] text-muted">{line}</span>}
-      {stale !== null && <span className="text-[12px] font-semibold text-warn-fg">{stale}</span>}
-    </li>
+    <div className="y-row" data-tight="true">
+      <div className="y-rt">
+        <Link to={nodeHref(n.id, n.type)} className="y-t text-[13.5px]">
+          {n.title}
+        </Link>
+        {stale !== null ? (
+          <span className="y-badge" data-tone="warn">
+            {stale}
+          </span>
+        ) : (
+          <StatusBadge word={n.status} label={n.status.replaceAll('_', ' ')} />
+        )}
+      </div>
+      {line !== undefined && line !== '' && line !== stale && <p className="y-d">{line}</p>}
+    </div>
   );
 }
 
-function Section({
+function Group({
   title,
   items,
   now,
@@ -50,61 +57,59 @@ function Section({
 }) {
   if (items.length === 0) return null;
   return (
-    <div>
-      <h3 className="mb-1 text-[12px] font-semibold text-muted">
-        {title} <span className="font-normal tabular-nums">{items.length}</span>
-      </h3>
-      <ul className="flex flex-col gap-1">
-        {items.map((n) => (
-          <Row key={n.id} n={n} now={now} {...(line !== undefined ? { line: line(n) } : {})} />
-        ))}
-      </ul>
+    <div aria-label={title}>
+      <p className="y-grp">
+        {title} <span className="tabular-nums">{items.length}</span>
+      </p>
+      {items.map((n) => (
+        <Row key={n.id} n={n} now={now} {...(line !== undefined ? { line: line(n) } : {})} />
+      ))}
     </div>
   );
 }
 
-/** The card's body for a loaded "now". */
+/** The section's body for a loaded "now". */
 export function PersonNowView({ data, now }: { data: PersonNow; now: number }) {
-  const empty =
+  const listed =
     data.commitments.length +
-      data.deliverables.length +
-      data.situations.length +
-      data.asks.length +
-      data.facts.length ===
-      0 && data.impression === null;
+    data.deliverables.length +
+    data.situations.length +
+    data.asks.length +
+    data.facts.length;
+  const empty = listed === 0 && data.impression === null;
   return (
-    <section className="y-card mb-4 p-4" aria-label="Now">
-      <header className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="y-card-title">Now</h2>
+    <section className="y-sec" aria-label="Now">
+      <h3 className="y-h2">
+        Now
         {data.lastContactAt !== null && (
-          <span className="text-[12px] text-muted">
+          <span className="y-h2-n text-[12.5px]">
             last talked {whenWords(data.lastContactAt, now)}
           </span>
         )}
-      </header>
+      </h3>
+      {data.impression !== null && <p className="y-voice">{data.impression.title}</p>}
       {empty ? (
-        <p className="text-[13px] text-muted">Nothing is live between them right now.</p>
+        <p className="y-m">Nothing is live between them right now.</p>
       ) : (
-        <div className="flex flex-col gap-3">
-          {data.impression !== null && (
-            <p className="text-[13px] italic">{data.impression.title}</p>
-          )}
-          <Section
-            title="Commitments"
-            items={data.commitments}
-            now={now}
-            line={(n) => dueWords(n.dueAt, now)}
-          />
-          <Section title="Finished work" items={data.deliverables} now={now} />
-          <Section
-            title="Their situations"
-            items={data.situations}
-            now={now}
-            line={(n) => situationTime(n, now)}
-          />
-          <Section title="Open asks" items={data.asks} now={now} />
-          <Section title="Facts" items={data.facts} now={now} />
-        </div>
+        listed > 0 && (
+          <div className="y-card">
+            <Group
+              title="Commitments"
+              items={data.commitments}
+              now={now}
+              line={(n) => dueWords(n.dueAt, now)}
+            />
+            <Group title="Finished work" items={data.deliverables} now={now} />
+            <Group
+              title="Their situations"
+              items={data.situations}
+              now={now}
+              line={(n) => situationTime(n, now)}
+            />
+            <Group title="Open asks" items={data.asks} now={now} />
+            <Group title="Facts" items={data.facts} now={now} />
+          </div>
+        )
       )}
     </section>
   );
@@ -118,10 +123,11 @@ export function PersonNowCard({ id, now }: { id: string; now: number }) {
     retry: retryUnlessUnsupported,
     refetchInterval: 60_000,
   });
-  if (q.isPending) return <div className="y-skeleton mb-4 h-24 w-full" />;
+  if (q.isPending)
+    return <SkeletonRows rows={2} lines={1} tight label="Loading what is live now" />;
   if (q.isError) {
     if (isRouteUnsupported(q.error)) return null;
-    return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+    return <LoadFailed what="What is live now" error={q.error} onRetry={() => void q.refetch()} />;
   }
   return <PersonNowView data={q.data} now={now} />;
 }

@@ -28,16 +28,16 @@ export function auditTone(event: string): StatusTone {
 }
 
 /** A time in milliseconds, relative with the exact time on hover. */
-function Ms({ ms, now }: { ms: number; now: number }) {
+function Ms({ ms, now, className }: { ms: number; now: number; className?: string }) {
   const iso = new Date(ms).toISOString();
   return (
-    <time dateTime={iso} title={exactTime(iso)} className="whitespace-nowrap">
+    <time dateTime={iso} title={exactTime(iso)} className={`whitespace-nowrap ${className ?? ''}`}>
       {relativeTime(iso, now)}
     </time>
   );
 }
 
-/** The login audit, newest first. Client strings (user agents) are rendered as text. */
+/** The login audit as a feed, newest first. Client strings (user agents) are rendered as text. */
 export function AuditTable({
   items,
   now = browserClock.now(),
@@ -46,40 +46,25 @@ export function AuditTable({
   now?: number;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="y-table" data-density="dense">
-        <caption className="sr-only">Login audit</caption>
-        <thead>
-          <tr>
-            <th scope="col">When</th>
-            <th scope="col">Event</th>
-            <th scope="col">Client</th>
-            <th scope="col">Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((e) => (
-            <tr key={e.id}>
-              <td className="text-muted">
-                <Ms ms={e.time} now={now} />
-              </td>
-              <td>
-                <StatusBadge tone={auditTone(e.event)} label={e.event.replaceAll('_', ' ')} />
-              </td>
-              <td className="max-w-[18rem]">
-                <div className="truncate">{e.client}</div>
-                <div className="truncate text-[11.5px] text-subtle" title={e.userAgent}>
-                  {e.userAgent}
-                </div>
-              </td>
-              <td className="max-w-[22rem] text-[12.5px] text-muted">
-                <span className="line-clamp-2 break-words">{e.detail ?? ''}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ol className="y-feed y-afeed" aria-label="Login audit">
+      {items.map((e) => (
+        <li key={e.id} className="y-fi">
+          <Ms ms={e.time} now={now} className="y-fi-t" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge tone={auditTone(e.event)} label={e.event.replaceAll('_', ' ')} />
+              <span className="min-w-0 truncate">{e.client}</span>
+            </div>
+            {e.detail !== null && e.detail !== '' && (
+              <span className="y-m line-clamp-2 break-words">{e.detail}</span>
+            )}
+            <span className="y-d truncate" title={e.userAgent}>
+              {e.userAgent}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -102,47 +87,38 @@ export function SessionsTable({
       Number(b.id === currentId) - Number(a.id === currentId) || b.lastSeenAt - a.lastSeenAt,
   );
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+    <div className="y-card">
       {sorted.map((s) => {
         const expires = new Date(s.expiresAt);
+        const here = s.id === currentId;
         return (
-          <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5">
-            <div className="min-w-0 flex-1 basis-56">
-              <div className="flex items-center gap-2 text-[13px] font-medium">
-                <span className="truncate">{s.client}</span>
-                {s.id === currentId && <StatusBadge tone="run" label="this browser" />}
-              </div>
-              <div className="truncate text-[11.5px] text-subtle" title={s.userAgent}>
-                {s.userAgent}
-              </div>
+          <article key={s.id} className="y-row" data-tight="true" aria-label={s.client}>
+            <div className="y-rt">
+              <span className="y-t truncate">{s.client}</span>
+              {here ? (
+                <StatusBadge tone="ok" label="this browser" />
+              ) : (
+                <span className="y-d whitespace-nowrap">
+                  last active <Ms ms={s.lastSeenAt} now={now} />
+                </span>
+              )}
             </div>
-            <dl className="grid grid-cols-[7.5rem_6rem_4.5rem] gap-x-4 text-[12px] tabular-nums">
-              <div>
-                <dt className="text-subtle">Signed in</dt>
-                <dd>
-                  <Ms ms={s.createdAt} now={now} />
-                </dd>
-              </div>
-              <div>
-                <dt className="text-subtle">Last active</dt>
-                <dd>
-                  <Ms ms={s.lastSeenAt} now={now} />
-                </dd>
-              </div>
-              <div>
-                <dt className="text-subtle">Expires</dt>
-                <dd className="whitespace-nowrap" title={exactTime(expires.toISOString())}>
-                  {expires.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                </dd>
-              </div>
-            </dl>
-            <div className="w-16 text-right">
-              {s.id !== currentId && (
+            <p className="y-m truncate" title={s.userAgent}>
+              {s.userAgent}
+            </p>
+            <p className="y-d">
+              signed in <Ms ms={s.createdAt} now={now} />
+              {' · '}
+              expires{' '}
+              <span title={exactTime(expires.toISOString())}>
+                {expires.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </span>
+            </p>
+            {!here && (
+              <div className="y-acts">
                 <button
                   type="button"
                   className="y-btn"
-                  data-size="sm"
-                  data-variant="ghost"
                   disabled={busy}
                   aria-label={`End the session of ${s.client}`}
                   onClick={() => {
@@ -152,11 +128,11 @@ export function SessionsTable({
                   <IconClose className="size-3.5" />
                   End
                 </button>
-              )}
-            </div>
-          </li>
+              </div>
+            )}
+          </article>
         );
       })}
-    </ul>
+    </div>
   );
 }

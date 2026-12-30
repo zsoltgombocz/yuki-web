@@ -9,7 +9,6 @@ import {
   passwordChangeProblem,
   type PasswordChangeForm,
 } from '../lib/password-change';
-import { IconLock } from './icons';
 
 const EMPTY: PasswordChangeForm = { currentPassword: '', newPassword: '', repeat: '', code: '' };
 
@@ -33,8 +32,8 @@ function Field({
 }) {
   const hintId = `${id}-hint`;
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-[12px] font-medium text-muted">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-medium">
         {label}
       </label>
       <input
@@ -53,7 +52,7 @@ function Field({
         className="y-control px-3"
       />
       {hint !== undefined && (
-        <p id={hintId} className="text-[11.5px] text-subtle">
+        <p id={hintId} className="y-d">
           {hint}
         </p>
       )}
@@ -62,7 +61,7 @@ function Field({
 }
 
 /**
- * The Account page's "Change password" card: the current password, the new one twice and an
+ * The Account page's "Change password" form (opened under the password with "Change it"): the current password, the new one twice and an
  * authenticator code (or a recovery code). The server checks all of them again, stores the new
  * password and signs every other session out; this browser stays signed in. A lost password
  * still needs the reset command on the server.
@@ -116,21 +115,16 @@ export function ChangePasswordCard({ onChanged }: { onChanged?: () => void }) {
 
   const shownProblem = touched ? problem : null;
   return (
-    <section className="y-card flex min-w-0 flex-col gap-3 p-4" aria-label="Change password">
-      <header className="flex min-w-0 items-start gap-3">
-        <span className="y-cat-icon" data-cat="reply" aria-hidden="true">
-          <IconLock className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="y-card-title">Change password</h2>
-          <p className="mt-0.5 text-[12px] text-muted">
-            With your current password and an authenticator code. Every other session is signed out;
-            this one stays.
-          </p>
-        </div>
-      </header>
+    <section
+      className="mt-1 flex min-w-0 flex-col gap-3 rounded-lg border border-line p-4"
+      aria-label="Change password"
+    >
+      <p className="y-m">
+        With your current password and an authenticator code. Every other session is signed out;
+        this one stays.
+      </p>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field
             id={ids.current}
             label="Current password"
@@ -180,18 +174,19 @@ export function ChangePasswordCard({ onChanged }: { onChanged?: () => void }) {
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="y-acts">
           <button
             type="submit"
             className="y-btn"
             data-variant="primary"
+            aria-busy={busy ? 'true' : undefined}
             disabled={busy}
             aria-describedby={shownProblem !== null || error !== null ? ids.error : undefined}
           >
             {busy ? 'Changing…' : 'Change password'}
           </button>
           {shownProblem !== null && error === null && (
-            <p id={ids.error} className="text-[12.5px] text-bad-fg" role="alert">
+            <p id={ids.error} className="y-err text-[13px]" role="alert">
               {shownProblem}
             </p>
           )}

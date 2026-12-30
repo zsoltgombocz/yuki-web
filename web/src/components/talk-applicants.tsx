@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { RequestOutcome, useAdminRequest } from './admin-requests';
-import { Card, ErrorState } from './ui';
+import { LoadFailed } from './kit/states';
+import { SendingBanner } from './request-status';
 import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
@@ -27,45 +28,65 @@ function answersFor(status: string): { decision: TalkDecision; label: string }[]
   return [approve];
 }
 
+/** The badge tone of a request's status. */
+function statusTone(status: string): string {
+  if (status === 'pending') return 'warn';
+  if (status === 'approved') return 'ok';
+  if (status === 'blocked') return 'bad';
+  return 'quiet';
+}
+
+/** The button look of an answer: Let in is the main one, Block the last, red step. */
+function variantOf(decision: TalkDecision): string | undefined {
+  if (decision === 'approve') return 'primary';
+  if (decision === 'block') return 'danger-fill';
+  return undefined;
+}
+
 function ApplicantRow({
   a,
   now,
   busy,
+  sending,
   onDecide,
 }: {
   a: TalkApplicant;
   now: number;
+  /** An answer is on its way (to any request): every answer waits. */
   busy: boolean;
+  /** The answer being sent for this request, if any (its button spins). */
+  sending: TalkDecision | null;
   onDecide: (personId: string, decision: TalkDecision) => void;
 }) {
   const young = youngAccount(a.accountCreatedAt, now);
   return (
-    <li className="flex flex-col gap-1.5 py-2.5 text-[12.5px]">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{a.discordName}</span>
-        <span className="text-muted">{applicantStatusLabel(a.status)}</span>
-        <span className="font-mono text-[11.5px] text-muted">{a.personId}</span>
-      </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted">
-        <span>{a.email ?? 'no e-mail from Discord'}</span>
-        <span className={young ? 'text-warn-fg' : undefined}>
-          Discord account {accountAge(a.accountCreatedAt, now)} old
-          {young ? ' (new account)' : ''}
+    <article className="y-row" aria-label={a.discordName}>
+      <div className="y-rt">
+        <span className="y-t">{a.discordName}</span>
+        <span className="y-badge" data-tone={statusTone(a.status)}>
+          {applicantStatusLabel(a.status)}
         </span>
-        <span>asked {formatDateTime(a.appliedAt)}</span>
-        <span>18+ confirmed {formatDateTime(a.adultConfirmedAt)}</span>
-        {a.logins > 1 && <span>{String(a.logins)} logins</span>}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <p className="y-m">
+        Logged in with Discord{a.email !== null ? ` as ${a.email}` : ', no e-mail from Discord'}.
+        The Discord account is {accountAge(a.accountCreatedAt, now)} old
+        {young && (
+          <>
+            {' '}
+            <span className="y-badge" data-tone="warn" data-dot="false">
+              new account
+            </span>
+          </>
+        )}
+      </p>
+      <div className="y-acts">
         {answersFor(a.status).map((x) => (
           <button
             key={x.decision}
             type="button"
             className="y-btn"
-            data-size="sm"
-            data-variant={
-              x.decision === 'approve' ? 'primary' : x.decision === 'block' ? 'danger' : undefined
-            }
+            data-variant={variantOf(x.decision)}
+            aria-busy={sending === x.decision ? 'true' : undefined}
             disabled={busy}
             onClick={() => {
               onDecide(a.personId, x.decision);
@@ -74,16 +95,24 @@ function ApplicantRow({
             {x.label}
           </button>
         ))}
+        <span className="y-d y-dots flex flex-wrap gap-x-2">
+          <span>asked {formatDateTime(a.appliedAt)}</span>
+          <span>18+ confirmed {formatDateTime(a.adultConfirmedAt)}</span>
+          {a.logins > 1 && <span>{String(a.logins)} logins</span>}
+          {a.decidedAt !== null && <span>answered {formatDateTime(a.decidedAt)}</span>}
+          <span className="font-mono">{a.personId}</span>
+        </span>
       </div>
-    </li>
+    </article>
   );
 }
 
 /**
  * Requests to talk (contract 2.40.0): Discord accounts not on the list that confirmed being 18 or
- * older. The owner sees the Discord name, e-mail and how old the account is, and lets one in
- * (text only, within the daily limit), turns it down or blocks it. Names and e-mails are the
- * users' own text: rendered as React text only.
+ * older. What waits is a row under "Needs you" with the Discord name, e-mail and how old the
+ * account is, and the answers: Let in (text only, within the daily limit), Turn down, or Block.
+ * Answered requests fold away below and can be changed. Names and e-mails are the users' own
+ * text: rendered as React text only.
  */
 export function TalkApplicants({
   applicants,
@@ -123,12 +152,27 @@ export function TalkApplicants({
   const onDecide = (personId: string, decision: TalkDecision): void => {
     decide.mutate({ personId, decision });
   };
+  const row = (a: TalkApplicant) => (
+    <ApplicantRow
+      key={a.personId}
+      a={a}
+      now={now}
+      busy={decide.isPending}
+      sending={
+        decide.isPending && decide.variables.personId === a.personId
+          ? decide.variables.decision
+          : null
+      }
+      onDecide={onDecide}
+    />
+  );
   return (
-    <Card
-      title={`Requests to talk${waiting.length > 0 ? ` (${String(waiting.length)} waiting)` : ''}`}
-    >
-      <div className="flex flex-col gap-2">
-        <p className="text-[12.5px] text-muted">
+    <>
+      <section className="y-sec" aria-label="Requests to talk">
+        <h2 className="y-h2">
+          Needs you <span className="y-h2-n">{waiting.length}</span>
+        </h2>
+        <p className="y-m">
           Anyone who logs in with Discord and confirms being 18 or older asks here. Let someone in
           and they talk to her in text
           {freeMessagesPerDay !== undefined
@@ -138,51 +182,43 @@ export function TalkApplicants({
         </p>
         {requestId !== null &&
           (request.isError ? (
-            <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+            <LoadFailed
+              what="The answer's state"
+              error={request.error}
+              onRetry={() => void request.refetch()}
+            />
           ) : outcome === undefined ? (
-            <p className="text-[12.5px] text-muted">Sending…</p>
+            <SendingBanner />
           ) : (
             <RequestOutcome request={outcome} />
           ))}
         {decide.isError && (
-          <p className="text-[12.5px] text-bad-fg" role="alert">
-            {errorMessage(decide.error)}
+          <p className="y-request" data-tone="bad" role="alert">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="text-fg">{errorMessage(decide.error)}</span>
           </p>
         )}
         {waiting.length === 0 ? (
-          <p className="text-[12.5px] text-muted">No request waits for you.</p>
+          <div className="y-card y-empty">
+            <p className="y-t">Nobody is waiting</p>
+            <p className="y-m">New requests from the talk page show up here.</p>
+          </div>
         ) : (
-          <ul className="flex flex-col divide-y divide-line" aria-label="Waiting requests">
-            {waiting.map((a) => (
-              <ApplicantRow
-                key={a.personId}
-                a={a}
-                now={now}
-                busy={decide.isPending}
-                onDecide={onDecide}
-              />
-            ))}
-          </ul>
+          <div className="y-card" aria-label="Waiting requests">
+            {waiting.map(row)}
+          </div>
         )}
-        {decided.length > 0 && (
-          <details className="text-[12.5px]">
-            <summary className="cursor-pointer text-muted">
-              Answered ({String(decided.length)})
-            </summary>
-            <ul className="flex flex-col divide-y divide-line" aria-label="Answered requests">
-              {decided.map((a) => (
-                <ApplicantRow
-                  key={a.personId}
-                  a={a}
-                  now={now}
-                  busy={decide.isPending}
-                  onDecide={onDecide}
-                />
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-    </Card>
+      </section>
+      {decided.length > 0 && (
+        <details className="y-card y-fold">
+          <summary>
+            Answered <span className="y-h2-n">{decided.length}</span>
+          </summary>
+          <div className="border-t border-line" aria-label="Answered requests">
+            {decided.map(row)}
+          </div>
+        </details>
+      )}
+    </>
   );
 }

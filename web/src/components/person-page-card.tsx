@@ -22,10 +22,14 @@ function PersonPage({ page, now }: { page: MemoryItem; now: number }) {
   return (
     <article
       aria-label={`Page (${visibilityLabel(page.visibility)})`}
-      className="flex flex-col gap-3 rounded-lg border border-line px-3 py-2.5"
+      className="y-card flex flex-col gap-3 px-4 py-3.5"
     >
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        <span className="y-badge inline-flex items-center gap-1" data-tone="quiet">
+      <div className="y-d flex flex-wrap items-center gap-2">
+        <span
+          className="y-badge inline-flex items-center gap-1"
+          data-tone={priv ? 'warn' : 'quiet'}
+          data-dot="false"
+        >
           {priv && <IconLock className="size-3 shrink-0" />}
           {visibilityLabel(page.visibility)}
         </span>
@@ -34,7 +38,7 @@ function PersonPage({ page, now }: { page: MemoryItem; now: number }) {
         </span>
         <Link
           to={memoryPagePath(page.id)}
-          className="ml-auto inline-flex items-center gap-1 text-brand-fg hover:underline"
+          className="y-link ml-auto inline-flex items-center gap-1"
           title="What changed on this page, and why"
         >
           <IconHistory className="size-3.5" />
@@ -43,19 +47,17 @@ function PersonPage({ page, now }: { page: MemoryItem; now: number }) {
         </Link>
       </div>
       {sections.length === 0 ? (
-        <p className="text-[12.5px] text-subtle">The page is empty.</p>
+        <p className="y-m">The page is empty.</p>
       ) : (
         sections.map((s, i) => (
-          <section key={i} className="flex flex-col gap-1 text-[13px] leading-snug">
-            {s.heading !== null && (
-              <h4 className="text-[12px] font-semibold tracking-wide text-muted">{s.heading}</h4>
-            )}
-            {s.text !== '' && <p className="break-words whitespace-pre-wrap">{s.text}</p>}
+          <section key={i} className="flex flex-col gap-1 text-[14px] leading-[1.55]">
+            {s.heading !== null && <h4 className="y-h3">{s.heading}</h4>}
+            {s.text !== '' && <p className="y-said">{s.text}</p>}
             {isListSection(s) &&
               (s.items.length === 0 ? (
-                s.text === '' && <p className="text-subtle">Nothing right now.</p>
+                s.text === '' && <p className="y-d">Nothing right now.</p>
               ) : (
-                <ul className="flex list-disc flex-col gap-0.5 pl-5">
+                <ul className="y-said flex list-disc flex-col gap-0.5 pl-5">
                   {s.items.map((item, j) => (
                     <li key={j} className="break-words">
                       {item}
@@ -82,14 +84,14 @@ export function PersonPagesCard({
   now: number;
 }) {
   return (
-    <section aria-label="Her page about them" className="flex flex-col gap-2">
-      <h3 className="y-card-title">Her page about them</h3>
+    <section aria-label="Her page about them" className="y-sec">
+      <h3 className="y-h2">In her words</h3>
       {pages === undefined ? (
-        <p className="text-[12.5px] text-subtle">
+        <p className="y-m">
           Her pages about people need yuki-core with contract 2.21.0: update yuki-core.
         </p>
       ) : pages.length === 0 ? (
-        <p className="text-[12.5px] text-subtle">{NO_PERSON_PAGE}</p>
+        <p className="y-m">{NO_PERSON_PAGE}</p>
       ) : (
         <div className="flex flex-col gap-3">
           {orderPages(pages).map((p) => (

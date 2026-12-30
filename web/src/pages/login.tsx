@@ -2,29 +2,21 @@ import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
-/** The centred frame of the login and setup screens. */
-export function AuthFrame({
-  title,
-  children,
-  wide,
-}: {
-  title: string;
-  children: ReactNode;
-  wide?: boolean;
-}) {
+/** The centred card of the login and setup screens: the brand, then the screen's title. */
+export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <main className={`card w-full p-6 sm:p-8 ${wide === true ? 'max-w-2xl' : 'max-w-sm'}`}>
-        <div className="mb-6 flex items-center gap-3">
-          <img src="/favicon.svg" alt="" className="size-9" />
-          <div>
-            <h1 className="text-lg font-semibold">{title}</h1>
-            <p className="text-xs text-muted">Yuki web console</p>
-          </div>
+    <main className="y-solo">
+      <div className="y-card">
+        <div className="y-line">
+          <span className="y-logo" aria-hidden="true">
+            Y
+          </span>
+          <b className="y-big">Yuki admin</b>
         </div>
+        <h1 className="y-t">{title}</h1>
         {children}
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
 
@@ -52,26 +44,35 @@ export function LoginPage() {
 
   return (
     <AuthFrame title="Log in">
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          <span className="label">Password</span>
+      <form onSubmit={submit} className="flex flex-col gap-[18px]">
+        {error !== null && (
+          <p role="alert" className="y-request" data-tone="bad">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="text-fg">{error}</span>
+          </p>
+        )}
+        <label className="y-lab">
+          Password
           <input
             type="password"
             autoComplete="current-password"
             autoFocus
             required
             value={password}
+            aria-invalid={error !== null}
             onChange={(e) => {
               setPassword(e.target.value);
             }}
+            className="y-control px-3"
           />
         </label>
-        {error !== null && (
-          <p role="alert" className="text-sm text-bad-fg">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={busy || password === ''}>
+        <button
+          type="submit"
+          className="y-btn"
+          data-variant="primary"
+          aria-busy={busy ? 'true' : undefined}
+          disabled={busy || password === ''}
+        >
           {busy ? 'Checking…' : 'Log in'}
         </button>
       </form>
@@ -83,9 +84,11 @@ export function LoginPage() {
 export function NoAccountPage() {
   return (
     <AuthFrame title="Not set up yet">
-      <p className="mb-3">There is no owner account yet. On the server, run:</p>
-      <pre className="pre mb-3 rounded-md bg-control-hover p-3">sudo yukictl web setup</pre>
-      <p className="text-muted">
+      <p className="y-m">
+        This is the first start: there is no owner account yet. On the server, run:
+      </p>
+      <pre className="y-code">sudo yukictl web setup</pre>
+      <p className="y-m">
         It prints a one-time link (valid for 30 minutes) that opens the setup page.
       </p>
     </AuthFrame>

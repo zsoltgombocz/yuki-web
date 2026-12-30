@@ -4,7 +4,7 @@ import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatTime } from '../lib/format';
 import { totpChangeDoneSchema, totpChangeStartSchema, type TotpChangeStart } from '../lib/schemas';
-import { IconCheck, IconCopy, IconKey } from './icons';
+import { IconCheck, IconCopy } from './icons';
 import { groupSecret, RecoveryCodes } from './recovery-codes';
 import { StepUpDialog } from './step-up-dialog';
 
@@ -143,7 +143,7 @@ export function ChangeAuthenticatorDialog({
             is accepted.
           </p>
           <div className="flex flex-col gap-1">
-            <label htmlFor={ids.password} className="text-[12px] font-medium text-muted">
+            <label htmlFor={ids.password} className="text-[13px] font-medium text-fg">
               Password
             </label>
             <input
@@ -171,28 +171,31 @@ export function ChangeAuthenticatorDialog({
         e.preventDefault();
         if (canClose) onClose();
       }}
-      className="y-dialog max-w-xl"
+      className="y-dialog max-w-[520px]"
     >
-      <div className="flex flex-col gap-4 p-5">
-        <header className="flex items-start gap-3">
-          <span className="y-cat-icon" data-cat="reply" aria-hidden="true">
-            <IconKey className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-[15px] font-semibold">
-              Change authenticator
-            </h2>
-            <p className="text-[12px] text-muted">
-              {step.name === 'scan'
-                ? 'Step 2 of 3 · scan the new code'
-                : 'Step 3 of 3 · save the new recovery codes'}
-            </p>
-          </div>
+      <div className="y-dlg">
+        <header className="flex flex-col gap-1">
+          <h2 id={titleId} className="y-big">
+            {step.name === 'scan' ? 'Set up the new phone' : 'Save your new recovery codes'}
+          </h2>
+          <p className="y-steps" aria-label="Steps">
+            <span data-done="true">1. Confirm it is you</span>
+            {step.name === 'scan' ? (
+              <b aria-current="step">2. Scan the new code</b>
+            ) : (
+              <span data-done="true">2. Scan the new code</span>
+            )}
+            {step.name === 'codes' ? (
+              <b aria-current="step">3. Save the recovery codes</b>
+            ) : (
+              <span>3. Save the recovery codes</span>
+            )}
+          </p>
         </header>
 
         {step.name === 'scan' && (
           <form onSubmit={complete} className="flex flex-col gap-3">
-            <p className="text-[13px] text-muted">
+            <p className="y-m">
               Scan the code with the new authenticator app (TOTP, 6 digits, 30 seconds), or type the
               secret. Then enter a code from the new app. Until then the old authenticator keeps
               working. This step expires at {formatTime(step.start.expiresAt)}.
@@ -204,21 +207,24 @@ export function ChangeAuthenticatorDialog({
                   alt="QR code for the new authenticator app"
                   width={200}
                   height={200}
-                  className="rounded-md bg-white p-1"
+                  className="y-qr size-[168px]"
                 />
               ) : (
-                <div className="y-skeleton size-[200px]" />
+                <span
+                  className="y-sk block size-[168px]"
+                  role="status"
+                  aria-label="Making the QR code"
+                />
               )}
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <div>
-                  <div className="mb-1 text-[12px] font-medium text-muted">Secret</div>
-                  <code className="block rounded-lg border border-line bg-control px-2.5 py-1.5 font-mono text-[13px] break-all select-all">
+                  <div className="mb-1 text-[13px] font-medium">Secret</div>
+                  <code className="y-code block break-all select-all">
                     {groupSecret(step.start.secret)}
                   </code>
                   <button
                     type="button"
                     className="y-btn mt-2"
-                    data-size="sm"
                     onClick={() => void navigator.clipboard.writeText(step.start.secret)}
                   >
                     <IconCopy className="size-3.5" />
@@ -226,7 +232,7 @@ export function ChangeAuthenticatorDialog({
                   </button>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor={ids.newCode} className="text-[12px] font-medium text-muted">
+                  <label htmlFor={ids.newCode} className="text-[13px] font-medium">
                     Code from the new app
                   </label>
                   <input
@@ -249,18 +255,25 @@ export function ChangeAuthenticatorDialog({
               </div>
             </div>
             {errorLine}
-            <div className="flex justify-end gap-2">
-              <button type="button" className="y-btn" onClick={onClose} disabled={busy}>
-                Cancel
-              </button>
+            <div className="y-acts">
               <button
                 type="submit"
                 className="y-btn"
                 data-variant="primary"
+                aria-busy={busy ? 'true' : undefined}
                 disabled={busy || newCode.replace(/\s/g, '').length !== 6}
               >
-                <IconCheck className="size-4" />
+                {!busy && <IconCheck className="size-4" />}
                 {busy ? 'Saving…' : 'Use the new authenticator'}
+              </button>
+              <button
+                type="button"
+                className="y-btn"
+                data-variant="ghost"
+                onClick={onClose}
+                disabled={busy}
+              >
+                Cancel
               </button>
             </div>
           </form>
@@ -277,12 +290,12 @@ export function ChangeAuthenticatorDialog({
                   ` ${String(step.sessionsEnded)} other ${step.sessionsEnded === 1 ? 'session was' : 'sessions were'} signed out.`}
               </span>
             </div>
-            <p className="text-[13px]">
+            <p className="y-m">
               These are your new recovery codes. Each works once in place of an authenticator code.
               They are shown <strong>only now</strong>: store them somewhere safe.
             </p>
             <RecoveryCodes codes={step.codes} />
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="y-chk">
               <input
                 type="checkbox"
                 checked={saved}
@@ -292,7 +305,7 @@ export function ChangeAuthenticatorDialog({
               />
               I have saved these codes
             </label>
-            <div className="flex justify-end">
+            <div className="y-acts">
               <button
                 type="button"
                 className="y-btn"
