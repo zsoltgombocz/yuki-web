@@ -509,7 +509,10 @@ html.dark,
     }
     .y-table[data-stack='true'] tbody td,
     .y-table[data-stack='true'] tbody td:first-child {
-      @apply inline-block border-0 py-0.5 pr-3.5 pl-0 align-middle;
+      @apply inline-flex max-w-full flex-wrap items-center gap-x-1 border-0 py-0.5 pr-3.5 pl-0 align-middle;
+    }
+    .y-table[data-stack='true'] tbody tr.y-day td {
+      @apply flex;
     }
     .y-table[data-stack='true'] tbody td:first-child {
       @apply block pb-1;

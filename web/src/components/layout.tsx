@@ -824,9 +824,9 @@ function TopBar({
               key={`${c.label}-${i}`}
               className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 ? 'max-md:hidden' : ''}`}
             >
-              {i > 0 && <span className="text-muted max-md:hidden">/</span>}
+              {i > 0 && <span className="shrink-0 text-muted max-md:hidden">/</span>}
               {c.to !== undefined ? (
-                <Link to={c.to} className="whitespace-nowrap text-muted hover:text-fg">
+                <Link to={c.to} className="truncate whitespace-nowrap text-muted hover:text-fg">
                   {c.label}
                 </Link>
               ) : (
@@ -850,7 +850,8 @@ function TopBar({
       <button
         type="button"
         onClick={onPalette}
-        className="y-icon-btn md:hidden"
+        // With the page's own search and dates in the bar, the palette pill is an icon until 2xl.
+        className={`y-icon-btn ${tools.search || tools.dates ? '2xl:hidden' : 'md:hidden'}`}
         aria-label="Go to or search"
       >
         <IconSearch className="size-4" />
@@ -858,7 +859,7 @@ function TopBar({
       <button
         type="button"
         onClick={onPalette}
-        className="y-tpill y-tpill-search hidden md:inline-flex"
+        className={`y-tpill y-tpill-search hidden ${tools.search || tools.dates ? '2xl:inline-flex' : 'md:inline-flex'}`}
         aria-label="Open the command palette"
       >
         <IconSearch className="size-4" />
