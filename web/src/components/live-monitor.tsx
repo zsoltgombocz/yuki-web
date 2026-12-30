@@ -58,13 +58,11 @@ export function MessageLines({
   return (
     <ol className="mt-1 flex flex-col gap-1" aria-label={label}>
       {messages.map((m) => (
-        <li key={m.key} className="text-[13px] break-words">
+        <li key={m.key} className="line-clamp-4 text-[13px] break-words whitespace-pre-wrap">
           <span className="mr-1.5 text-[12px] font-semibold text-muted">
             {m.from === 'her' ? 'her' : (m.who ?? 'them')}
           </span>
-          <span className={`line-clamp-4 whitespace-pre-wrap ${m.from === 'her' ? 'y-said' : ''}`}>
-            {m.text}
-          </span>
+          <span className={m.from === 'her' ? 'y-said' : undefined}>{m.text}</span>
         </li>
       ))}
     </ol>

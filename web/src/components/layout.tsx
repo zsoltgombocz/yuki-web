@@ -822,9 +822,9 @@ function TopBar({
           {crumbs.map((c, i) => (
             <li
               key={`${c.label}-${i}`}
-              className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 && crumbs.length > 2 ? 'max-md:hidden' : ''}`}
+              className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 ? 'max-md:hidden' : ''}`}
             >
-              {i > 0 && <span className="text-muted">/</span>}
+              {i > 0 && <span className="text-muted max-md:hidden">/</span>}
               {c.to !== undefined ? (
                 <Link to={c.to} className="whitespace-nowrap text-muted hover:text-fg">
                   {c.label}

@@ -543,28 +543,28 @@ export function MindPage() {
 
   if (graphQuery.isPending)
     return (
-      <>
+      <div className="flex max-w-[1360px] flex-col gap-6">
         {header}
         <SkeletonRows rows={4} label="Loading her mind" />
-      </>
+      </div>
     );
   if (unsupported)
     return (
-      <>
+      <div className="flex max-w-[1360px] flex-col gap-6">
         {header}
         <MindUnsupported />
-      </>
+      </div>
     );
   if (graphQuery.isError || view === null || model === null)
     return (
-      <>
+      <div className="flex max-w-[1360px] flex-col gap-6">
         {header}
         <LoadFailed
           what="Her mind"
           error={graphQuery.error}
           onRetry={() => void graphQuery.refetch()}
         />
-      </>
+      </div>
     );
 
   const total = replay !== null ? (shownModel?.nodes.size ?? 0) : (shownModel ?? model).nodes.size;
@@ -574,7 +574,7 @@ export function MindPage() {
   const streamLabel = today === 0 ? 'no thoughts yet' : `${formatInt(today)} today`;
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
       {header}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -993,6 +993,6 @@ export function MindPage() {
           <p className="text-xs text-zinc-500">Live updates: {stream.error}</p>
         )}
       </div>
-    </>
+    </div>
   );
 }

@@ -293,7 +293,10 @@ export function MindCapabilitiesPage() {
                             <span className="font-mono">{c.lastError}</span>
                           </>
                         )}{' '}
-                        · <Link to={capHref(c.id)}>More about it</Link>
+                        ·{' '}
+                        <Link to={capHref(c.id)} className="y-link">
+                          More about it
+                        </Link>
                       </>
                     }
                   />

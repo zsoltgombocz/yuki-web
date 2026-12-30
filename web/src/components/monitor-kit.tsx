@@ -344,7 +344,7 @@ export function NodeCard({
           <StatusBadge word={node.status} label={node.status.replaceAll('_', ' ')} />
         )}
       </div>
-      <p className="y-m flex flex-wrap gap-x-2 gap-y-0.5">
+      <p className="y-m y-dots flex flex-wrap gap-x-2 gap-y-0.5">
         {node.type !== 'commitment' && <span>{node.type}</span>}
         {node.dueAt !== null && <span>{dueWords(node.dueAt, now)}</span>}
         {node.people

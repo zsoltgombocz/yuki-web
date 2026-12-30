@@ -156,7 +156,7 @@ export function NodePanel({ id }: { id: string }) {
           <section className="y-sec">
             <h3 className="y-h2">In her words</h3>
             <div className="y-voice">
-              <TextBlock text={n.body} maxChars={600} />
+              <TextBlock text={n.body} maxChars={600} prose />
             </div>
           </section>
         )}

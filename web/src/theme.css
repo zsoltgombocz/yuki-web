@@ -1374,6 +1374,9 @@ html.dark,
   .y-itch {
     @apply inline-flex shrink-0 items-center gap-[3px];
   }
+  .y-rt > .y-itch {
+    @apply mt-2;
+  }
   .y-itch > u {
     @apply h-[5px] w-3.5 rounded-[2px] bg-line-strong;
   }
@@ -1416,6 +1419,12 @@ html.dark,
   }
   .y-kv[data-num='true'] dd {
     @apply text-right tabular-nums;
+  }
+
+  /* A meta line whose parts are set apart by a middle dot. */
+  .y-dots > * + *::before {
+    content: '·';
+    @apply mr-2 text-subtle;
   }
 
   /* Her mind on Explore: the graph in a card. */

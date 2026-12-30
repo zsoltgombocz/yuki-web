@@ -30,17 +30,19 @@ function NeedsYouRow({
       {i.detail !== '' && <p className="y-m break-words">{i.detail}</p>}
       {i.askId !== undefined && <AskActions askId={i.askId} />}
       {i.endNodeId !== undefined && <EndNodeButton nodeId={i.endNodeId} />}
-      <div className="y-acts">
-        <Link
-          to={i.to}
-          onClick={onNavigate}
-          className="y-btn"
-          data-size="sm"
-          data-variant={i.askId === undefined && i.endNodeId === undefined ? 'primary' : undefined}
-        >
-          {i.action}
-        </Link>
-      </div>
+      {i.askId === undefined && i.endNodeId === undefined && (
+        <div className="y-acts">
+          <Link
+            to={i.to}
+            onClick={onNavigate}
+            className="y-btn"
+            data-size="sm"
+            data-variant="primary"
+          >
+            {i.action}
+          </Link>
+        </div>
+      )}
     </li>
   );
 }

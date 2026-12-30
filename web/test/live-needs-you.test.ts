@@ -120,3 +120,31 @@ describe('what she does right now', () => {
     );
   });
 });
+
+describe('the shared list states', () => {
+  it('say what did not load with Try again, load quietly, and show the itch in words', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Itch, LoadFailed, SkeletonRows } = await import('../src/components/kit/states');
+    const failed = renderToStaticMarkup(
+      createElement(LoadFailed, {
+        what: 'Her mind',
+        error: new Error('The core did not answer.'),
+        onRetry: () => undefined,
+      }),
+    );
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain('Her mind did not load');
+    expect(failed).toContain('The core did not answer.');
+    expect(failed).toMatch(/<button[^>]*>Try again<\/button>/);
+    const loading = renderToStaticMarkup(
+      createElement(SkeletonRows, { rows: 2, label: 'Loading x' }),
+    );
+    expect(loading).toContain('role="status"');
+    expect(loading).toContain('aria-label="Loading x"');
+    expect(loading.match(/class="y-sk"/g)).toHaveLength(4);
+    const itch = renderToStaticMarkup(createElement(Itch, { level: 3.6 }));
+    expect(itch).toContain('aria-label="Itch 4 of 5"');
+    expect(itch.match(/data-on="true"/g)).toHaveLength(4);
+  });
+});
