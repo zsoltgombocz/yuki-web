@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-30
+
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is unchanged.
+
 ### Changed
 
 - **The rest of the admin design**: People, Health, Costs, Config, Persona, Access, Account, logging in and the first setup, and every Advanced page (Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis, Backup, Update, Doctor, Export) now follow it in the dark and the light theme, as do Search, Voicelab, Productions, Promises and Heartbeats. Each page has the same head, sections with their counts and rows in cards; a part that loads shows grey bars, one that did not load says what and why with **Try again**, an empty one says what it means. Tables become small labelled blocks on a phone. Every request and move is the same as before.
@@ -759,7 +763,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.23.0...v0.24.0
