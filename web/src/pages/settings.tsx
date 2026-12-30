@@ -79,7 +79,7 @@ export function ConfigProblems({ view }: { view: Pick<ConfigView, 'problems' | '
         </div>
       )}
       {view.deprecations.length > 0 && (
-        <div className="y-card hcp-warn flex flex-col gap-1.5 px-4 py-3.5">
+        <div className="y-card y-card-warn flex flex-col gap-1.5 px-4 py-3.5">
           <p className="y-t">Old keys still in use:</p>
           <ul className="list-disc pl-5 font-mono text-[12.5px]">
             {view.deprecations.map((d, i) => (
@@ -126,7 +126,7 @@ export function ReviewTable({ lines }: { lines: readonly ReviewLine[] }) {
 /** The notice when the live file changed under the edits: reload, keeping or discarding them. */
 function StaleNotice({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   return (
-    <div role="alert" className="y-card hcp-warn y-row">
+    <div role="alert" className="y-card y-card-warn y-row">
       <p className="y-t">The config file changed on the server since you started editing</p>
       <p className="y-m">
         Reload it: keep your edits and review them against the new file, or discard them.

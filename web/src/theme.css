@@ -1712,3 +1712,78 @@ html.dark,
     @apply flex max-w-[1360px] flex-col gap-7;
   }
 }
+
+/* The pages' own pieces from the third round (people, settings, health and the advanced pages). */
+@layer components {
+  /* A card that warns (old keys, a file changed under the edits). */
+  .y-card-warn {
+    border-color: var(--y-warn-line);
+  }
+  /* Tabs that switch a panel in place (role="tab"): the selected one is underlined. */
+  .y-tab[aria-selected='true'] {
+    @apply text-fg;
+    border-color: var(--y-accent);
+  }
+  .y-tab > i[data-tone='new'] {
+    @apply text-brand-fg;
+  }
+  /* Ordered steps drawn as a line, without list numbers. */
+  ol.y-steps {
+    @apply list-none p-0;
+  }
+  /* A person's card on People: the whole card lights up under the pointer; the open one is marked. */
+  .y-pcard:has(a.y-t:hover) {
+    @apply bg-hover;
+  }
+  .y-pcard[aria-current='true'] {
+    border-color: var(--y-accent);
+  }
+  /* A table whose rows hold a button: every cell sits in the middle of the row. */
+  .y-tbl[data-mid='true'] th,
+  .y-tbl[data-mid='true'] td {
+    @apply align-middle;
+  }
+  /* The sign-ins: times like "Mon 15:10" need a wider time column than the Live feed. */
+  .y-afeed > .y-fi {
+    @apply grid-cols-[88px_minmax(0,1fr)] max-md:grid-cols-[76px_minmax(0,1fr)];
+  }
+  /* Logging in and the first setup: fields in the regular weight, big touch targets on a phone. */
+  .y-solo .y-control {
+    @apply font-normal max-md:h-11 max-md:text-[16px];
+  }
+  .y-solo .y-btn {
+    @apply max-md:h-11;
+  }
+  /* A feed row with an icon between the time and the text (Activity). */
+  .y-fi.y-fi-icon {
+    @apply grid-cols-[64px_20px_minmax(0,1fr)] max-md:grid-cols-[50px_16px_minmax(0,1fr)];
+  }
+  .y-fi-ic {
+    @apply mt-0.5 text-subtle;
+  }
+  .y-fi[data-clickable='true'] {
+    @apply cursor-pointer hover:bg-hover focus-visible:bg-brand-soft;
+  }
+  .y-fi[aria-current='true'] {
+    @apply bg-selected;
+    box-shadow: inset 3px 0 0 var(--y-accent);
+  }
+  /* A number tile whose value is a <strong> (the safe-markup list has no <b>). */
+  .y-tile > strong {
+    @apply text-[21px] leading-[1.35] font-semibold tracking-[-0.01em] tabular-nums;
+  }
+  /* The steps of an update as plain coloured lines (no box), as the design draws them. */
+  .y-prog > .y-request {
+    @apply min-h-[30px] items-center border-0 bg-transparent px-0 py-1;
+  }
+  .y-prog > .y-request .y-request-dot {
+    @apply mt-0;
+  }
+  /* A row of segments that scrolls sideways on a phone instead of breaking its labels. */
+  .y-seg-scroll {
+    @apply max-w-full overflow-x-auto;
+  }
+  .y-seg-scroll .y-segment {
+    @apply whitespace-nowrap;
+  }
+}

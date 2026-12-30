@@ -67,7 +67,7 @@ export function ApplySteps({ stage }: { stage: number }) {
 /** The stale-preview notice: reload the live files and keep the draft for comparison. */
 function StaleNotice({ onReload, busy }: { onReload: () => void; busy: boolean }) {
   return (
-    <div role="alert" className="y-card hcp-warn y-row">
+    <div role="alert" className="y-card y-card-warn y-row">
       <p className="y-t">The live persona changed since you started editing</p>
       <p className="y-m">
         Reload the live files: your draft is kept, and the review then compares it with the new live

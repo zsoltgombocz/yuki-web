@@ -1,10 +1,5 @@
 @import 'tailwindcss';
 @import './theme.css';
-@import './styles/people-access-account.css';
-@import './styles/health-config-persona.css';
-@import './styles/runs-logs-memory.css';
-@import './styles/system-pages.css';
-@import './styles/offnav-pages.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
