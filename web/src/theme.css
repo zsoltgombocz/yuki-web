@@ -1,7 +1,8 @@
 /*
- * The console's design tokens: one visual language with the Mind page. Dark first (deep blue-black
- * surfaces, glass overlays, the violet accent), with a light theme of neutral greys and the same
- * accent. Every colour a page uses comes from these variables, so both themes stay in step.
+ * The console's design tokens (the admin design's own set, same names in both themes). Dark
+ * first: deep blue-black surfaces and the violet accent; the light theme uses neutral greys and a
+ * deeper accent, every pair checked for AA contrast. Her own words have their own colour (voice),
+ * and each of the five meanings (ok, warn, bad, run, quiet) has a text colour, a tint and a line.
  *
  * Tailwind names (bg-surface, text-muted, border-line, text-ok-fg, …) map onto the variables, so a
  * class switches with the theme without a `dark:` twin.
@@ -10,58 +11,114 @@
 :root {
   --y-bg: #f4f5f8;
   --y-surface: #ffffff;
-  --y-raised: #f8f9fb;
-  --y-sunken: #eef0f4;
+  --y-raised: #f1f2f7;
+  --y-sunken: #eef0f5;
+  --y-field: #ffffff;
   --y-overlay: rgb(255 255 255 / 0.86);
-  --y-border: #e3e5eb;
-  --y-border-strong: #d3d6de;
-  --y-text: #14161f;
-  --y-muted: #5b6178;
-  --y-subtle: #8a90a6;
-  --y-accent: #8b7cf6;
-  --y-accent-fg: #5b4bd6;
-  --y-accent-soft: rgb(139 124 246 / 0.12);
+  --y-border: #e1e4ec;
+  --y-border-strong: #c6cbd8;
+  --y-text: #151824;
+  --y-muted: #4e5569;
+  --y-subtle: #5e657b;
+  --y-accent: #6e5ee8;
+  --y-accent-fg: #4f3dc9;
+  --y-accent-soft: #eae7fd;
+  --y-accent-fill: #5b49d6;
+  --y-accent-fill-hover: #4c3bc2;
+  --y-on-accent: #ffffff;
+  --y-voice: #3b2c9e;
+  --y-voice-bg: #f3f1ff;
+  --y-voice-line: #dad4fa;
   --y-control: #ffffff;
-  --y-control-hover: #f4f5f8;
-  --y-hover: rgb(20 22 31 / 0.035);
-  --y-selected: rgb(139 124 246 / 0.1);
-  --y-ok: #4ade80;
-  --y-ok-fg: #15803d;
-  --y-warn: #f5b83d;
-  --y-warn-fg: #b45309;
-  --y-bad: #f87171;
-  --y-bad-fg: #dc2626;
-  --y-run: #8b7cf6;
-  --y-run-fg: #6d5ce8;
-  --y-quiet: #8a90a6;
-  --y-quiet-fg: #5b6178;
-  --y-shadow: 0 1px 2px rgb(20 22 31 / 0.05);
+  --y-control-hover: #e1e4ec;
+  --y-hover: rgb(21 24 36 / 0.04);
+  --y-selected: #eae7fd;
+  --y-ok: #12693a;
+  --y-ok-fg: #12693a;
+  --y-ok-bg: #e6f6ec;
+  --y-ok-line: #a5dab9;
+  --y-warn: #84500a;
+  --y-warn-fg: #84500a;
+  --y-warn-bg: #fdf2dc;
+  --y-warn-line: #e8c887;
+  --y-bad: #b01e1e;
+  --y-bad-fg: #b01e1e;
+  --y-bad-bg: #fdebeb;
+  --y-bad-line: #f0b4b4;
+  --y-bad-fill: #b92626;
+  --y-run: #1a5c94;
+  --y-run-fg: #1a5c94;
+  --y-run-bg: #e7f1fb;
+  --y-run-line: #a9cdec;
+  --y-quiet: #4e5569;
+  --y-quiet-fg: #4e5569;
+  --y-quiet-bg: #eef0f5;
+  --y-quiet-line: #d3d7e2;
+  --y-shade: rgb(21 24 36 / 0.32);
+  --y-shadow: none;
+  --y-shadow-lg: 0 18px 50px rgb(21 24 36 / 0.18);
+  /* Type, spacing and corners (the same in both themes). */
+  --y-fs-h1: 22px;
+  --y-fs-h2: 14px;
+  --y-fs-body: 14px;
+  --y-fs-meta: 13px;
+  --y-fs-small: 12px;
+  --y-fs-label: 11px;
+  --y-r-sm: 6px;
+  --y-r: 8px;
+  --y-r-lg: 12px;
+  --y-ctl: 32px;
 }
 
 html.dark {
   --y-bg: #0a0b10;
   --y-surface: #12141c;
-  --y-raised: #171a24;
+  --y-raised: #1b1d25;
   --y-sunken: #0d0e14;
+  --y-field: #141518;
   --y-overlay: rgb(20 22 32 / 0.72);
-  --y-border: rgb(255 255 255 / 0.06);
-  --y-border-strong: rgb(255 255 255 / 0.12);
+  --y-border: #202229;
+  --y-border-strong: #2e3140;
   --y-text: #e6e8f0;
-  --y-muted: #8a90a6;
-  --y-subtle: #5b6178;
-  --y-accent: #8b7cf6;
-  --y-accent-fg: #b4a9ff;
-  --y-accent-soft: rgb(139 124 246 / 0.16);
-  --y-control: rgb(255 255 255 / 0.04);
-  --y-control-hover: rgb(255 255 255 / 0.07);
-  --y-hover: rgb(255 255 255 / 0.025);
-  --y-selected: rgb(139 124 246 / 0.12);
+  --y-muted: #9ca2b7;
+  --y-subtle: #8a90a6;
+  --y-accent: #8a7df6;
+  --y-accent-fg: #b3a8ff;
+  --y-accent-soft: #25253f;
+  --y-accent-fill: #6e5ee8;
+  --y-accent-fill-hover: #5f4fd9;
+  --y-on-accent: #ffffff;
+  --y-voice: #d5cfff;
+  --y-voice-bg: #191830;
+  --y-voice-line: #2c2950;
+  --y-control: #141518;
+  --y-control-hover: #202229;
+  --y-hover: rgb(255 255 255 / 0.04);
+  --y-selected: #25253f;
+  --y-ok: #4ade80;
   --y-ok-fg: #4ade80;
+  --y-ok-bg: #16261f;
+  --y-ok-line: #2c6544;
+  --y-warn: #f5b83d;
   --y-warn-fg: #f5b83d;
+  --y-warn-bg: #2a251c;
+  --y-warn-line: #6d562c;
+  --y-bad: #f87171;
   --y-bad-fg: #f87171;
-  --y-run-fg: #b4a9ff;
-  --y-quiet-fg: #8a90a6;
+  --y-bad-bg: #2c191d;
+  --y-bad-line: #733238;
+  --y-bad-fill: #c93636;
+  --y-run: #6cb8f6;
+  --y-run-fg: #6cb8f6;
+  --y-run-bg: #152433;
+  --y-run-line: #2a4f70;
+  --y-quiet: #9ca2b7;
+  --y-quiet-fg: #9ca2b7;
+  --y-quiet-bg: #1b1d25;
+  --y-quiet-line: #33374a;
+  --y-shade: rgb(4 5 9 / 0.62);
   --y-shadow: none;
+  --y-shadow-lg: 0 18px 50px rgb(0 0 0 / 0.5);
 }
 
 @theme inline {
@@ -92,6 +149,11 @@ html.dark {
   --color-run-fg: var(--y-run-fg);
   --color-quiet: var(--y-quiet);
   --color-quiet-fg: var(--y-quiet-fg);
+  --color-field: var(--y-field);
+  --color-voice: var(--y-voice);
+  --color-voice-bg: var(--y-voice-bg);
+  --color-accent-fill: var(--y-accent-fill);
+  --color-on-accent: var(--y-on-accent);
   /* Node-type colours shared with the Mind page. */
   --color-cat-curiosity: #f5b83d;
   --color-cat-opinion: #9b8cff;
@@ -130,35 +192,47 @@ html.dark {
   .y-badge {
     --c: var(--y-quiet);
     --c-fg: var(--y-quiet-fg);
-    @apply inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-full border px-2 text-[12px] leading-none font-medium whitespace-nowrap;
+    --c-bg: var(--y-quiet-bg);
+    --c-line: var(--y-quiet-line);
+    @apply inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-full border px-[9px] text-[12px] leading-none font-medium whitespace-nowrap;
     color: var(--c-fg);
-    border-color: color-mix(in srgb, var(--c) 32%, transparent);
-    background: color-mix(in srgb, var(--c) 12%, transparent);
+    border-color: var(--c-line);
+    background: var(--c-bg);
   }
   .y-badge::before {
     content: '';
     @apply size-1.5 shrink-0 rounded-full;
-    background: var(--c);
+    background: currentColor;
   }
   .y-badge[data-tone='ok'] {
     --c: var(--y-ok);
     --c-fg: var(--y-ok-fg);
+    --c-bg: var(--y-ok-bg);
+    --c-line: var(--y-ok-line);
   }
   .y-badge[data-tone='warn'] {
     --c: var(--y-warn);
     --c-fg: var(--y-warn-fg);
+    --c-bg: var(--y-warn-bg);
+    --c-line: var(--y-warn-line);
   }
   .y-badge[data-tone='bad'] {
     --c: var(--y-bad);
     --c-fg: var(--y-bad-fg);
+    --c-bg: var(--y-bad-bg);
+    --c-line: var(--y-bad-line);
   }
   .y-badge[data-tone='run'] {
     --c: var(--y-run);
     --c-fg: var(--y-run-fg);
+    --c-bg: var(--y-run-bg);
+    --c-line: var(--y-run-line);
   }
   .y-badge[data-tone='accent'] {
     --c: var(--y-accent);
     --c-fg: var(--y-accent-fg);
+    --c-bg: var(--y-accent-soft);
+    --c-line: color-mix(in srgb, var(--y-accent) 45%, transparent);
   }
   .y-badge[data-tone='run']::before {
     animation: y-pulse 1.6s ease-in-out infinite;
@@ -172,13 +246,18 @@ html.dark {
     @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold;
   }
   .y-pill[data-tone='warn'] {
-    @apply bg-warn text-[#1a1306];
+    @apply border;
+    border-color: var(--y-warn-line);
+    background: var(--y-warn-bg);
+    color: var(--y-warn-fg);
   }
   .y-pill[data-tone='bad'] {
-    @apply bg-bad text-[#1f0a0a];
+    background: var(--y-bad-fill);
+    color: #ffffff;
   }
   .y-pill[data-tone='new'] {
-    @apply bg-brand text-white;
+    background: var(--y-accent-fill);
+    color: var(--y-on-accent);
   }
   .y-pill[data-tone='later'] {
     @apply border border-line font-medium text-subtle;
@@ -243,7 +322,10 @@ html.dark {
 
   /* Controls: 36px tall, 8px corners, a faint fill, a violet focus ring. */
   .y-control {
-    @apply h-9 rounded-lg border border-line bg-control text-[13px] text-fg shadow-none transition-colors duration-200 hover:border-line-strong hover:bg-control-hover;
+    @apply h-8 rounded-lg border border-line-strong bg-field text-[13px] text-fg shadow-none transition-colors duration-200;
+  }
+  textarea.y-control {
+    @apply h-auto;
   }
   .y-control:focus,
   .y-control:focus-visible {
@@ -262,7 +344,7 @@ html.dark {
     @apply w-full py-0 pr-9 pl-8 placeholder:text-subtle;
   }
   .y-kbd {
-    @apply pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-line bg-control px-1 font-mono text-[11px] leading-none text-muted;
+    @apply pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-line-strong bg-raised px-[5px] font-mono text-[11px] leading-none font-medium text-muted;
   }
   /* A search match inside a title or snippet. */
   .y-mark {
@@ -270,10 +352,10 @@ html.dark {
     background: rgb(245 184 61 / 0.28);
   }
   .y-segmented {
-    @apply inline-flex h-9 items-center gap-0.5 rounded-lg border border-line bg-control p-[3px];
+    @apply inline-flex h-8 items-center gap-0.5 rounded-lg border border-line bg-control p-[3px];
   }
   .y-segment {
-    @apply inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted transition-colors duration-200 hover:text-fg;
+    @apply inline-flex h-6 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted transition-colors duration-200 hover:text-fg;
   }
   .y-segment:focus-visible {
     @apply ring-2 ring-brand/60 outline-none;
@@ -310,25 +392,39 @@ html.dark {
     @apply animate-pulse motion-reduce:animate-none;
   }
   .y-btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-8 cursor-pointer items-center justify-center gap-[7px] rounded-lg border border-line-strong bg-raised px-[13px] text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
   .y-btn[data-size='sm'] {
-    @apply h-8 px-2.5 text-[12.5px];
+    @apply px-3;
   }
   .y-btn[data-variant='primary'] {
-    @apply border-brand bg-brand text-white hover:bg-[#7a6af0];
+    border-color: var(--y-accent-fill);
+    background: var(--y-accent-fill);
+    color: var(--y-on-accent);
+  }
+  .y-btn[data-variant='primary']:hover:not(:disabled) {
+    border-color: var(--y-accent-fill-hover);
+    background: var(--y-accent-fill-hover);
   }
   .y-btn[data-variant='ghost'] {
-    @apply border-transparent bg-transparent text-muted hover:bg-control-hover hover:text-fg;
+    @apply border-transparent bg-transparent px-[9px] text-muted hover:bg-hover hover:text-fg;
   }
   .y-btn[data-variant='danger'] {
-    @apply border-bad/40 bg-bad/10 text-bad-fg hover:bg-bad/20;
+    border-color: var(--y-bad-line);
+    background: transparent;
+    color: var(--y-bad-fg);
+  }
+  .y-btn[data-variant='danger']:hover:not(:disabled) {
+    background: var(--y-bad-bg);
   }
   .y-icon-btn {
-    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-control text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;
+    @apply inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent text-muted transition-colors duration-150 hover:bg-hover hover:text-fg;
   }
   .y-icon-btn[data-size='sm'] {
     @apply size-8;
+  }
+  .y-icon-btn[data-framed='true'] {
+    @apply border-line-strong bg-raised;
   }
 
   /* Removable filter chip and the dashed "+ Filter" button. */
@@ -410,6 +506,15 @@ html.dark {
     @apply flex flex-col overflow-hidden rounded-xl border border-line bg-surface;
     box-shadow: var(--y-shadow);
   }
+  /* The overlay drawer: a full-height panel over a shade, as wide as a long text needs. */
+  .y-drawer[data-overlay='true'] {
+    @apply fixed inset-y-0 right-0 z-40 w-[620px] max-w-full rounded-none border-0 border-l border-line-strong;
+    box-shadow: var(--y-shadow-lg);
+  }
+  .y-scrim {
+    @apply fixed inset-0 z-30;
+    background: var(--y-shade);
+  }
   .y-drawer-enter {
     animation: y-drawer 220ms ease-out;
   }
@@ -479,13 +584,15 @@ html.dark {
   .y-alert-strip {
     --c: var(--y-bad);
     --c-fg: var(--y-bad-fg);
-    @apply flex min-h-9 items-center gap-2.5 border-b px-4 py-1.5 text-[13px];
-    border-color: color-mix(in srgb, var(--c) 25%, transparent);
-    background: color-mix(in srgb, var(--c) 10%, var(--y-bg));
+    @apply flex min-h-9 items-center gap-2.5 border-b px-6 py-2 text-[13px] max-md:px-3.5;
+    border-color: var(--y-bad-line);
+    background: var(--y-bad-bg);
   }
   .y-alert-strip[data-tone='warn'] {
     --c: var(--y-warn);
     --c-fg: var(--y-warn-fg);
+    border-color: var(--y-warn-line);
+    background: var(--y-warn-bg);
   }
 
   /* An attention item on the Overview. */
@@ -604,7 +711,7 @@ html.dark {
 
   /* Sidebar navigation. */
   .y-nav-link {
-    @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted transition-colors duration-150 hover:bg-control-hover hover:text-fg;
+    @apply flex h-8 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium text-muted transition-colors duration-150 hover:bg-hover hover:text-fg;
   }
   .y-nav-link[aria-current='page'] {
     @apply bg-brand-soft text-fg;
@@ -616,10 +723,14 @@ html.dark {
     @apply cursor-not-allowed text-subtle hover:bg-transparent hover:text-subtle;
   }
   .y-nav-group {
-    @apply px-2.5 pt-4 pb-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-subtle uppercase;
+    @apply px-2.5 pt-3.5 pb-1.5 text-[11px] font-semibold tracking-[0.09em] text-subtle uppercase;
   }
   .y-nav-section {
-    @apply flex w-full cursor-pointer items-center justify-between rounded-lg hover:text-muted;
+    @apply flex w-full cursor-pointer items-center justify-between rounded-lg hover:text-fg;
+  }
+  /* A page's count in the sidebar: how many things there wait for the owner. */
+  .y-nav-count {
+    @apply ml-auto text-[12px] font-normal text-subtle tabular-nums;
   }
   .y-nav-sub {
     @apply px-2.5 pt-2.5 pb-1 text-[11px] font-medium text-subtle;
@@ -835,5 +946,275 @@ html.dark {
   .y-control,
   .y-nav-link {
     transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* The admin design's page pieces: the shell (top bar, pills, phone bar) and the list language */
+/* every page shares (sections, rows, her voice, the plain table, empty states).               */
+/* ------------------------------------------------------------------------------------------ */
+
+@layer components {
+  /* The top bar's pills: search, "Needs you", her state and today's cost. */
+  .y-tpill {
+    @apply inline-flex h-[34px] shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-[13px] whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong;
+  }
+  .y-tpill[data-round='true'] {
+    @apply rounded-full;
+  }
+  .y-tpill em {
+    @apply text-muted not-italic;
+  }
+  .y-tpill-search {
+    @apply w-[236px] text-muted;
+  }
+  .y-num {
+    @apply inline-grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] leading-none font-semibold;
+    background: var(--y-accent-fill);
+    color: var(--y-on-accent);
+  }
+  .y-num[data-tone='bad'] {
+    background: var(--y-bad-fill);
+    color: #ffffff;
+  }
+  .y-state-dot {
+    @apply inline-block size-2 shrink-0 rounded-full;
+    background: var(--y-quiet);
+  }
+  .y-state-dot[data-tone='ok'] {
+    background: var(--y-ok);
+  }
+  .y-state-dot[data-tone='run'] {
+    background: var(--y-run);
+  }
+  .y-state-dot[data-tone='warn'] {
+    background: var(--y-warn);
+  }
+  .y-state-dot[data-tone='bad'] {
+    background: var(--y-bad);
+  }
+  .y-ava {
+    @apply inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-brand-soft text-[13px] font-semibold text-brand-fg;
+  }
+  .y-logo {
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-lg text-[13px] font-bold;
+    background: var(--y-accent-fill);
+    color: var(--y-on-accent);
+  }
+
+  /* The phone's bottom bar. */
+  .y-phonebar-link {
+    @apply flex w-full flex-col items-center gap-[3px] pt-[9px] pb-[11px] text-[11.5px] text-muted;
+  }
+  .y-phonebar-link[aria-current='page'] {
+    @apply text-brand-fg;
+  }
+
+  /* A page head: the title, one line under it, and the page's tools on the right. */
+  .y-head {
+    @apply flex flex-wrap items-end gap-3;
+  }
+  .y-head > div:first-child {
+    flex: 1 1 320px;
+  }
+  .y-h1 {
+    @apply text-[22px] leading-[1.3] font-semibold tracking-[-0.01em];
+  }
+  .y-sub {
+    @apply max-w-[72ch] text-[13px] text-muted;
+  }
+  .y-tools {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  /* Sections and rows. */
+  .y-sec {
+    @apply flex min-w-0 flex-col gap-2.5;
+  }
+  .y-h2 {
+    @apply flex items-baseline gap-[7px] text-[14px] leading-[1.4] font-semibold;
+  }
+  .y-h2-n {
+    @apply font-normal text-muted tabular-nums;
+  }
+  .y-h3 {
+    @apply text-[13px] font-medium text-muted;
+  }
+  .y-row {
+    @apply relative flex flex-col gap-2 px-4 py-3.5;
+  }
+  .y-row + .y-row {
+    @apply border-t border-line;
+  }
+  .y-row[data-tight='true'] {
+    @apply gap-0.5 py-2.5;
+  }
+  .y-row[aria-current='true'] {
+    @apply bg-selected;
+  }
+  .y-rt {
+    @apply flex items-start gap-2.5;
+  }
+  .y-rt > :first-child {
+    @apply min-w-0 flex-1;
+  }
+  .y-t {
+    @apply text-left text-[14px] leading-[1.45] font-semibold [overflow-wrap:anywhere] text-fg;
+  }
+  button.y-t,
+  a.y-t {
+    @apply cursor-pointer hover:text-brand-fg;
+  }
+  .y-m {
+    @apply text-[13px] text-muted;
+  }
+  .y-d {
+    @apply text-[12px] text-subtle;
+  }
+  .y-line {
+    @apply flex flex-wrap items-center gap-x-3.5 gap-y-1.5;
+  }
+  .y-acts {
+    @apply mt-0.5 flex flex-wrap items-center gap-2;
+  }
+
+  /* Her own words: a speech-bubble block in the voice colour. */
+  .y-voice {
+    @apply max-w-[78ch] rounded-[4px_14px_14px_14px] border px-3.5 py-2.5 text-[14.5px] leading-[1.6] [overflow-wrap:anywhere] whitespace-pre-wrap;
+    color: var(--y-voice);
+    background: var(--y-voice-bg);
+    border-color: var(--y-voice-line);
+  }
+  .y-voice-foot {
+    @apply mt-1.5 flex flex-wrap items-center gap-3 text-[12px] whitespace-normal text-muted;
+  }
+  .y-said {
+    @apply [overflow-wrap:anywhere] whitespace-pre-wrap;
+    color: var(--y-voice);
+  }
+
+  /* The plain table; on a phone each row becomes a small block with labelled numbers. */
+  .y-tbl {
+    @apply w-full border-separate border-spacing-0 text-[13px];
+  }
+  .y-tbl th,
+  .y-tbl td {
+    @apply border-b border-line px-4 py-2.5 text-left align-top font-normal;
+  }
+  .y-tbl thead th {
+    @apply py-[9px] text-[12px] font-medium text-muted;
+  }
+  .y-tbl tbody th {
+    @apply font-medium;
+  }
+  .y-tbl tbody tr:last-child > * {
+    @apply border-b-0;
+  }
+  .y-tbl tbody tr:hover > * {
+    @apply bg-hover;
+  }
+  .y-tbl .y-num-c {
+    @apply text-right tabular-nums;
+  }
+  @media (width < 48rem) {
+    .y-tbl[data-stack='true'],
+    .y-tbl[data-stack='true'] tbody,
+    .y-tbl[data-stack='true'] tr {
+      @apply block w-auto;
+    }
+    .y-tbl[data-stack='true'] thead {
+      @apply hidden;
+    }
+    .y-tbl[data-stack='true'] tr {
+      @apply border-b border-line px-3.5 py-[11px] last:border-b-0;
+    }
+    .y-tbl[data-stack='true'] th,
+    .y-tbl[data-stack='true'] td {
+      @apply inline-block w-auto border-0 py-0 pr-3.5 pl-0 text-left align-middle;
+    }
+    .y-tbl[data-stack='true'] tbody th {
+      @apply block pb-[3px];
+    }
+    .y-tbl[data-stack='true'] td[data-l]::before {
+      content: attr(data-l) ' ';
+      color: var(--y-subtle);
+    }
+  }
+
+  /* An empty section: an icon, what it means and what to do. */
+  .y-empty {
+    @apply flex flex-col items-center gap-2 px-6 py-9 text-center;
+  }
+  .y-empty .y-m {
+    @apply max-w-[52ch];
+  }
+
+  /* A card that folds (Closed, Details). */
+  details.y-fold > summary {
+    @apply flex cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-muted hover:text-fg;
+  }
+  details.y-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.y-fold > summary::before {
+    content: '';
+    @apply size-0 transition-transform duration-100 motion-reduce:transition-none;
+    border: 4px solid transparent;
+    border-left: 6px solid currentColor;
+    border-right: 0;
+  }
+  details.y-fold[open] > summary::before {
+    transform: rotate(90deg);
+  }
+  details.y-card.y-fold > summary {
+    @apply px-4 py-3 text-[14px] font-semibold text-fg;
+  }
+
+  /* The drawer's parts: its head (title, state, buttons), its body and its sticky foot. */
+  .y-dh {
+    @apply flex items-start gap-2.5 border-b border-line px-5 py-4 max-md:px-3.5 max-md:py-2.5;
+  }
+  .y-dh > div {
+    @apply flex min-w-0 flex-1 flex-col gap-1.5;
+  }
+  .y-db {
+    @apply flex flex-1 flex-col gap-[26px] p-5 max-md:px-3.5 max-md:py-4;
+  }
+  .y-df {
+    @apply flex flex-wrap items-center gap-2 border-t border-line bg-surface px-5 py-3.5 max-md:px-3.5 max-md:py-3;
+  }
+  .y-df[data-sticky='true'] {
+    @apply sticky bottom-0 z-[1];
+  }
+
+  /* The command palette's rows. */
+  .y-palette {
+    @apply relative w-full max-w-[600px] overflow-hidden rounded-xl border border-line-strong bg-surface;
+    box-shadow: var(--y-shadow-lg);
+  }
+  .y-po {
+    @apply flex cursor-pointer items-center gap-3 px-4 py-2 text-[13px] text-fg;
+  }
+  .y-po[aria-selected='true'] {
+    @apply bg-brand-soft;
+  }
+  .y-po-group {
+    @apply px-4 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.09em] text-subtle uppercase;
+  }
+
+  /* Bigger touch targets on a phone where the design asks for them. */
+  @media (width < 48rem) {
+    .y-acts .y-btn,
+    .y-df .y-btn {
+      @apply h-11;
+    }
+    .y-acts .y-btn[data-variant='primary'],
+    .y-df .y-btn[data-variant='primary'] {
+      flex: 1 1 100%;
+    }
+    .y-acts .y-btn:not([data-variant]),
+    .y-df .y-btn:not([data-variant]) {
+      flex: 1 1 auto;
+    }
   }
 }

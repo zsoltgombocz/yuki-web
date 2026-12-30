@@ -28,7 +28,7 @@
     color-scheme: dark;
   }
   body {
-    @apply min-h-screen font-sans text-sm;
+    @apply min-h-screen font-sans text-sm leading-[1.55];
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand;
@@ -36,14 +36,15 @@
   input,
   select,
   textarea {
-    @apply rounded-lg border border-line bg-control px-2.5 py-1.5 text-[13px] text-fg shadow-none placeholder:text-subtle;
+    @apply rounded-lg border border-line-strong bg-field px-2.5 py-1.5 text-[13px] text-fg shadow-none placeholder:text-subtle;
   }
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select {
-    @apply min-h-9;
+    @apply min-h-8;
   }
   input[type='checkbox'] {
-    @apply size-4 rounded border-line-strong p-0 accent-[#8b7cf6] shadow-none;
+    @apply size-4 rounded border-line-strong p-0 shadow-none;
+    accent-color: var(--y-accent-fill);
   }
   input:focus,
   select:focus,
@@ -58,16 +59,20 @@
     @apply rounded-xl border border-line bg-surface;
   }
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-control px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:border-line-strong hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3 text-[13px] font-medium whitespace-nowrap text-fg transition-colors duration-150 hover:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
     @apply h-8 px-2.5 text-[12.5px];
   }
   .btn-primary {
-    @apply border-brand bg-brand text-white hover:bg-[#7a6af0];
+    border-color: var(--y-accent-fill);
+    background: var(--y-accent-fill);
+    color: var(--y-on-accent);
   }
   .btn-danger {
-    @apply border-bad/40 bg-bad/10 text-bad-fg hover:bg-bad/20;
+    border-color: var(--y-bad-line);
+    background: transparent;
+    color: var(--y-bad-fg);
   }
   .label {
     @apply text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
