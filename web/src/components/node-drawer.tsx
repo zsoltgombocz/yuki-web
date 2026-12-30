@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ApiError, getJson } from '../lib/api';
+import { useNameCrumb } from '../lib/crumb';
 import { useDrawer } from '../lib/drawer';
 import { mindKeys, mindNodeDetailSchema, shortDateTime, type MindEvent } from '../lib/mind';
 import { dueWords, nodeMoves, type MindNodeItem, type MindNodeList } from '../lib/mind2';
@@ -9,19 +10,18 @@ import { askIsOpen, heldUpBy, waitsFor } from '../lib/monitor-actions';
 import { NODE_PARAM } from '../lib/node-links';
 import { useNow, usePeople } from '../lib/shell-data';
 import { AskActions } from './ask-actions';
-import { Collapsible } from './kit/details-block';
 import { DetailDrawer } from './kit/drawer';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
 import { NodeMoves, personName, useNodeLink } from './monitor-kit';
 import { TextBlock } from './text';
-import { ErrorState } from './ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
 
 /*
- * One node of her mind in a drawer beside its list (`?node=<id>` on the Mind pages): what it is,
- * what the owner can do now (answer or drop a question, the moves its status allows), what it
- * holds up or waits for, and, folded under Details, its id, history and runs. Every text is the
- * model's: rendered as React text only.
+ * One node of her mind in a drawer over its list (`?node=<id>` on the Mind pages): what it is in
+ * her words, what the owner can do now (answer or drop a question; the moves its status allows in
+ * the sticky foot), what it holds up or waits for, its history, and, folded under Details, its id
+ * and runs. Every text is the model's: rendered as React text only.
  */
 
 /** The node as the lists read it (with `allowed`, due time, people), from any loaded list. */
@@ -54,7 +54,16 @@ function NodeTitleLink({ id }: { id: string }) {
   );
 }
 
-/** One change in a line: when, what moved, why. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </>
+  );
+}
+
+/** One change as a history line: when, what moved, why. */
 function EventLine({ e }: { e: MindEvent }) {
   const status = typeof e.data.status === 'string' ? e.data.status : null;
   const prev =
@@ -67,41 +76,42 @@ function EventLine({ e }: { e: MindEvent }) {
       : e.type.replaceAll('_', ' ');
   const reason = typeof e.data.reason === 'string' ? e.data.reason : null;
   return (
-    <li className="flex flex-col gap-0.5 border-b border-line py-1.5 last:border-b-0">
-      <span className="flex flex-wrap gap-2 text-[12px]">
-        <time dateTime={e.ts} className="text-muted tabular-nums">
-          {shortDateTime(e.ts)}
-        </time>
-        <span>{what}</span>
+    <li>
+      <time dateTime={e.ts} className="tabular-nums">
+        {shortDateTime(e.ts)}
+      </time>
+      <span className="min-w-0 break-words">
+        {what}
+        {reason !== null && reason !== '' && <span className="block text-muted">{reason}</span>}
       </span>
-      {reason !== null && reason !== '' && (
-        <span className="text-[12px] break-words text-muted">{reason}</span>
-      )}
     </li>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </>
-  );
-}
-
-/** One node's drawer content. */
+/** One node's drawer content: its head, its body and (when it has moves) a sticky foot. */
 export function NodePanel({ id }: { id: string }) {
   const qc = useQueryClient();
   const now = useNow(30_000);
   const people = usePeople();
   const q = useDetail(id);
-  if (q.isPending) return <div className="y-skeleton h-48 w-full" aria-label="Loading the node" />;
+  useNameCrumb(q.data?.node.title);
+  if (q.isPending)
+    return (
+      <div className="p-5 pr-[104px]">
+        <SkeletonRows rows={3} label="Loading the node" />
+      </div>
+    );
   if (q.isError)
-    return q.error instanceof ApiError && q.error.status === 404 ? (
-      <p className="text-[13px] text-muted">This is no longer in her mind.</p>
-    ) : (
-      <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+    return (
+      <div className="p-5 pr-[104px]">
+        {q.error instanceof ApiError && q.error.status === 404 ? (
+          <EmptyCard title="This is no longer in her mind">
+            It was merged, archived or removed since the link was made.
+          </EmptyCard>
+        ) : (
+          <LoadFailed what="This item" error={q.error} onRetry={() => void q.refetch()} />
+        )}
+      </div>
     );
   const n = q.data.node;
   const item = cachedNodeItem(qc, id);
@@ -115,118 +125,143 @@ export function NodePanel({ id }: { id: string }) {
   // The list's `allowed` only while the list saw the status the detail has.
   const current = item?.status === n.status ? item : undefined;
   const moveNode: MindNodeItem = { ...nodeItemOf(n), ...current };
+  const moves = n.type === 'ask' ? [] : nodeMoves(moveNode);
+  const due = item?.dueAt ?? null;
   return (
-    <article className="flex flex-col gap-4" aria-label={n.title}>
-      <header className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="y-chip">{n.type}</span>
-          <StatusBadge word={n.status} label={n.status.replaceAll('_', ' ')} />
-          {n.visibility.kind === 'private' && (
-            <span
-              className="y-chip"
-              title={`Private to ${n.visibility.audience.map((p) => personName(people, p)).join(', ')}`}
-            >
-              private
+    <article className="flex min-h-full flex-col" aria-label={n.title}>
+      <header className="y-dh pr-[104px] max-md:pr-[100px]">
+        <div>
+          <h2 className="y-h1 text-[18px] break-words">{n.title}</h2>
+          <div className="y-line">
+            <StatusBadge word={n.status} label={n.status.replaceAll('_', ' ')} />
+            <span className="y-d">
+              {n.type} · changed <RelTime iso={n.updatedAt} now={now} />
             </span>
-          )}
+            {n.visibility.kind === 'private' && (
+              <span
+                className="y-badge"
+                data-tone="warn"
+                data-dot="false"
+                title={`Private to ${n.visibility.audience.map((p) => personName(people, p)).join(', ')}`}
+              >
+                private
+              </span>
+            )}
+          </div>
         </div>
-        <h2 className="text-[17px] font-semibold break-words">{n.title}</h2>
-        {n.body !== '' && n.body !== n.title && (
-          <TextBlock text={n.body} maxChars={600} className="text-[13px]" />
-        )}
-        {why !== null && why !== '' && (
-          <p className="text-[13px] break-words text-muted">
-            <span className="font-medium text-fg">Why she asks: </span>
-            {why}
-          </p>
-        )}
-        {answer !== null && answer !== '' && (
-          <p className="text-[13px] break-words">
-            <span className="font-medium">Your answer: </span>
-            {answer}
-          </p>
-        )}
       </header>
 
-      {n.type === 'ask' ? (
-        askIsOpen(n.status) && <AskActions key={n.id} askId={n.id} answerOpen />
-      ) : (
-        <NodeMoves key={`${n.id}:${n.status}`} node={moveNode} moves={nodeMoves(moveNode)} />
-      )}
+      <div className="y-db">
+        {n.body !== '' && n.body !== n.title && (
+          <section className="y-sec">
+            <h3 className="y-h2">In her words</h3>
+            <div className="y-voice">
+              <TextBlock text={n.body} maxChars={600} />
+            </div>
+          </section>
+        )}
+        {why !== null && why !== '' && (
+          <section className="y-sec">
+            <h3 className="y-h2">Why she asks</h3>
+            <p className="break-words">{why}</p>
+          </section>
+        )}
+        {answer !== null && answer !== '' && (
+          <section className="y-sec">
+            <h3 className="y-h2">Your answer</h3>
+            <p className="break-words">{answer}</p>
+          </section>
+        )}
+        {n.type === 'ask' && askIsOpen(n.status) && (
+          <section className="y-sec">
+            <h3 className="y-h2">Answer her</h3>
+            <AskActions key={n.id} askId={n.id} answerOpen />
+          </section>
+        )}
 
-      <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
-        {item?.dueAt !== null && item?.dueAt !== undefined && (
-          <Row label="Due">{dueWords(item.dueAt, now)}</Row>
-        )}
-        {personIds.length > 0 && (
-          <Row label="People">{personIds.map((p) => personName(people, p)).join(', ')}</Row>
-        )}
-        {holds.length > 0 && (
-          <Row label="Holds up">
-            <span className="flex flex-col gap-0.5">
-              {holds.map((h) => (
-                <NodeTitleLink key={h} id={h} />
-              ))}
-            </span>
-          </Row>
-        )}
-        {waits.length > 0 && (
-          <Row label="Waits for">
-            <span className="flex flex-col gap-0.5">
-              {waits.map((w) => (
-                <NodeTitleLink key={w} id={w} />
-              ))}
-            </span>
-          </Row>
-        )}
-        <Row label="Changed">
-          <RelTime iso={n.updatedAt} now={now} />
-        </Row>
-      </dl>
-
-      <section className="border-t border-line">
-        <Collapsible title="Details" note={`${String(q.data.events.length)} changes`}>
-          <div className="flex flex-col gap-3 text-[12.5px]">
-            <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5">
-              <Row label="Id">
-                <span className="font-mono text-[11.5px] break-all">{n.id}</span>
-              </Row>
-              <Row label="Created">
-                <time dateTime={n.createdAt}>{shortDateTime(n.createdAt)}</time>
-              </Row>
-              {n.origin !== '' && <Row label="Origin">{n.origin.replaceAll('_', ' ')}</Row>}
-              {q.data.runs.length > 0 && (
-                <Row label="Runs">
-                  <span className="flex flex-wrap gap-x-2">
-                    {q.data.runs.map((r) => (
-                      <Link
-                        key={r.runId}
-                        to={`/runs/${encodeURIComponent(r.runId)}`}
-                        className="text-brand-fg hover:underline"
-                      >
-                        {shortDateTime(r.at)}
-                      </Link>
+        {(due !== null || personIds.length > 0 || holds.length > 0 || waits.length > 0) && (
+          <section className="y-sec">
+            <h3 className="y-h2">Connected to</h3>
+            <dl className="y-kv">
+              {due !== null && <Row label="Due">{dueWords(due, now)}</Row>}
+              {personIds.length > 0 && (
+                <Row label="People">{personIds.map((p) => personName(people, p)).join(', ')}</Row>
+              )}
+              {holds.length > 0 && (
+                <Row label="Holds up">
+                  <span className="flex flex-col gap-0.5">
+                    {holds.map((h) => (
+                      <NodeTitleLink key={h} id={h} />
+                    ))}
+                  </span>
+                </Row>
+              )}
+              {waits.length > 0 && (
+                <Row label="Waits for">
+                  <span className="flex flex-col gap-0.5">
+                    {waits.map((w) => (
+                      <NodeTitleLink key={w} id={w} />
                     ))}
                   </span>
                 </Row>
               )}
             </dl>
-            {events.length > 0 && (
-              <ol aria-label="Changes">
-                {events.map((e) => (
-                  <EventLine key={e.id} e={e} />
-                ))}
-              </ol>
+          </section>
+        )}
+
+        {events.length > 0 && (
+          <section className="y-sec">
+            <h3 className="y-h2">
+              History <span className="y-h2-n">{q.data.events.length}</span>
+            </h3>
+            <ol className="y-hist" aria-label="Changes">
+              {events.map((e) => (
+                <EventLine key={e.id} e={e} />
+              ))}
+            </ol>
+          </section>
+        )}
+
+        <details className="y-fold">
+          <summary>Details</summary>
+          <dl className="y-kv mt-3">
+            <Row label="Id">
+              <span className="font-mono text-[12px] break-all">{n.id}</span>
+            </Row>
+            <Row label="Created">
+              <time dateTime={n.createdAt}>{shortDateTime(n.createdAt)}</time>
+            </Row>
+            {n.origin !== '' && <Row label="Origin">{n.origin.replaceAll('_', ' ')}</Row>}
+            {q.data.runs.length > 0 && (
+              <Row label="Runs">
+                <span className="flex flex-wrap gap-x-2">
+                  {q.data.runs.map((r) => (
+                    <Link
+                      key={r.runId}
+                      to={`/runs/${encodeURIComponent(r.runId)}`}
+                      className="text-brand-fg hover:underline"
+                    >
+                      {shortDateTime(r.at)}
+                    </Link>
+                  ))}
+                </span>
+              </Row>
             )}
-            <Link
-              to={`/mind/explore?${NODE_PARAM}=${encodeURIComponent(n.id)}`}
-              className="text-brand-fg hover:underline"
-            >
-              Open in the graph (every change, with Undo)
-            </Link>
-          </div>
-        </Collapsible>
-      </section>
+          </dl>
+          <Link
+            to={`/mind/explore?${NODE_PARAM}=${encodeURIComponent(n.id)}`}
+            className="y-link mt-3 inline-block text-[13px]"
+          >
+            Open in the graph (every change, with Undo)
+          </Link>
+        </details>
+      </div>
+
+      {moves.length > 0 && (
+        <footer className="y-df" data-sticky="true">
+          <NodeMoves key={`${n.id}:${n.status}`} node={moveNode} moves={moves} />
+        </footer>
+      )}
     </article>
   );
 }
@@ -261,18 +296,17 @@ function nodeItemOf(n: {
 }
 
 /**
- * A Mind page with the node drawer: the page's content on the left and, while `?node=` names a
- * node, its drawer on the right (over the page on a narrow screen). Esc or Close removes the
+ * A Mind page with the node drawer: the page's content and, while `?node=` names a node, its
+ * drawer over the page (a full-height panel over a shade). Esc, the shade or Close removes the
  * parameter; the browser's back button closes it too.
  */
 export function WithNodeDrawer({ children }: { children: ReactNode }) {
   const drawer = useDrawer(NODE_PARAM);
-  const open = drawer.openId !== null;
   return (
-    <div className={`grid gap-5 ${open ? 'xl:grid-cols-[minmax(0,1fr)_minmax(380px,520px)]' : ''}`}>
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    <div className="flex max-w-[1360px] flex-col gap-7">
+      {children}
       {drawer.openId !== null && (
-        <DetailDrawer label="Details of the selected item" onClose={drawer.close}>
+        <DetailDrawer overlay label="Details of the selected item" onClose={drawer.close}>
           <NodePanel key={drawer.openId} id={drawer.openId} />
         </DetailDrawer>
       )}

@@ -70,7 +70,9 @@
   --y-ctl: 32px;
 }
 
-html.dark {
+/* `.y-theme-dark` keeps a part dark in both themes (her mind's stage and its drawer). */
+html.dark,
+.y-theme-dark {
   --y-bg: #0a0b10;
   --y-surface: #12141c;
   --y-raised: #1b1d25;
@@ -517,6 +519,10 @@ html.dark {
   }
   .y-drawer-enter {
     animation: y-drawer 220ms ease-out;
+  }
+  .y-theme-dark {
+    color: var(--y-text);
+    color-scheme: dark;
   }
 
   /* Vertical timeline of steps, each a compact row that expands. */

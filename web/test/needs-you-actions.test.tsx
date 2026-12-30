@@ -375,7 +375,7 @@ describe('the pages', () => {
       expect(container.textContent).toContain('Result number 0');
     });
     const resultsSection = (): Element | null =>
-      container.querySelector('section[aria-label="Results"]');
+      container.querySelector('section[aria-label="What research found"]');
     // Five recent ones show; 75 wait behind the toggle.
     expect(resultsSection()?.querySelectorAll('li')).toHaveLength(5);
     expect(button('Show 75 older')).toBeDefined();

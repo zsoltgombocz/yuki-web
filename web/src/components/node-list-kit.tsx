@@ -24,7 +24,7 @@ export function NodeFilterBar({
   shown: number;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filter the list">
+    <div className="y-line" role="search" aria-label="Filter the list">
       <label className="relative flex items-center">
         <IconSearch className="pointer-events-none absolute left-2.5 size-4 text-muted" />
         <input
@@ -86,21 +86,23 @@ export function NodeGroupList<T extends MindNodeItem>({
   render: (n: T) => ReactNode;
 }) {
   const [all, setAll] = useState(false);
-  if (items.length === 0) return <p className="text-[12px] text-muted">Nothing here.</p>;
+  if (items.length === 0) return <p className="y-card y-pad y-m">Nothing here.</p>;
   const { shown, older } = splitOlder(items, now, {
     selectedId,
     ...(pinned !== undefined ? { pinned } : {}),
   });
   return (
     <>
-      {shown.length > 0 ? (
-        <ul className="flex flex-col gap-2">{shown.map(render)}</ul>
+      {shown.length > 0 || all ? (
+        <ul className="y-card overflow-hidden">
+          {shown.map(render)}
+          {all && older.map(render)}
+        </ul>
       ) : (
-        !all && <p className="text-[12px] text-muted">Nothing changed this week.</p>
+        <p className="y-card y-pad y-m">Nothing changed this week.</p>
       )}
       {older.length > 0 && (
         <>
-          {all && <ul className="flex flex-col gap-2">{older.map(render)}</ul>}
           <button
             type="button"
             className="y-btn self-start"
@@ -141,21 +143,17 @@ export function ClosedNodes<T extends MindNodeItem>({
   if (items.length === 0) return null;
   return (
     <details
-      className="y-card"
+      className="y-card y-fold"
       aria-label={title}
       open={open}
       onToggle={(e) => {
         setOpen(e.currentTarget.open);
       }}
     >
-      <summary className="cursor-pointer px-3 py-2.5 text-[13px] font-semibold">
-        {title} <span className="font-normal text-muted tabular-nums">{items.length}</span>
+      <summary>
+        {title} <span className="y-h2-n">{items.length}</span>
       </summary>
-      {open && (
-        <ul className="grid gap-2 border-t border-line p-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
-          {items.map(render)}
-        </ul>
-      )}
+      {open && <ul className="border-t border-line">{items.map(render)}</ul>}
     </details>
   );
 }

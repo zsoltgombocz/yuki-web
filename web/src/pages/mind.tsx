@@ -29,7 +29,9 @@ import { MindExportButton } from '../components/mind-export-panel';
 import { MindPulse } from '../components/mind-pulse';
 import { MindNodeDetailWithUndo } from '../components/mind-undo';
 import { MindTimelinePanel } from '../components/mind-timeline';
-import { ErrorState, Spinner } from '../components/ui';
+import { DetailDrawer } from '../components/kit/drawer';
+import { LoadFailed, SkeletonRows } from '../components/kit/states';
+import { Spinner } from '../components/ui';
 import { MindHeader } from '../components/monitor-kit';
 import { errorMessage, getJson } from '../lib/api';
 import { browserClock } from '../lib/clock';
@@ -543,7 +545,7 @@ export function MindPage() {
     return (
       <>
         {header}
-        <Spinner />
+        <SkeletonRows rows={4} label="Loading her mind" />
       </>
     );
   if (unsupported)
@@ -557,7 +559,11 @@ export function MindPage() {
     return (
       <>
         {header}
-        <ErrorState error={graphQuery.error} onRetry={() => void graphQuery.refetch()} />
+        <LoadFailed
+          what="Her mind"
+          error={graphQuery.error}
+          onRetry={() => void graphQuery.refetch()}
+        />
       </>
     );
 
@@ -572,7 +578,7 @@ export function MindPage() {
       {header}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="y-segmented" role="tablist" aria-label="View">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="View">
             {MIND_TABS.map((t) => (
               <button
                 key={t.value}
@@ -582,7 +588,7 @@ export function MindPage() {
                 onClick={() => {
                   setTab(t.value);
                 }}
-                className="y-segment"
+                className="y-chipbtn"
               >
                 {t.label}
               </button>
@@ -623,9 +629,11 @@ export function MindPage() {
                 />
                 <kbd className="y-kbd absolute right-2">/</kbd>
               </label>
-              <label className="flex items-center gap-2 text-xs text-muted">
+              <label className="flex items-center gap-2 text-[13px] text-muted">
                 <input
                   type="checkbox"
+                  role="switch"
+                  className="y-switch"
                   checked={filters.showFinished}
                   onChange={(e) => {
                     setFilters((f) => ({ ...f, showFinished: e.target.checked }));
@@ -635,7 +643,7 @@ export function MindPage() {
               </label>
             </>
           )}
-          <span className="ml-auto text-xs text-muted tabular-nums">
+          <span className="y-d ml-auto tabular-nums">
             {mindCounter(view.nodes.length, total, today)}
           </span>
           <MindExportButton epochStart={epochStart} />
@@ -643,7 +651,7 @@ export function MindPage() {
         <MindPulse mind={status.data?.mind} now={tick} />
 
         {tab === 'habits' ? (
-          <div className="mind-stage rounded-2xl border border-white/5 p-2">
+          <div className="mind-stage rounded-xl border border-line p-2">
             <MindHabitsList
               nodes={model.nodes.values()}
               people={model.people}
@@ -654,7 +662,7 @@ export function MindPage() {
         ) : tab === 'timeline' ? (
           <MindTimelinePanel people={model.people} onSelectNode={openNode} />
         ) : tab === 'list' ? (
-          <div className="mind-stage rounded-2xl border border-white/5 p-2">
+          <div className="mind-stage rounded-xl border border-line p-2">
             <MindNodeTable
               nodes={listNodes}
               people={people}
@@ -667,12 +675,8 @@ export function MindPage() {
             />
           </div>
         ) : (
-          <div className="mind-stage relative h-[calc(100vh-13rem)] min-h-[560px] overflow-hidden rounded-2xl border border-white/5">
-            <div
-              className={`absolute inset-y-0 left-0 transition-[right] duration-500 ease-out motion-reduce:transition-none ${
-                drawerOpen ? 'right-0 xl:right-[392px]' : 'right-0'
-              }`}
-            >
+          <div className="mind-stage relative h-[calc(100vh-13rem)] min-h-[560px] overflow-hidden rounded-xl border border-line">
+            <div className="absolute inset-0">
               <MindGraph
                 view={view}
                 now={now}
@@ -776,11 +780,7 @@ export function MindPage() {
               )}
             </div>
 
-            <div
-              className={`absolute top-4 flex items-center gap-2 transition-[right] duration-500 ease-out motion-reduce:transition-none ${
-                drawerOpen ? 'right-4 sm:right-[404px]' : 'right-4'
-              }`}
-            >
+            <div className="absolute top-4 right-4 flex items-center gap-2">
               <button
                 type="button"
                 className="mind-icon-btn"
@@ -827,50 +827,6 @@ export function MindPage() {
                 }}
               />
             </div>
-
-            {drawerOpen && (
-              <aside
-                className={`mind-glass mind-drawer-enter absolute top-4 right-4 z-30 w-[376px] max-w-[calc(100%-2rem)] overflow-y-auto p-5 shadow-2xl ${
-                  showBar ? 'bottom-[104px]' : 'bottom-4'
-                }`}
-                aria-label="Node details"
-              >
-                {detailQuery.isPending ? (
-                  <Spinner />
-                ) : detailQuery.isError ? (
-                  <div className="flex items-start gap-2">
-                    <p className="flex-1 text-sm text-[#8a90a6]">
-                      {detailQuery.error instanceof Error &&
-                      'status' in detailQuery.error &&
-                      detailQuery.error.status === 404
-                        ? 'This node is no longer in her mind.'
-                        : errorMessage(detailQuery.error)}
-                    </p>
-                    <button
-                      type="button"
-                      className="mind-icon-btn size-8"
-                      aria-label="Close the node details"
-                      onClick={() => {
-                        setSelectedId(null);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ) : (
-                  <MindNodeDetailWithUndo
-                    detail={detailQuery.data}
-                    people={model.people}
-                    titles={titles}
-                    now={tick}
-                    onSelectNode={setSelectedId}
-                    onClose={() => {
-                      setSelectedId(null);
-                    }}
-                  />
-                )}
-              </aside>
-            )}
 
             {showBar && (
               <div className="mind-glass absolute inset-x-4 bottom-4 z-20 flex items-center gap-4 px-4 py-3 text-xs text-[#c4c8d8]">
@@ -998,6 +954,40 @@ export function MindPage() {
               </div>
             )}
           </div>
+        )}
+        {drawerOpen && (
+          <DetailDrawer
+            overlay
+            dark
+            copyLink={linkedNode === selectedId}
+            label="Node details"
+            crumb={titles.get(selectedId)}
+            onClose={() => {
+              setSelectedId(null);
+            }}
+          >
+            <div className="px-5 pt-16 pb-5 max-md:px-3.5">
+              {detailQuery.isPending ? (
+                <Spinner />
+              ) : detailQuery.isError ? (
+                <p className="text-sm text-[#8a90a6]">
+                  {detailQuery.error instanceof Error &&
+                  'status' in detailQuery.error &&
+                  detailQuery.error.status === 404
+                    ? 'This node is no longer in her mind.'
+                    : errorMessage(detailQuery.error)}
+                </p>
+              ) : (
+                <MindNodeDetailWithUndo
+                  detail={detailQuery.data}
+                  people={model.people}
+                  titles={titles}
+                  now={tick}
+                  onSelectNode={setSelectedId}
+                />
+              )}
+            </div>
+          </DetailDrawer>
         )}
         {stream.error !== null && stream.status !== 'live' && replay === null && (
           <p className="text-xs text-zinc-500">Live updates: {stream.error}</p>

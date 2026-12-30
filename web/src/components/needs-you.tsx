@@ -1,62 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { getJson } from '../lib/api';
-import { retryUnlessUnsupported } from '../lib/core-support';
-import { contentListQuery } from '../lib/content';
-import { attentionSchema, mind2Keys } from '../lib/mind2';
-import {
-  needsYouBadge,
-  needsYouGroups,
-  needsYouItems,
-  serverNeedsYouItems,
-  toneWord,
-  type NeedsYouItem,
-} from '../lib/needs-you';
+import { needsYouBadge, needsYouGroups, toneWord, type NeedsYouItem } from '../lib/needs-you';
 import { AskActions, EndNodeButton } from './ask-actions';
-import { useStatus } from '../lib/persona-name';
-import {
-  useBackupStatus,
-  useNow,
-  useOpenMerges,
-  usePromiseList,
-  useReleaseList,
-} from '../lib/shell-data';
 import { IconCheck } from './icons';
 import { DetailDrawer } from './kit/drawer';
 import { EmptyCard } from './kit/states';
 
-/**
- * Everything that waits for the owner: the server's list (`GET /attention`, contract 2.35.0)
- * when the core has it, else computed here from the shell's shared reads (the same query keys as
- * the pages, so nothing is fetched twice) and the content board's list, as for older cores.
- */
-export function useNeedsYou(): NeedsYouItem[] {
-  const attention = useQuery({
-    queryKey: mind2Keys.attention,
-    queryFn: ({ signal }) => getJson('/api/v1/attention', attentionSchema, {}, signal),
-    retry: retryUnlessUnsupported,
-    refetchInterval: 60_000,
-  });
-  const status = useStatus();
-  const backup = useBackupStatus();
-  const promises = usePromiseList();
-  const releases = useReleaseList();
-  const merges = useOpenMerges();
-  const content = useQuery({ ...contentListQuery(), refetchInterval: 5 * 60_000 });
-  const now = useNow(60_000);
-  const client = needsYouItems({
-    status: status.data,
-    statusError: status.error,
-    backup: backup.data,
-    promises: promises.data?.items,
-    releases: releases.data,
-    merges: merges.data?.items,
-    content: content.data,
-    now,
-  });
-  if (attention.data === undefined) return client;
-  return serverNeedsYouItems(attention.data, client.find((i) => i.key === 'offline') ?? null);
-}
+export { useNeedsYou } from './use-needs-you';
 
 export { AskAnswerForm } from './ask-actions';
 

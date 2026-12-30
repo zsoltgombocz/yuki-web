@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AskActions } from '../components/ask-actions';
 import { MindHeader, MonitorError, NodeCard, personName } from '../components/monitor-kit';
+import { EmptyCard, Itch, SkeletonRows } from '../components/kit/states';
 import { WithNodeDrawer } from '../components/node-drawer';
 import { ClosedNodes, NodeFilterBar, NodeGroupList } from '../components/node-list-kit';
 import { getJson } from '../lib/api';
@@ -10,7 +11,7 @@ import { retryUnlessUnsupported } from '../lib/core-support';
 import {
   audienceOf,
   curiosityGroups,
-  CURIOSITY_GROUPS,
+  type CuriosityGroup,
   mind2Keys,
   mindNodeListSchema,
   type MindNodeItem,
@@ -32,31 +33,39 @@ import { useNow, usePeople } from '../lib/shell-data';
 
 const QUERY = { type: 'curiosity,result,ask', limit: 500 };
 
+/** How a curiosity stands (grounded in something or not) and who a result is for. */
 function Flags({ n, people }: { n: MindNodeItem; people: ReadonlyMap<string, string> }) {
   if (n.type === 'ask') return null;
   if (n.type === 'curiosity')
     return (
-      <p className="mt-1 text-[12px]">
+      <p className="y-d">
         {n.groundId !== null ? (
-          <span className="y-chip">grounded</span>
+          'grounded in something she read or heard'
         ) : (
-          <span className="y-chip text-warn-fg">not grounded</span>
+          <span className="text-warn-fg">not grounded yet</span>
         )}
       </p>
     );
   const audience = audienceOf(n);
   return (
-    <p className="mt-1 text-[12px]">
-      {audience.length > 0 ? (
-        <span className="y-chip">
-          for {audience.map((id) => personName(people, id)).join(', ')}
-        </span>
-      ) : (
-        <span className="y-chip text-muted">no audience</span>
-      )}
+    <p className="y-d">
+      {audience.length > 0
+        ? `for ${audience.map((id) => personName(people, id)).join(', ')}`
+        : 'no audience: just for her'}
     </p>
   );
 }
+
+/** The labels of the page's sections, after the design. */
+const SECTION_LABELS: Record<CuriosityGroup, string> = {
+  needs_owner: 'Needs you',
+  open: 'Open questions',
+  results: 'What research found',
+  parked: 'Parked',
+};
+
+/** The order of the sections: what needs the owner, her open questions, results, parked. */
+const SECTION_ORDER: readonly CuriosityGroup[] = ['needs_owner', 'open', 'results', 'parked'];
 
 export function MindCuriositiesPage() {
   const name = usePersonaName();
@@ -84,12 +93,18 @@ export function MindCuriositiesPage() {
     };
   }, [q.data, filter, people, selectedId]);
 
+  const maxActivation = Math.max(0, ...(view?.groups.open ?? []).map((n) => n.activation ?? 0));
   const card = (n: MindNodeItem) => (
     <NodeCard
       key={n.id}
       node={n}
       now={now}
       people={people}
+      badge={
+        n.type === 'curiosity' && n.activation !== null && n.activation > 0 ? (
+          <Itch level={Math.ceil(n.activation * 5)} />
+        ) : undefined
+      }
       extra={<Flags n={n} people={people} />}
       {...(n.type === 'ask'
         ? { actions: askIsOpen(n.status) ? <AskActions askId={n.id} /> : null }
@@ -99,11 +114,22 @@ export function MindCuriositiesPage() {
 
   return (
     <WithNodeDrawer>
-      <MindHeader title="Curiosities & results" sub={`What ${name} wonders about and found`} />
+      <MindHeader
+        title="Curiosities & results"
+        sub={`What ${name} wonders about, what she asks you, and what her research found.`}
+      />
       {q.isPending ? (
-        <div className="y-skeleton h-48 w-full" />
+        <>
+          <h2 className="y-h2">Open questions</h2>
+          <SkeletonRows rows={4} label="Loading her questions" />
+        </>
       ) : q.isError ? (
-        <MonitorError error={q.error} what="Curiosities" onRetry={() => void q.refetch()} />
+        <MonitorError error={q.error} what="Her questions" onRetry={() => void q.refetch()} />
+      ) : view !== null && q.data.items.length === 0 ? (
+        <EmptyCard title="No questions yet">
+          After a few conversations she picks her own questions. They show up here, with what her
+          research found.
+        </EmptyCard>
       ) : view !== null ? (
         <>
           <NodeFilterBar
@@ -112,31 +138,30 @@ export function MindCuriositiesPage() {
             onChange={setFilter}
             shown={view.matching.length}
           />
-          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
-            {CURIOSITY_GROUPS.map((g) => (
-              <section key={g.key} aria-label={g.label} className="flex min-w-0 flex-col gap-2">
-                <h2 className="text-[13px] font-semibold">
-                  {g.label}{' '}
-                  <span className="font-normal text-muted tabular-nums">
-                    {view.groups[g.key].length}
-                  </span>
-                </h2>
+          {SECTION_ORDER.filter((k) => k !== 'parked' || view.groups.parked.length > 0).map((k) => (
+            <section key={k} aria-label={SECTION_LABELS[k]} className="y-sec">
+              <h2 className="y-h2">
+                {SECTION_LABELS[k]} <span className="y-h2-n">{view.groups[k].length}</span>
+              </h2>
+              {k === 'needs_owner' && view.groups[k].length === 0 ? (
+                <EmptyCard title="Nothing waits for you">
+                  When she asks you something, it shows up here.
+                </EmptyCard>
+              ) : (
                 <NodeGroupList
-                  items={view.groups[g.key]}
+                  items={view.groups[k]}
                   now={now}
                   selectedId={selectedId}
-                  pinned={() => g.key === 'needs_owner'}
+                  pinned={() => k === 'needs_owner'}
                   render={card}
                 />
-              </section>
-            ))}
-          </div>
-          <ClosedNodes
-            title="Closed, answered, dropped"
-            items={view.closed}
-            selectedId={selectedId}
-            render={card}
-          />
+              )}
+              {k === 'open' && maxActivation > 0 && (
+                <p className="y-d">More bars: it is more on her mind right now.</p>
+              )}
+            </section>
+          ))}
+          <ClosedNodes title="Closed" items={view.closed} selectedId={selectedId} render={card} />
         </>
       ) : null}
     </WithNodeDrawer>

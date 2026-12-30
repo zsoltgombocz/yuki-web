@@ -641,7 +641,7 @@ describe('the Mind pages', () => {
     expect(container.textContent).toContain('refused');
     expect(container.textContent).toContain('quiet_hours');
     expect(container.textContent).toContain('$0.004');
-    await click('With a refused action');
+    await click('Only refused');
     await waitFor(() => {
       expect(s.gets.some((g) => g.includes('rejected=true'))).toBe(true);
     });

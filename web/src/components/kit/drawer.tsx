@@ -19,6 +19,7 @@ export function DetailDrawer({
   overlay = false,
   crumb,
   copyLink = true,
+  dark = false,
   onClose,
   children,
 }: {
@@ -28,9 +29,11 @@ export function DetailDrawer({
   /** A panel over the page (and a shade) instead of a column beside the list. */
   overlay?: boolean;
   /** The item's name for the breadcrumb while the drawer is open (the content may name it too). */
-  crumb?: string;
+  crumb?: string | undefined;
   /** Offer "Copy the link" (only where the drawer has an address of its own). */
   copyLink?: boolean;
+  /** Dark in both themes (the drawer of her mind's graph, which keeps its dark stage). */
+  dark?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -70,7 +73,7 @@ export function DetailDrawer({
           role="dialog"
           aria-modal="true"
           aria-label={label}
-          className="y-drawer y-drawer-enter outline-none"
+          className={`y-drawer y-drawer-enter outline-none ${dark ? 'y-theme-dark' : ''}`}
           data-overlay="true"
         >
           <div className="absolute top-3.5 right-4 z-[2] flex items-center gap-1 max-md:top-2 max-md:right-2">

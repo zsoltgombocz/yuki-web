@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { MindHeader, MonitorError, NodeCard } from '../components/monitor-kit';
+import { EmptyCard, SkeletonRows } from '../components/kit/states';
 import { WithNodeDrawer } from '../components/node-drawer';
 import { ClosedNodes, NodeFilterBar, NodeGroupList } from '../components/node-list-kit';
 import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import {
   commitmentBoard,
-  COMMITMENT_COLUMNS,
   mind2Keys,
   mindNodeListSchema,
   situationGroups,
@@ -23,12 +23,13 @@ import { usePersonaName } from '../lib/persona-name';
 import { useNow, usePeople } from '../lib/shell-data';
 
 /*
- * Mind › Commitments: what she promised and the work she finished, on a board (open, in
- * progress, waiting, finished but not delivered, delivered in the last week), with due times in
- * plain words and stale ones flagged; and the situations of the people she knows (upcoming,
- * going on, ended: ask how it went). A search and a status filter narrow both; each column shows
- * what changed this week (and anything stale) and folds the rest; what is closed or delivered
- * long ago is folded at the end. Every move is a `mind_transition` request.
+ * Mind › Commitments: what she promised and the work she finished as one list in the order the
+ * owner decides (needs your decision, she is working on it, waiting on someone, finished but not
+ * delivered, delivered this week), with due times in plain words and stale ones flagged; then
+ * what goes on with the people she knows (upcoming, going on, ended: ask how it went). A search
+ * and a status filter narrow both; each section shows what changed this week (and anything
+ * stale) and folds the rest; what is closed or delivered long ago is folded at the end. Every
+ * move is a `mind_transition` request.
  */
 
 const COMMITMENTS_QUERY = { type: 'commitment,deliverable', limit: 500 };
@@ -76,12 +77,48 @@ export function MindCommitmentsPage() {
     return { board, groups, closed, shown: (c?.length ?? 0) + (s?.length ?? 0) };
   }, [commitments.data, situations.data, filter, people, selectedId, now]);
   const { board, groups } = view;
-  const staleCount =
+  const isStale = (n: MindNodeItem): boolean => staleReason(n, now) !== null;
+  // One list in the order the owner decides: what needs him, what she works on, what waits,
+  // what is finished but not told, what was delivered this week.
+  const sections =
     board === null
-      ? 0
-      : Object.values(board)
-          .flat()
-          .filter((n) => staleReason(n, now) !== null).length;
+      ? []
+      : [
+          {
+            key: 'decide',
+            label: 'Needs your decision',
+            items: [
+              ...board.open,
+              ...board.in_progress,
+              ...board.waiting,
+              ...board.fulfilled,
+            ].filter(isStale),
+            empty: {
+              title: 'Nothing to decide',
+              text: 'When a promise gets stuck, it comes here.',
+            },
+          },
+          {
+            key: 'working',
+            label: 'She is working on it',
+            items: [...board.open, ...board.in_progress].filter((n) => !isStale(n)),
+            empty: {
+              title: 'No open promises',
+              text: 'Promises she makes in conversations are listed here.',
+            },
+          },
+          {
+            key: 'waiting',
+            label: 'Waiting on someone',
+            items: board.waiting.filter((n) => !isStale(n)),
+          },
+          {
+            key: 'fulfilled',
+            label: 'Finished, not delivered yet',
+            items: board.fulfilled.filter((n) => !isStale(n)),
+          },
+          { key: 'delivered', label: 'Delivered this week', items: board.delivered },
+        ];
   const commitmentCard = (n: MindNodeItem) => (
     <NodeCard key={n.id} node={n} now={now} people={people} stale={staleReason(n, now)} />
   );
@@ -91,74 +128,73 @@ export function MindCommitmentsPage() {
       node={{ ...n, dueAt: null }}
       now={now}
       people={people}
-      extra={<p className="mt-1 text-[12px] text-muted">{situationTime(n, now)}</p>}
+      extra={<p className="y-d">{situationTime(n, now)}</p>}
     />
   );
+  const situationCount =
+    groups === null ? 0 : SITUATION_GROUPS.reduce((sum, g) => sum + groups[g.key].length, 0);
 
   return (
     <WithNodeDrawer>
-      <MindHeader title="Commitments" sub={`What ${name} promised and what goes on with people`} />
+      <MindHeader title="Commitments" sub={`What ${name} promised and what goes on with people.`} />
       {all.length > 0 && (
         <NodeFilterBar nodes={all} filter={filter} onChange={setFilter} shown={view.shown} />
       )}
       {commitments.isPending ? (
-        <div className="y-skeleton h-48 w-full" />
+        <>
+          <h2 className="y-h2">Needs your decision</h2>
+          <SkeletonRows rows={3} label="Loading the commitments" />
+        </>
       ) : commitments.isError ? (
         <MonitorError
           error={commitments.error}
-          what="The commitments board"
+          what="The commitments"
           onRetry={() => void commitments.refetch()}
         />
-      ) : board !== null ? (
-        <>
-          {staleCount > 0 && (
-            <p className="text-[12.5px] font-semibold text-warn-fg" role="note">
-              {staleCount === 1 ? '1 commitment needs' : `${String(staleCount)} commitments need`} a
-              look.
-            </p>
-          )}
-          <div
-            className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
-            aria-label="Commitments board"
-          >
-            {COMMITMENT_COLUMNS.map((c) => (
-              <section key={c.key} aria-label={c.label} className="flex min-w-0 flex-col gap-2">
-                <h2 className="text-[13px] font-semibold">
-                  {c.label}{' '}
-                  <span className="font-normal text-muted tabular-nums">{board[c.key].length}</span>
-                </h2>
+      ) : (
+        sections
+          .filter((sec) => sec.items.length > 0 || sec.empty !== undefined)
+          .map((sec) => (
+            <section key={sec.key} className="y-sec" aria-label={sec.label}>
+              <h2 className="y-h2">
+                {sec.label} <span className="y-h2-n">{sec.items.length}</span>
+              </h2>
+              {sec.items.length === 0 && sec.empty !== undefined ? (
+                <EmptyCard title={sec.empty.title}>{sec.empty.text}</EmptyCard>
+              ) : (
                 <NodeGroupList
-                  items={board[c.key]}
+                  items={sec.items}
                   now={now}
                   selectedId={selectedId}
-                  pinned={(n) => staleReason(n, now) !== null}
+                  pinned={sec.key === 'decide' ? () => true : isStale}
                   render={commitmentCard}
                 />
-              </section>
-            ))}
-          </div>
-        </>
-      ) : null}
+              )}
+            </section>
+          ))
+      )}
 
-      <h2 className="mt-2 text-[15px] font-semibold">Situations</h2>
-      {situations.isPending ? (
-        <div className="y-skeleton h-24 w-full" />
-      ) : situations.isError ? (
-        <MonitorError
-          error={situations.error}
-          what="Situations"
-          onRetry={() => void situations.refetch()}
-        />
-      ) : groups !== null ? (
-        <div
-          className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
-          aria-label="Situations"
-        >
-          {SITUATION_GROUPS.map((g) => (
-            <section key={g.key} aria-label={g.label} className="flex min-w-0 flex-col gap-2">
-              <h3 className="text-[13px] font-semibold">
-                {g.label}{' '}
-                <span className="font-normal text-muted tabular-nums">{groups[g.key].length}</span>
+      <section className="y-sec" aria-label="What is going on with people">
+        <h2 className="y-h2">
+          What is going on with people <span className="y-h2-n">{situationCount}</span>
+        </h2>
+        {situations.isPending ? (
+          <SkeletonRows rows={2} lines={1} tight label="Loading the situations" />
+        ) : situations.isError ? (
+          <MonitorError
+            error={situations.error}
+            what="Situations"
+            onRetry={() => void situations.refetch()}
+          />
+        ) : groups !== null && situationCount === 0 ? (
+          <EmptyCard title="Nothing going on">
+            What she hears about people&apos;s lives (an exam, a move) shows up here.
+          </EmptyCard>
+        ) : groups !== null ? (
+          SITUATION_GROUPS.filter((g) => groups[g.key].length > 0).map((g) => (
+            <div key={g.key} className="flex flex-col gap-2" aria-label={g.label}>
+              <h3 className="y-h3">
+                {g.label} <span className="tabular-nums">{groups[g.key].length}</span>
               </h3>
               <NodeGroupList
                 items={groups[g.key]}
@@ -167,12 +203,12 @@ export function MindCommitmentsPage() {
                 pinned={(n) => n.status !== 'ended'}
                 render={situationCard}
               />
-            </section>
-          ))}
-        </div>
-      ) : null}
+            </div>
+          ))
+        ) : null}
+      </section>
       <ClosedNodes
-        title="Closed, dropped and delivered earlier"
+        title="Closed"
         items={view.closed}
         selectedId={selectedId}
         render={(n) => (n.type === 'situation' ? situationCard(n) : commitmentCard(n))}

@@ -26,6 +26,8 @@ import { Select } from './kit/controls';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
 import { RequestStatusBanner, SendingBanner } from './request-status';
+import { EmptyCard, LoadFailed } from './kit/states';
+import { useNeedsYou } from './use-needs-you';
 import { ErrorState } from './ui';
 
 /*
@@ -44,39 +46,56 @@ export const MIND_PAGES = [
   { to: '/mind/explore', label: 'Explore' },
 ] as const;
 
-/** The Mind sub-navigation (a row of tabs under the page title). */
+/** How many waiting items each Mind tab has (the page an item opens on). */
+export function mindTabCounts(items: readonly { to: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of items) {
+    const path = i.to.split(/[?#]/)[0] ?? '';
+    const tab = MIND_PAGES.find((p) => p.to !== '/mind' && path === p.to);
+    if (tab !== undefined) out[tab.to] = (out[tab.to] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** The Mind sub-navigation (a row of tabs under the page title), each with what waits there. */
 export function MindTabs() {
+  const counts = mindTabCounts(useNeedsYou());
   return (
-    <nav aria-label="Mind pages" className="mb-4 flex flex-wrap gap-1 border-b border-line">
-      {MIND_PAGES.map((p) => (
-        <NavLink
-          key={p.to}
-          to={p.to}
-          end={'end' in p}
-          className={({ isActive }) =>
-            `-mb-px border-b-2 px-3 py-2 text-[13px] ${
-              isActive
-                ? 'border-brand font-semibold text-fg'
-                : 'border-transparent text-muted hover:text-fg'
-            }`
-          }
-        >
-          {p.label}
-        </NavLink>
-      ))}
+    <nav aria-label="Mind pages" className="y-tabs">
+      {MIND_PAGES.map((p) => {
+        const n = counts[p.to];
+        return (
+          <NavLink
+            key={p.to}
+            to={p.to}
+            end={'end' in p}
+            className="y-tab"
+            aria-label={n !== undefined ? `${p.label} (${String(n)} waiting for you)` : undefined}
+          >
+            {p.label}
+            {n !== undefined && <i aria-hidden="true">{n}</i>}
+          </NavLink>
+        );
+      })}
     </nav>
   );
 }
 
-/** The page's heading with the Mind tabs under it. */
+/** The Mind pages' head: the title, what Mind is, the tabs, and what this tab shows. */
 export function MindHeader({ title, sub }: { title: string; sub: string }) {
   return (
-    <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Mind</h1>
-      <p className="mt-0.5 mb-3 text-[13px] text-muted">
-        <span className="font-semibold text-fg">{title}</span> · {sub}
-      </p>
+    <div className="flex flex-col gap-4">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">Mind</h1>
+          <p className="y-sub">What she cares about, what she promised, and why she does things.</p>
+        </div>
+      </div>
       <MindTabs />
+      <p className="y-m">
+        <span className="sr-only">{title}: </span>
+        {sub}
+      </p>
     </div>
   );
 }
@@ -84,11 +103,9 @@ export function MindHeader({ title, sub }: { title: string; sub: string }) {
 /** What a page says when the core has no monitor routes yet. */
 export function MonitorUnsupported({ what }: { what: string }) {
   return (
-    <section className="y-card p-4">
-      <p className="text-[13px] text-muted">
-        {what} needs {MONITOR_MIN_CORE}. Update yuki-core to use it here.
-      </p>
-    </section>
+    <EmptyCard title={`${what} needs a newer yuki-core`}>
+      It needs {MONITOR_MIN_CORE}. Update yuki-core to use it here.
+    </EmptyCard>
   );
 }
 
@@ -103,7 +120,7 @@ export function MonitorError({
   onRetry: () => void;
 }) {
   if (isRouteUnsupported(error)) return <MonitorUnsupported what={what} />;
-  return <ErrorState error={error} onRetry={onRetry} />;
+  return <LoadFailed what={what} error={error} onRetry={onRetry} />;
 }
 
 /** The audience picker: everything (owner), the public, or one person. */
@@ -191,23 +208,27 @@ export function MonitorRequestStatus({ req }: { req: MonitorRequest }) {
 export function NodeMoves({ node, moves }: { node: MindNodeItem; moves?: readonly NodeMove[] }) {
   const req = useMonitorRequest();
   const [confirm, setConfirm] = useState<NodeMove | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const list = moves ?? nodeMoves(node);
   if (list.length === 0) return null;
   const send = (m: NodeMove): void => {
     setConfirm(null);
+    setSent(m.to);
     req.send(MONITOR_PATHS.transition, transitionBody(node.id, m.to, node.status));
   };
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-col gap-2">
+      <div className="y-acts">
         {confirm === null ? (
-          list.map((m) => (
+          list.map((m, i) => (
             <button
               key={m.to}
               type="button"
               className="y-btn"
               data-size="sm"
+              data-variant={i === 0 && m.confirm !== true ? undefined : 'ghost'}
               disabled={req.busy}
+              aria-busy={(req.busy && sent === m.to) || undefined}
               onClick={() => {
                 if (m.confirm === true) setConfirm(m);
                 else send(m);
@@ -218,12 +239,12 @@ export function NodeMoves({ node, moves }: { node: MindNodeItem; moves?: readonl
           ))
         ) : (
           <>
-            <span className="text-[12px] text-muted">{confirm.label}: sure?</span>
+            <span className="y-m">{confirm.label}: sure? It cannot be brought back here.</span>
             <button
               type="button"
               className="y-btn"
               data-size="sm"
-              data-variant="danger"
+              data-variant="danger-fill"
               onClick={() => {
                 send(confirm);
               }}
@@ -234,6 +255,7 @@ export function NodeMoves({ node, moves }: { node: MindNodeItem; moves?: readonl
               type="button"
               className="y-btn"
               data-size="sm"
+              data-variant="ghost"
               onClick={() => {
                 setConfirm(null);
               }}
@@ -279,6 +301,7 @@ export function NodeCard({
   extra,
   moves = true,
   actions,
+  badge,
 }: {
   node: MindNodeItem;
   now: number;
@@ -288,6 +311,8 @@ export function NodeCard({
   moves?: boolean;
   /** Shown instead of the status moves (a question's Answer and Not needed). */
   actions?: ReactNode;
+  /** Shown beside the status badge (how much a question itches her). */
+  badge?: ReactNode;
 }) {
   const link = useNodeLink();
   const location = useLocation();
@@ -302,24 +327,25 @@ export function NodeCard({
   return (
     <li
       ref={ref}
-      className={`rounded-lg border p-3 ${
-        selected
-          ? 'border-brand bg-raised'
-          : stale !== null && stale !== undefined
-            ? 'border-warn/60'
-            : 'border-line'
-      }`}
+      className="y-row scroll-mt-20"
       aria-label={node.title}
       aria-current={selected ? 'true' : undefined}
     >
-      <div className="flex items-start justify-between gap-2">
-        <Link to={link(node.id, node.type)} className="min-w-0 text-[13px] font-medium break-words">
+      <div className="y-rt">
+        <Link to={link(node.id, node.type)} className="y-t">
           {node.title}
         </Link>
-        <StatusBadge word={node.status} label={node.status.replaceAll('_', ' ')} />
+        {badge}
+        {stale !== null && stale !== undefined ? (
+          <span className="y-badge" data-tone="warn">
+            needs a look
+          </span>
+        ) : (
+          <StatusBadge word={node.status} label={node.status.replaceAll('_', ' ')} />
+        )}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] text-muted">
-        {node.type !== 'commitment' && <span className="y-chip">{node.type}</span>}
+      <p className="y-m flex flex-wrap gap-x-2 gap-y-0.5">
+        {node.type !== 'commitment' && <span>{node.type}</span>}
         {node.dueAt !== null && <span>{dueWords(node.dueAt, now)}</span>}
         {node.people
           .filter((p) => p.role !== 'about' || node.type !== 'fact')
@@ -331,10 +357,14 @@ export function NodeCard({
         <span>
           changed <RelTime iso={node.updatedAt} now={now} />
         </span>
-        {node.visibility.kind === 'private' && <span className="y-chip">private</span>}
-      </div>
+        {node.visibility.kind === 'private' && (
+          <span className="y-badge" data-tone="warn" data-dot="false">
+            private
+          </span>
+        )}
+      </p>
       {stale !== null && stale !== undefined && (
-        <p className="mt-1 text-[12px] font-semibold text-warn-fg">Stale: {stale}</p>
+        <p className="text-[12.5px] font-medium text-warn-fg">Stale: {stale}</p>
       )}
       {extra}
       {actions !== undefined ? actions : moves && <NodeMoves node={node} />}
