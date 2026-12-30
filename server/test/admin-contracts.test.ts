@@ -139,7 +139,7 @@ const uuid = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const historyId = '20261215T143005Z-1a2b3c';
 
 describe('admin contract mirror', () => {
-  it('copies contract 2.39.0', () => {
+  it('copies contract 2.40.0', () => {
     for (const f of [
       'persona-apply-params.schema.json',
       'persona-rollback-params.schema.json',
@@ -187,7 +187,7 @@ describe('admin contract mirror', () => {
       'ask-answer-params.schema.json',
       'mode-set-params.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.39.0');
+      expect(load(f)['x-contract-version']).toBe('2.40.0');
   });
 
   it('has the content documents as the core generates them (no hand-written copies left)', () => {
@@ -203,7 +203,7 @@ describe('admin contract mirror', () => {
       'content-publish-params.schema.json',
     ]) {
       const doc = load(f) as Node & { 'x-hand-written'?: string };
-      expect(doc['x-contract-version']).toBe('2.39.0');
+      expect(doc['x-contract-version']).toBe('2.40.0');
       expect(doc['x-hand-written']).toBeUndefined();
     }
   });
@@ -215,7 +215,7 @@ describe('admin contract mirror', () => {
       expect(adminRequestSchema.shape.action.safeParse(a).success).toBe(true);
     }
     const plan = load('content-plan-params.schema.json');
-    expect(plan['x-contract-version']).toBe('2.39.0');
+    expect(plan['x-contract-version']).toBe('2.40.0');
     expectSameShape(plan, contentPlanParamsSchema);
     const okPlan = (v: unknown): boolean => contentPlanParamsSchema.safeParse(v).success;
     expect(okPlan({ id: 'c_1', day: '2026-12-30' })).toBe(true);

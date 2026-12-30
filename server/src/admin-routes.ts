@@ -19,6 +19,7 @@ import {
   ideaDecideParamsSchema,
   influenceLabelParamsSchema,
   talkRevokeParamsSchema,
+  talkApplicantDecideParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
   mindTransitionParamsSchema,
@@ -1022,7 +1023,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     route: string,
     meta: ClientMeta,
   ): Promise<boolean> => {
-    if (route !== 'POST /admin/talk/revoke') return false;
+    if (route !== 'POST /admin/talk/revoke' && route !== 'POST /admin/talk/decide') return false;
     if (files === null) {
       req.resume();
       sendError(res, 503, 'admin_not_configured', TALK_NOT_CONFIGURED_MESSAGE);
@@ -1031,6 +1032,22 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
     const body = await readJsonBody(req, z.unknown());
     if (!body.ok) {
       sendError(res, body.error.status, 'bad_request', body.error.message);
+      return true;
+    }
+    if (route === 'POST /admin/talk/decide') {
+      const decided = talkApplicantDecideParamsSchema.safeParse(body.value);
+      if (!decided.success) {
+        auditRefused(meta, 'talk_applicant_decide', '(invalid_params)');
+        sendError(
+          res,
+          400,
+          'invalid_params',
+          'A decision takes exactly { personId: discord:<id>, decision: approve | reject | block }.',
+        );
+        return true;
+      }
+      // Answering a request to talk: the session, CSRF token and same-origin checks apply.
+      insertRequest(res, meta, 'talk_applicant_decide', decided.data, decided.data.personId);
       return true;
     }
     const parsed = talkRevokeParamsSchema.safeParse(body.value);
@@ -2119,6 +2136,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/asks/answer' ||
         p === '/admin/mode' ||
         p === '/admin/talk/revoke' ||
+        p === '/admin/talk/decide' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||

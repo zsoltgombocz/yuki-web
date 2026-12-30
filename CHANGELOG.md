@@ -7,6 +7,14 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-30
+
+yuki-core contract `^2.35.0` (unchanged; requests to talk come from yuki-core with contract 2.40.0 and the card stays hidden on an older core). The contract mirror in `contracts/` is now 2.40.0.
+
+### Added
+
+- **Requests to talk** on the Access page: people who logged in on the talk page with Discord and confirmed being 18 or older, each with their Discord name, e-mail, how old their Discord account is (a new one is flagged), when they asked and how many times they tried. **Let in** (they talk in text, within the daily limit shown), **Turn down** or **Block**; answered requests fold away below and can be changed (block someone let in, or let in someone turned down). Files `talk_applicant_decide` through `POST /admin/talk/decide`.
+
 ## [0.23.0] - 2026-12-30
 
 yuki-core contract `^2.35.0` (unchanged; follow candidates come from yuki-core with contract 2.39.0). The contract mirror in `contracts/` is now 2.39.0.
@@ -709,7 +717,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.21.2...v0.22.0

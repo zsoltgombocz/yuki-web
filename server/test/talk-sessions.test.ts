@@ -49,6 +49,35 @@ describe('talk sessions from the web', () => {
     ).toEqual([['talk_revoke', { id: '01MASESSION0000000000000' }]]);
   });
 
+  it('files an answer to a request to talk; refuses anything but a Discord account and a known answer', async () => {
+    const ok = await post('/admin/talk/decide', {
+      personId: 'discord:1000000000000000999',
+      decision: 'approve',
+    });
+    expect(ok.status).toBe(202);
+    expect(
+      (await post('/admin/talk/decide', { personId: '--json', decision: 'approve' })).status,
+    ).toBe(400);
+    expect(
+      (
+        await post('/admin/talk/decide', {
+          personId: 'discord:1000000000000000999',
+          decision: 'delete',
+        })
+      ).status,
+    ).toBe(400);
+    const noCsrf = await req(h.port, 'POST', '/admin/talk/decide', {
+      headers: { ...sameOrigin(h.port), cookie: auth.cookie },
+      body: { personId: 'discord:1000000000000000999', decision: 'block' },
+    });
+    expect(noCsrf.status).toBe(403);
+    expect(
+      rows().map((r): [string | undefined, unknown] => [r.action, JSON.parse(r.params ?? '')]),
+    ).toEqual([
+      ['talk_applicant_decide', { personId: 'discord:1000000000000000999', decision: 'approve' }],
+    ]);
+  });
+
   it('makes no invites: the invite route is gone', async () => {
     const r = await post('/admin/talk/invite', { label: 'x', totpCode: '000000' });
     expect([404, 405]).toContain(r.status);

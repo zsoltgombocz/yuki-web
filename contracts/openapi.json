@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "yuki-core observability API",
-    "version": "2.39.0",
+    "version": "2.40.0",
     "description": "Owner-only API of the yuki-core daemon: read-only, except two talk page routes. Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`: the owner token, except the `/api/v1/talk/` routes, which take only the talk app token (and a session in `x-talk-session`, except the Discord login). JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
   },
   "servers": [
@@ -340,7 +340,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -399,7 +402,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -458,7 +464,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -517,7 +526,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -576,7 +588,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -777,7 +792,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -836,7 +854,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -895,7 +916,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -954,7 +978,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1013,7 +1040,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1469,7 +1499,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1528,7 +1561,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1587,7 +1623,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1646,7 +1685,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1705,7 +1747,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -1764,7 +1809,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2546,7 +2594,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2605,7 +2656,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2664,7 +2718,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2723,7 +2780,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2782,7 +2842,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -2841,7 +2904,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4243,7 +4309,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4302,7 +4371,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4361,7 +4433,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4420,7 +4495,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4479,7 +4557,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4538,7 +4619,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4640,7 +4724,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4699,7 +4786,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4758,7 +4848,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4817,7 +4910,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4876,7 +4972,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -4935,7 +5034,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5196,7 +5298,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5255,7 +5360,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5314,7 +5422,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5373,7 +5484,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5432,7 +5546,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5491,7 +5608,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5720,7 +5840,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5779,7 +5902,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5838,7 +5964,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5897,7 +6026,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -5956,7 +6088,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6015,7 +6150,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6280,7 +6418,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6339,7 +6480,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6398,7 +6542,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6457,7 +6604,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6516,7 +6666,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6737,7 +6890,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6796,7 +6952,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6855,7 +7014,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6914,7 +7076,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -6973,7 +7138,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7267,7 +7435,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7326,7 +7497,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7385,7 +7559,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7444,7 +7621,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7503,7 +7683,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7792,7 +7975,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7851,7 +8037,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7910,7 +8099,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -7969,7 +8161,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8028,7 +8223,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8216,7 +8414,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8275,7 +8476,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8334,7 +8538,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8393,7 +8600,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -8452,7 +8662,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10230,7 +10443,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10289,7 +10505,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10348,7 +10567,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10407,7 +10629,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10466,7 +10691,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10607,7 +10835,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10666,7 +10897,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10725,7 +10959,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10784,7 +11021,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -10843,7 +11083,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11081,7 +11324,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11140,7 +11386,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11199,7 +11448,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11258,7 +11510,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11317,7 +11572,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11499,7 +11757,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11558,7 +11819,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11617,7 +11881,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11676,7 +11943,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -11735,7 +12005,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12015,7 +12288,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12074,7 +12350,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12133,7 +12412,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12192,7 +12474,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12251,7 +12536,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12485,7 +12773,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12544,7 +12835,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12603,7 +12897,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12662,7 +12959,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -12721,7 +13021,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13080,7 +13383,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13139,7 +13445,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13198,7 +13507,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13257,7 +13569,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13316,7 +13631,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13594,7 +13912,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13653,7 +13974,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13712,7 +14036,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13771,7 +14098,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -13830,7 +14160,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14077,7 +14410,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14136,7 +14472,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14195,7 +14534,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14254,7 +14596,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14313,7 +14658,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14898,7 +15246,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -14957,7 +15308,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15016,7 +15370,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15075,7 +15432,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15134,7 +15494,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15193,7 +15556,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15400,7 +15766,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15459,7 +15828,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15518,7 +15890,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15577,7 +15952,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -15636,7 +16014,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -16106,7 +16487,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -16165,7 +16549,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -16224,7 +16611,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -16283,7 +16673,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -16342,7 +16735,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17008,7 +17404,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17067,7 +17466,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17126,7 +17528,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17185,7 +17590,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17244,7 +17652,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17303,7 +17714,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17406,7 +17820,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17465,7 +17882,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17524,7 +17944,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17583,7 +18006,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17642,7 +18068,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17701,7 +18130,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17904,7 +18336,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -17963,7 +18398,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18022,7 +18460,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18081,7 +18522,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18140,7 +18584,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18676,7 +19123,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18735,7 +19185,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18794,7 +19247,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18853,7 +19309,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18912,7 +19371,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -18971,7 +19433,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19181,7 +19646,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19240,7 +19708,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19299,7 +19770,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19358,7 +19832,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19417,7 +19894,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19601,7 +20081,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19660,7 +20143,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19719,7 +20205,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19778,7 +20267,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -19837,7 +20329,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -21780,7 +22275,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -21839,7 +22337,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -21898,7 +22399,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -21957,7 +22461,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -22016,7 +22523,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24093,7 +24603,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24152,7 +24665,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24211,7 +24727,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24270,7 +24789,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24329,7 +24851,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24611,7 +25136,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24670,7 +25198,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24729,7 +25260,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24788,7 +25322,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -24847,7 +25384,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25138,7 +25678,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25197,7 +25740,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25256,7 +25802,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25315,7 +25864,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25374,7 +25926,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25433,7 +25988,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25627,7 +26185,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25686,7 +26247,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25745,7 +26309,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25804,7 +26371,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -25863,7 +26433,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -26892,7 +27465,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -26951,7 +27527,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27010,7 +27589,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27069,7 +27651,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27128,7 +27713,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27187,7 +27775,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27902,7 +28493,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -27961,7 +28555,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28020,7 +28617,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28079,7 +28679,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28138,7 +28741,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28180,7 +28786,7 @@
       "post": {
         "operationId": "loginTalkDiscord",
         "summary": "Log in on the talk page with Discord: a session for a person the config lets in",
-        "description": "Talk token only. The body carries the Discord OAuth access token the talk app got (scope `identify`); the API asks Discord who it is and opens a session only for a Discord id in `talk.discord_login`, as the person that account is (known from Discord, or new under its Discord name). 200 with the session token (shown once); 403 `not_allowed` for anyone else (one answer for all); 502 `unavailable` when Discord does not answer; 429 after too many refused logins. The access token is neither stored nor logged.",
+        "description": "Talk token only. The body carries the Discord OAuth access token the talk app got (scope `identify`, and `email` for a request to talk); the API asks Discord who it is and opens a session for a Discord id in `talk.discord_login` or one whose request the owner approved, as the person that account is (known from Discord, or new under its Discord name). Since 2.40.0 anyone else files a request to talk: with `adultConfirmed: true` the first login records it and answers 403 `pending` (so do later logins while it waits); without it, 403 `adult_required`. A request turned down or blocked gets 403 `not_allowed`. 200 with the session token (shown once); 502 `unavailable` when Discord does not answer; 429 after too many refused logins or new requests. The access token is neither stored nor logged.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -28194,6 +28800,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 512
+                  },
+                  "adultConfirmed": {
+                    "description": "Since 2.40.0: the visitor confirmed being 18 or older. Needed to file a request to talk (an account not on the list and not approved yet); ignored otherwise.",
+                    "type": "boolean"
                   }
                 },
                 "required": ["accessToken"],
@@ -28254,7 +28864,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28313,7 +28926,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28372,7 +28988,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28431,7 +29050,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28490,7 +29112,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28549,7 +29174,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28639,7 +29267,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28698,7 +29329,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28757,7 +29391,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28816,7 +29453,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28875,7 +29515,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -28934,7 +29577,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29063,7 +29709,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29122,7 +29771,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29181,7 +29833,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29240,7 +29895,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29299,7 +29957,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29358,7 +30019,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29761,7 +30425,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29820,7 +30487,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29879,7 +30549,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29938,7 +30611,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -29997,7 +30673,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30056,7 +30735,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30187,7 +30869,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30246,7 +30931,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30305,7 +30993,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30364,7 +31055,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30423,7 +31117,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30482,7 +31179,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30580,7 +31280,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30639,7 +31342,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30698,7 +31404,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30757,7 +31466,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30816,7 +31528,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30875,7 +31590,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -30982,7 +31700,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31041,7 +31762,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31100,7 +31824,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31159,7 +31886,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31218,7 +31948,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31277,7 +32010,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31390,7 +32126,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31449,7 +32188,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31508,7 +32250,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31567,7 +32312,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31626,7 +32374,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -31685,7 +32436,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32017,7 +32771,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32076,7 +32833,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32135,7 +32895,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32194,7 +32957,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32253,7 +33019,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32312,7 +33081,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32415,7 +33187,7 @@
                           },
                           "allowed": {
                             "type": "boolean",
-                            "description": "Whether `talk.discord_login` still lets this account in."
+                            "description": "Whether `talk.discord_login` or an approved request still lets this account in."
                           }
                         },
                         "required": [
@@ -32429,6 +33201,83 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "applicants": {
+                      "description": "Since 2.40.0: requests to talk from Discord accounts not on the list, waiting ones first. The owner approves (`talk_applicant_decide`), turns down or blocks them.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "personId": {
+                            "type": "string"
+                          },
+                          "discordName": {
+                            "type": "string",
+                            "description": "Their Discord name: the user's own text."
+                          },
+                          "email": {
+                            "description": "Their e-mail from Discord, if given.",
+                            "type": ["string", "null"]
+                          },
+                          "accountCreatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "When the Discord account was made (read from its id)."
+                          },
+                          "adultConfirmedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "When they confirmed being 18 or older."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["pending", "approved", "rejected", "blocked"]
+                          },
+                          "appliedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "decidedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "logins": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Login attempts so far."
+                          }
+                        },
+                        "required": [
+                          "personId",
+                          "discordName",
+                          "email",
+                          "accountCreatedAt",
+                          "adultConfirmedAt",
+                          "status",
+                          "appliedAt",
+                          "decidedAt",
+                          "logins"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "freeMessagesPerDay": {
+                      "description": "Since 2.40.0: messages a day an approved account may send (`talk.free_messages_per_day`); the accounts on the list have no such limit.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": ["enabled", "publicUrl", "discordLogin", "sessions"],
@@ -32462,7 +33311,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32521,7 +33373,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32580,7 +33435,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32639,7 +33497,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -32698,7 +33559,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33010,7 +33874,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33069,7 +33936,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33128,7 +33998,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33187,7 +34060,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33246,7 +34122,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33755,7 +34634,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33814,7 +34696,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33873,7 +34758,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33932,7 +34820,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -33991,7 +34882,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34217,7 +35111,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34276,7 +35173,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34335,7 +35235,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34394,7 +35297,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34453,7 +35359,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34746,7 +35655,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34805,7 +35717,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34864,7 +35779,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34923,7 +35841,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -34982,7 +35903,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -35306,7 +36230,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -35365,7 +36292,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -35424,7 +36354,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -35483,7 +36416,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -35542,7 +36478,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -36735,7 +37674,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -36794,7 +37736,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -36853,7 +37798,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -36912,7 +37860,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -36971,7 +37922,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37030,7 +37984,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37174,7 +38131,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37233,7 +38193,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37292,7 +38255,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37351,7 +38317,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37410,7 +38379,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37669,7 +38641,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37728,7 +38703,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37787,7 +38765,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37846,7 +38827,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -37905,7 +38889,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38127,7 +39114,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38186,7 +39176,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38245,7 +39238,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38304,7 +39300,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38363,7 +39362,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38621,7 +39623,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38680,7 +39685,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38739,7 +39747,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38798,7 +39809,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -38857,7 +39871,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -39034,7 +40051,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -39093,7 +40113,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -39152,7 +40175,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -39211,7 +40237,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -39270,7 +40299,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -41642,7 +42674,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -41701,7 +42736,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -41760,7 +42798,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -41819,7 +42860,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -41878,7 +42922,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -42484,7 +43531,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -42543,7 +43593,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -42602,7 +43655,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -42661,7 +43717,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {
@@ -42720,7 +43779,10 @@
                             "internal",
                             "forbidden",
                             "no_session",
-                            "not_allowed"
+                            "not_allowed",
+                            "pending",
+                            "adult_required",
+                            "daily_limit"
                           ]
                         },
                         "message": {

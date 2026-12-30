@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { RequestOutcome, useAdminRequest } from '../components/admin-requests';
+import { TalkApplicants } from '../components/talk-applicants';
 import { Card, ErrorState, PageHeader, Spinner } from '../components/ui';
 import { ApiError, errorMessage, getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { createdSchema } from '../lib/persona';
+import { useNow } from '../lib/shell-data';
 import {
   TALK_SESSIONS_KEY,
   TALK_SESSIONS_MIN_CORE,
@@ -16,12 +18,14 @@ import {
 } from '../lib/talk-sessions';
 
 /**
- * The talk page's sessions (the separate public web app, where only the Discord ids in
- * `talk.discord_login` log in): who logged in, when, last seen; end a session.
+ * The talk page's access (the separate public web app): the Discord ids in `talk.discord_login`
+ * always log in; anyone else asks, and the owner answers the requests here (contract 2.40.0).
+ * Who logged in, when, last seen; end a session.
  */
 export function TalkSessionsPage() {
   const auth = useAuth();
   const qc = useQueryClient();
+  const now = useNow(60_000);
   const list = useQuery({
     queryKey: TALK_SESSIONS_KEY,
     queryFn: ({ signal }) => getJson('/api/v1/talk-sessions', talkSessionsSchema, {}, signal),
@@ -75,10 +79,11 @@ export function TalkSessionsPage() {
       <Card title="Who may log in">
         <div className="flex flex-col gap-2 text-[13px]">
           <p>
-            Only &quot;Log in with Discord&quot;, and only for the Discord ids in{' '}
-            <span className="font-mono text-xs">talk.discord_login</span>. There are no invite
-            links. Each talks as the person that Discord account is: you as yourself, someone she
-            knows from Discord as themselves, anyone else as a new person under their Discord name.
+            Only &quot;Log in with Discord&quot;. The Discord ids in{' '}
+            <span className="font-mono text-xs">talk.discord_login</span> always get in, with her
+            voice and no daily limit; anyone else asks to talk (below). There are no invite links.
+            Each talks as the person that Discord account is: you as yourself, someone she knows
+            from Discord as themselves, anyone else as a new person under their Discord name.
           </p>
           <p>
             {data.discordLogin.length === 0 ? (
@@ -101,6 +106,14 @@ export function TalkSessionsPage() {
           </p>
         </div>
       </Card>
+
+      {data.applicants !== undefined && (
+        <TalkApplicants
+          applicants={data.applicants}
+          freeMessagesPerDay={data.freeMessagesPerDay}
+          now={now}
+        />
+      )}
 
       {revokeId !== null && (
         <Card title="Request">

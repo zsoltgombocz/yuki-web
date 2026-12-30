@@ -147,6 +147,7 @@ export const adminActionSchema = z.enum([
   'production_new',
   'mind_revert',
   'talk_revoke',
+  'talk_applicant_decide',
   'content_new',
   'content_decide',
   'content_approve',
@@ -517,6 +518,13 @@ export type InfluenceLabelParams = z.infer<typeof influenceLabelParamsSchema>;
 /** `talk_revoke` params: one talk page session to end. */
 export const talkRevokeParamsSchema = z.strictObject({ id: z.string().min(1).max(64) });
 export type TalkRevokeParams = z.infer<typeof talkRevokeParamsSchema>;
+
+/** `talk_applicant_decide` params (contract 2.40.0): let a request to talk in, turn it down, or block it. */
+export const talkApplicantDecideParamsSchema = z.strictObject({
+  personId: z.string().regex(/^discord:\d{15,21}$/),
+  decision: z.enum(['approve', 'reject', 'block']),
+});
+export type TalkApplicantDecideParams = z.infer<typeof talkApplicantDecideParamsSchema>;
 
 /** What the owner decides about a production: start an accepted idea, or review its script. */
 export const PRODUCTION_DECISIONS = ['start', 'approve', 'changes', 'reject'] as const;

@@ -54,6 +54,7 @@ const ACTION_LABEL: Record<string, string> = {
   production_new: 'New video started',
   mind_revert: 'Change of her mind undone',
   talk_revoke: 'Talk session ended',
+  talk_applicant_decide: 'Request to talk answered',
   content_new: 'New content item',
   content_decide: 'Content decided',
   content_approve: 'Content approved',
@@ -123,6 +124,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                             : request.action === 'idea_decide' ||
                                 request.action === 'influence_label' ||
                                 request.action === 'talk_revoke' ||
+                                request.action === 'talk_applicant_decide' ||
                                 request.action === 'production_review' ||
                                 request.action === 'production_new' ||
                                 request.action.startsWith('content_')
@@ -161,6 +163,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             r.action !== 'production_new' &&
             r.action !== 'mind_revert' &&
             r.action !== 'talk_revoke' &&
+            r.action !== 'talk_applicant_decide' &&
             !r.action.startsWith('content_') &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (
