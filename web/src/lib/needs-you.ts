@@ -1,6 +1,7 @@
 import { attentionItems, type AttentionInput, type AttentionItem } from './attention';
 import type { ContentSummary } from './content';
 import type { ServerAttention, ServerAttentionItem } from './mind2';
+import { pageLabel, pageOf } from './nav';
 import { nodeHref } from './node-links';
 import { firstLine } from './runs';
 
@@ -195,4 +196,59 @@ export function serverNeedsYouItems(
     .sort((a, b) => TONE_ORDER[a.item.tone] - TONE_ORDER[b.item.tone] || a.n - b.n)
     .map((x) => x.item);
   return offline !== null ? [offline, ...sorted] : sorted;
+}
+
+/** The items waiting on one page, for "Needs you" grouped by where they are decided. */
+export interface NeedsYouGroup {
+  /** The page (`/mind`), or `other` for what is decided outside the navigation. */
+  page: string;
+  /** The page's name ("Mind", "Other"). */
+  label: string;
+  /** The worst tone of its items. */
+  tone: NeedsYouItem['tone'];
+  items: NeedsYouItem[];
+}
+
+/**
+ * The items by the page they are decided on, the page with the worst item first (the order of the
+ * items, most serious first, is kept inside each group and between equal pages).
+ */
+export function needsYouGroups(items: readonly NeedsYouItem[]): NeedsYouGroup[] {
+  const groups: NeedsYouGroup[] = [];
+  for (const i of items) {
+    const page = pageOf(i.to) ?? 'other';
+    let g = groups.find((x) => x.page === page);
+    if (g === undefined) {
+      g = { page, label: pageLabel(page) ?? 'Other', tone: i.tone, items: [] };
+      groups.push(g);
+    }
+    g.items.push(i);
+    if (TONE_ORDER[i.tone] < TONE_ORDER[g.tone]) g.tone = i.tone;
+  }
+  return groups
+    .map((g, n) => ({ g, n }))
+    .sort((a, b) => TONE_ORDER[a.g.tone] - TONE_ORDER[b.g.tone] || a.n - b.n)
+    .map((x) => x.g);
+}
+
+/** The badge word of a tone: what the owner should read before the colour. */
+export function toneWord(tone: NeedsYouItem['tone']): string {
+  return tone === 'bad' ? 'urgent' : tone === 'warn' ? 'waiting for you' : 'to look at';
+}
+
+/** A group in one line for Live: "2 things in Health", and where its link goes. */
+export function groupSummary(g: NeedsYouGroup): { title: string; detail: string; to: string } {
+  const n = g.items.length;
+  const first = g.items[0];
+  const title =
+    g.page === 'other'
+      ? `${String(n)} ${n === 1 ? 'thing' : 'things'} elsewhere`
+      : `${String(n)} ${n === 1 ? 'thing' : 'things'} in ${g.label}`;
+  const shown = g.items.slice(0, 2).map((i) => i.title);
+  const more = n - shown.length;
+  const detail = `${shown.join(' · ')}${more > 0 ? ` · and ${String(more)} more` : ''}`;
+  // One item opens itself; more open the page that lists them.
+  const to =
+    n === 1 && first !== undefined ? first.to : g.page === 'other' ? (first?.to ?? '/') : g.page;
+  return { title, detail, to };
 }

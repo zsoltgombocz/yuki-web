@@ -1,17 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
-import { IconXCircle } from '../components/icons';
-import { LaneChip, RunChip } from '../components/kit/chips';
+import { Meter } from '../components/kit/charts';
+import { RunChip } from '../components/kit/chips';
 import { RelTime } from '../components/kit/rel-time';
-import { StatusBadge } from '../components/kit/status-badge';
-import { AttentionList, useNeedsYou } from '../components/needs-you';
-import { Card, MindPreview, RightNow } from '../components/right-now';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { useNeedsYou } from '../components/needs-you';
+import { Card, MindPreview, RightNowDetails } from '../components/right-now';
 import { categoryInfo } from '../lib/activity-feed';
 import { getJson } from '../lib/api';
 import { isOffline } from '../lib/attention';
-import { formatUptime, formatUsd } from '../lib/format';
+import { formatUsd } from '../lib/format';
 import { capUse } from '../lib/health';
+import { herState, nowWords } from '../lib/her-state';
 import {
   activeConversations,
   activityLine,
@@ -32,20 +33,24 @@ import {
   liveSourceLabel,
   mind2Keys,
   mindStimuliSchema,
+  spanWords,
 } from '../lib/mind2';
 import {
   FrontTileView,
+  MessageLines,
   ModeControls,
   ServerConversationCard,
   StimuliCard,
 } from '../components/live-monitor';
 import { isMindUnsupported, mindKeys, thoughtsPageSchema, type MindEvent } from '../lib/mind';
 import { useMindStream } from '../lib/mind-stream';
-import { overviewHeadline, turnStats } from '../lib/overview';
+import { turnStats } from '../lib/overview';
+import { needsYouGroups, groupSummary, toneWord } from '../lib/needs-you';
+import { kindInfo } from '../lib/runs';
 import { usePersonaName, useStatus } from '../lib/persona-name';
-import { activityEntrySchema, pageSchema, turnSummarySchema } from '../lib/schemas';
+import { activityEntrySchema, pageSchema, turnSummarySchema, type Status } from '../lib/schemas';
 import { useMindGraph, useNow } from '../lib/shell-data';
-import { daysAgoStartIso } from '../lib/time';
+import { clockTime, daysAgoStartIso, exactTime, relativeTime } from '../lib/time';
 
 const runHref = (runId: string): string => `/runs?run=${encodeURIComponent(runId)}`;
 
@@ -53,37 +58,30 @@ const LANE_TONE: Record<string, 'run' | 'warn' | 'quiet'> = { running: 'run', wa
 
 function ConversationCard({ c, now }: { c: LiveConversation; now: number }) {
   return (
-    <li className="rounded-lg border border-line p-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <LaneChip lane={c.lane} laneName={c.laneName} />
-        {c.people.length > 0 && <span className="text-muted">with {c.people.join(', ')}</span>}
-        <span className="ml-auto text-muted">
+    <li className="y-row" data-tight="true" aria-label={c.laneName}>
+      <div className="y-rt">
+        <span className="y-t">
+          {c.laneName}
+          {c.people.length > 0 && (
+            <span className="font-normal text-muted"> with {c.people.join(', ')}</span>
+          )}
+        </span>
+        <span className="y-d whitespace-nowrap">
           <RelTime iso={c.lastAt} now={now} />
         </span>
       </div>
-      <ol className="mt-2 flex flex-col gap-1.5" aria-label={`Messages in ${c.laneName}`}>
-        {c.messages.map((m) => (
-          <li
-            key={m.key}
-            className={`max-w-[90%] rounded-lg px-2.5 py-1.5 text-[13px] break-words ${m.from === 'her' ? 'self-end bg-brand-soft' : 'self-start bg-raised'}`}
-          >
-            <span className="mr-1.5 text-[11.5px] font-semibold text-muted">
-              {m.from === 'her' ? 'her' : (m.who ?? 'them')}
-            </span>
-            <span className="line-clamp-4 whitespace-pre-wrap">{m.text}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-2 flex justify-end">
-        <Link to={runHref(c.lastRunId)} className="y-link text-[12px]">
-          Open the run →
+      <MessageLines messages={c.messages} label={`Messages in ${c.laneName}`} />
+      <div className="y-acts">
+        <Link to={runHref(c.lastRunId)} className="y-btn" data-size="sm" data-variant="ghost">
+          Open the run
         </Link>
       </div>
     </li>
   );
 }
 
-function TimelineLine({ e, now }: { e: TimelineEntry; now: number }) {
+/** One line of "What just happened": the time, what kind, the run, and the text. */
+function TimelineLine({ e }: { e: TimelineEntry }) {
   const label =
     e.source === 'activity'
       ? e.kind === 'activity'
@@ -93,19 +91,17 @@ function TimelineLine({ e, now }: { e: TimelineEntry; now: number }) {
         ? 'Thought'
         : liveSourceLabel(e.source);
   return (
-    <li className="flex gap-3 border-b border-line py-2 last:border-b-0">
-      <span className="w-14 shrink-0 text-right text-[11.5px] text-muted tabular-nums">
-        <RelTime iso={e.at} now={now} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
-          <span className="y-chip">{label}</span>
+    <li className="y-fi">
+      <time dateTime={e.at} title={exactTime(e.at)}>
+        {clockTime(e.at)}
+      </time>
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <b className="font-semibold">{label}</b>
           {e.runId !== null && <RunChip runId={e.runId} to={runHref(e.runId)} />}
-        </div>
-        <p
-          className={`mt-0.5 line-clamp-3 text-[13px] break-words ${e.source === 'thought' ? 'italic' : ''}`}
-        >
-          {e.text}
+        </p>
+        <p className={`line-clamp-3 break-words ${e.source === 'thought' ? 'y-said' : 'text-fg'}`}>
+          {e.source === 'thought' ? `“${e.text}”` : e.text}
         </p>
       </div>
     </li>
@@ -127,10 +123,137 @@ function useLiveMindLines(enabled: boolean): { lines: TimelineEntry[]; live: boo
   return { lines, live: stream.status === 'live' };
 }
 
+/** "Needs you" on Live: one row per page with what waits there, the worst page first. */
+function NeedsYouSummary({
+  items,
+  restingWord,
+}: {
+  items: ReturnType<typeof useNeedsYou>;
+  restingWord: string | null;
+}) {
+  const groups = needsYouGroups(items);
+  if (groups.length === 0)
+    return (
+      <EmptyCard title="Nothing waits for you">
+        {restingWord ?? 'When something needs your decision, it shows up here first.'}
+      </EmptyCard>
+    );
+  return (
+    <ul className="y-card overflow-hidden">
+      {groups.map((g) => {
+        const sum = groupSummary(g);
+        return (
+          <li key={g.page} className="y-row" data-tight="true">
+            <div className="y-rt">
+              <Link to={sum.to} className="y-t">
+                {sum.title}
+              </Link>
+              <span className="y-badge" data-tone={g.tone === 'info' ? undefined : g.tone}>
+                {toneWord(g.tone)}
+              </span>
+            </div>
+            <p className="y-m break-words">{sum.detail}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "Right now": her letter, her state and what she does, and her last thought in her voice. */
+function NowCard({
+  status,
+  now,
+  initial,
+  thought,
+}: {
+  status: Status;
+  now: number;
+  initial: string;
+  thought: { text: string; ts: string } | null;
+}) {
+  const w = nowWords(status, (k) => kindInfo(k).label);
+  return (
+    <div className="y-card">
+      <div className="y-now">
+        <span className="y-ava" data-size="lg" aria-hidden="true">
+          {initial}
+        </span>
+        <div>
+          <div className="y-line">
+            <span className="y-badge" data-tone={w.tone === 'ok' ? undefined : w.tone}>
+              {w.badge}
+            </span>
+            {w.since !== null && (
+              <span className="y-d">for {spanWords(now - Date.parse(w.since))}</span>
+            )}
+          </div>
+          <p className="y-big">{w.line}</p>
+          {thought !== null && (
+            <div className="y-voice">
+              <p className="line-clamp-4">{thought.text}</p>
+              <footer className="y-voice-foot">
+                <span>her last thought, {relativeTime(thought.ts, now)}</span>
+              </footer>
+            </div>
+          )}
+        </div>
+      </div>
+      <details className="y-fold border-t border-line px-4 py-3">
+        <summary>Details</summary>
+        <div className="pt-3">
+          <RightNowDetails status={status} now={now} lanes={false} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** Today's budget: what she spent against the daily cap, and her inner life's share. */
+function BudgetSection({ status }: { status: Status }) {
+  const cap = capUse(status.budget);
+  const inner = status.budget.innerLife;
+  return (
+    <section className="y-sec" aria-label="Today's budget">
+      <h2 className="y-h2">Today&apos;s budget</h2>
+      <div className="y-card y-pad">
+        <p className="flex items-baseline gap-2">
+          <b className="y-big tabular-nums">{formatUsd(cap.spentUsd)}</b>
+          {cap.capUsd > 0 && <span className="y-m">of {formatUsd(cap.capUsd)}</span>}
+        </p>
+        {cap.capUsd > 0 && (
+          <Meter
+            fill={cap.spentUsd / cap.capUsd}
+            tone={cap.tone}
+            label={`${String(cap.percent ?? 0)} percent of today's budget`}
+          />
+        )}
+        {inner !== undefined && (
+          <dl className="y-kv mt-2" data-num="true">
+            <dt>Her inner life</dt>
+            <dd>
+              {formatUsd(inner.spentUsd)}
+              {inner.capUsd > 0 && (
+                <span className="text-muted"> of {formatUsd(inner.capUsd)}</span>
+              )}
+            </dd>
+            <dt>Everything else</dt>
+            <dd>{formatUsd(Math.max(0, cap.spentUsd - inner.spentUsd))}</dd>
+          </dl>
+        )}
+      </div>
+      <Link to="/costs" className="y-link text-[13px] font-normal">
+        Costs by provider
+      </Link>
+    </section>
+  );
+}
+
 /**
- * Live, the home page: is she well, which fronts she is on, the conversations of the last half
- * hour, what she is doing now and next, and one timeline of her activity and her thoughts. What
- * needs the owner and today's spend stay one glance away.
+ * Live, the home page, after the design: what needs the owner (by page), then what she is doing
+ * right now with her last thought, what just happened, the recent conversations, and beside them
+ * today's budget, what she plans next and where she is. Her initiative and a picture of her mind
+ * close the side column.
  */
 export function LivePage() {
   const name = usePersonaName();
@@ -181,7 +304,6 @@ export function LivePage() {
 
   const s = status.data;
   const offline = isOffline(status.error) && s === undefined;
-  const cap = s !== undefined ? capUse(s.budget) : null;
   const stats =
     turns.data !== undefined
       ? turnStats(turns.data.items, turns.data.nextCursor !== null, now)
@@ -199,156 +321,68 @@ export function LivePage() {
     (thoughts.data?.items ?? []).slice(0, 20).map(thoughtLine),
   ]);
   const realAttention = needsYou.filter((i) => i.key !== 'offline');
+  const latest = thoughts.data?.items[0];
+  const state = s !== undefined ? herState(s) : null;
+  const restingWord =
+    state === null
+      ? null
+      : state.word === 'Resting'
+        ? 'She is resting.'
+        : state.word === 'Thinking'
+          ? 'She is busy with her own things.'
+          : state.word === 'Paused'
+            ? 'Her own initiative is paused.'
+            : 'She is quiet.';
+  const statsLine =
+    stats !== null
+      ? `${String(stats.today.conversations)}${stats.complete ? '' : '+'} conversations, ${String(stats.today.messages)}${stats.complete ? '' : '+'} messages today`
+      : undefined;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">
-          {overviewHeadline(name, offline, realAttention.length)}
-        </h1>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px]" aria-label="Status">
-          {s !== undefined ? (
-            <>
-              <StatusBadge tone="ok" label="running" />
-              <span className="y-chip">mode: {s.mode}</span>
-              <span className="text-muted">up {formatUptime(s.uptimeSeconds)}</span>
-              <span className="text-muted tabular-nums">
-                · {s.running} running · {s.queued} queued · {s.pendingProactive} proactive pending ·{' '}
-                {s.outboxPending} in the outbox
-              </span>
-              {cap !== null && (
-                <Link to="/health" className="y-chip hover:border-line-strong">
-                  <span
-                    className={
-                      cap.tone === 'bad' ? 'text-bad-fg' : cap.tone === 'warn' ? 'text-warn-fg' : ''
-                    }
-                  >
-                    {formatUsd(cap.spentUsd)} of {formatUsd(cap.capUsd)} today
-                  </span>
-                </Link>
-              )}
-              {stats !== null && (
-                <span className="text-muted">
-                  · {stats.today.conversations}
-                  {stats.complete ? '' : '+'} conversations, {stats.today.messages}
-                  {stats.complete ? '' : '+'} messages today
-                </span>
-              )}
-            </>
-          ) : status.isPending ? (
-            <span className="y-skeleton h-5 w-64" />
-          ) : null}
+    <div className="flex max-w-[1360px] flex-col gap-7">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">Live</h1>
+          <p className="y-sub">What {name} is doing right now.</p>
         </div>
       </div>
 
       {offline && (
-        <div className="y-attention" data-tone="bad" role="alert">
-          <IconXCircle className="mt-0.5 size-4 shrink-0 text-bad-fg" />
-          <div className="text-[13px]">
-            <div className="font-semibold">yuki-core is not answering</div>
-            <div className="text-muted">
-              The live status could not be read. Check the daemon on the host (
-              <span className="font-mono">yukictl status</span>).
-            </div>
-          </div>
-          <button
-            type="button"
-            className="y-btn ml-auto"
-            data-size="sm"
-            onClick={() => void status.refetch()}
-          >
-            Try again
-          </button>
-        </div>
+        <LoadFailed
+          what="What she is doing"
+          error={
+            new Error('yuki-core is not answering. Check the daemon on the host (yukictl status).')
+          }
+          onRetry={() => void status.refetch()}
+        />
       )}
 
-      {s !== undefined && <ModeControls mode={s.mode} initiative={s.initiative} now={now} />}
+      <section className="y-sec" aria-label="Needs you">
+        <h2 className="y-h2">
+          Needs you
+          {realAttention.length > 0 && <span className="y-h2-n">{realAttention.length}</span>}
+        </h2>
+        <NeedsYouSummary items={realAttention} restingWord={restingWord} />
+      </section>
 
-      {fronts2.data !== undefined && fronts2.data.items.length > 0 ? (
-        <section aria-label="Fronts" className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {fronts2.data.items.map((f) => (
-              <FrontTileView key={`${f.source}:${f.name ?? ''}`} f={f} now={now} />
-            ))}
-          </div>
-          {!fronts2.data.live && (
-            <p className="text-[11.5px] text-muted">
-              The senses do not report here: read from the stored events of the last 7 days.
-            </p>
-          )}
-        </section>
-      ) : (
-        fronts.length > 0 && (
-          <section
-            aria-label="Fronts"
-            className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
-          >
-            {fronts.map((f) => (
-              <div key={f.lane} className="y-card min-w-0 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <LaneChip lane={f.lane} laneName={f.laneName} />
-                  <StatusBadge
-                    tone={LANE_TONE[f.state] ?? 'quiet'}
-                    label={f.state === 'running' ? 'active' : f.state}
-                  />
-                </div>
-                <div className="mt-2 text-[12px] text-muted">
-                  {f.lastMessageAt !== null ? (
-                    <>
-                      last message <RelTime iso={f.lastMessageAt} now={now} />
-                    </>
-                  ) : (
-                    'no message in the last day'
-                  )}
-                  {f.queued > 0 && ` · ${String(f.queued)} waiting`}
-                </div>
-              </div>
-            ))}
+      <div className="y-two">
+        <div className="y-col">
+          <section className="y-sec" aria-label="Right now">
+            <h2 className="y-h2">Right now</h2>
+            {s !== undefined ? (
+              <NowCard
+                status={s}
+                now={now}
+                initial={name.charAt(0).toUpperCase()}
+                thought={latest !== undefined ? { text: latest.text, ts: latest.ts } : null}
+              />
+            ) : status.isPending ? (
+              <SkeletonRows rows={1} lines={3} label="Loading what she is doing" />
+            ) : null}
           </section>
-        )
-      )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)] 2xl:grid-cols-[minmax(0,1fr)_30rem]">
-        <div className="flex min-w-0 flex-col gap-5">
           <Card
-            title="Conversations"
-            sub={
-              serverConversations !== null
-                ? 'Active now (a message in the last 15 minutes)'
-                : 'The last 30 minutes, newest first'
-            }
-            action={{ to: '/runs', label: 'All runs' }}
-          >
-            {serverConversations !== null ? (
-              serverConversations.length === 0 ? (
-                <p className="text-[13px] text-muted">No conversation in the last 15 minutes.</p>
-              ) : (
-                <ul className="flex flex-col gap-3">
-                  {serverConversations.map(({ c, messages }) => (
-                    <ServerConversationCard key={c.lane} c={c} messages={messages} now={now} />
-                  ))}
-                </ul>
-              )
-            ) : turns.isPending ? (
-              <div className="y-skeleton h-24 w-full" />
-            ) : turns.isError ? (
-              <p className="text-[13px] text-muted">{turns.error.message}</p>
-            ) : conversations.length === 0 ? (
-              <p className="text-[13px] text-muted">No conversation in the last 30 minutes.</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {conversations.map((c) => (
-                  <ConversationCard key={c.lane} c={c} now={now} />
-                ))}
-              </ul>
-            )}
-          </Card>
-          {s !== undefined && (
-            <RightNow status={s} now={now} lanes={false} title="Doing now and next" />
-          )}
-          {stimuli.data !== undefined && <StimuliCard data={stimuli.data} now={now} />}
-          <Card
-            title="Timeline"
+            title="What just happened"
             sub={
               liveStream.status === 'live'
                 ? 'Her mind, steps, activity and messages · live'
@@ -357,34 +391,141 @@ export function LivePage() {
                   : 'Her activity and her thoughts'
             }
             action={{ to: '/activity', label: 'All activity' }}
+            bare
           >
-            {activity.isPending ? (
-              <div className="flex flex-col gap-3">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="y-skeleton h-10 w-full" />
-                ))}
-              </div>
+            {activity.isPending && timeline.length === 0 ? (
+              <SkeletonRows rows={5} lines={1} tight label="Loading what happened" />
             ) : activity.isError && timeline.length === 0 ? (
-              <p className="text-[13px] text-muted">{activity.error.message}</p>
+              <LoadFailed
+                what="What happened"
+                error={activity.error}
+                onRetry={() => void activity.refetch()}
+              />
             ) : timeline.length === 0 ? (
-              <p className="text-[13px] text-muted">Nothing yet. Her day shows up here.</p>
+              <EmptyCard title="Nothing yet">Her day shows up here.</EmptyCard>
             ) : (
-              <ol aria-label="Timeline">
+              <ol className="y-card y-feed overflow-hidden" aria-label="Timeline">
                 {timeline.map((e) => (
-                  <TimelineLine key={e.key} e={e} now={now} />
+                  <TimelineLine key={e.key} e={e} />
                 ))}
               </ol>
             )}
           </Card>
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          <Card title="Needs you">
-            {realAttention.length === 0 ? (
-              <p className="text-[13px] text-muted">Nothing needs you right now.</p>
+
+          <Card
+            title="Recent conversations"
+            sub={
+              (serverConversations !== null
+                ? 'Active now (a message in the last 15 minutes)'
+                : 'The last 30 minutes, newest first') +
+              (statsLine !== undefined ? ` · ${statsLine}` : '')
+            }
+            action={{ to: '/runs', label: 'All runs' }}
+            bare
+          >
+            {serverConversations !== null ? (
+              serverConversations.length === 0 ? (
+                <EmptyCard title="No conversation right now">
+                  No message in the last 15 minutes.
+                </EmptyCard>
+              ) : (
+                <ul className="y-card overflow-hidden">
+                  {serverConversations.map(({ c, messages }) => (
+                    <ServerConversationCard key={c.lane} c={c} messages={messages} now={now} />
+                  ))}
+                </ul>
+              )
+            ) : turns.isPending ? (
+              <SkeletonRows rows={3} lines={1} tight label="Loading the conversations" />
+            ) : turns.isError ? (
+              <LoadFailed
+                what="The conversations"
+                error={turns.error}
+                onRetry={() => void turns.refetch()}
+              />
+            ) : conversations.length === 0 ? (
+              <EmptyCard title="No conversation right now">
+                No message in the last 30 minutes.
+              </EmptyCard>
             ) : (
-              <AttentionList items={realAttention} />
+              <ul className="y-card overflow-hidden">
+                {conversations.map((c) => (
+                  <ConversationCard key={c.lane} c={c} now={now} />
+                ))}
+              </ul>
             )}
           </Card>
+        </div>
+
+        <div className="y-col">
+          {s !== undefined ? (
+            <BudgetSection status={s} />
+          ) : status.isPending ? (
+            <section className="y-sec">
+              <h2 className="y-h2">Today&apos;s budget</h2>
+              <SkeletonRows rows={1} lines={2} label="Loading today's budget" />
+            </section>
+          ) : null}
+
+          {stimuli.data !== undefined && <StimuliCard data={stimuli.data} now={now} />}
+
+          <section className="y-sec" aria-label="Where she is">
+            <h2 className="y-h2">Where she is</h2>
+            {fronts2.data !== undefined && fronts2.data.items.length > 0 ? (
+              <>
+                <ul className="y-card overflow-hidden" aria-label="Fronts">
+                  {fronts2.data.items.map((f) => (
+                    <FrontTileView key={`${f.source}:${f.name ?? ''}`} f={f} now={now} />
+                  ))}
+                </ul>
+                {!fronts2.data.live && (
+                  <p className="y-d">
+                    The senses do not report here: read from the stored events of the last 7 days.
+                  </p>
+                )}
+              </>
+            ) : fronts.length > 0 ? (
+              <ul className="y-card overflow-hidden" aria-label="Fronts">
+                {fronts.map((f) => (
+                  <li key={f.lane} className="y-row" data-tight="true">
+                    <div className="y-line">
+                      <span
+                        className="y-state-dot"
+                        data-tone={LANE_TONE[f.state] ?? 'quiet'}
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium">{f.laneName}</span>
+                      <span className="y-d">{f.state === 'running' ? 'active' : f.state}</span>
+                    </div>
+                    <p className="y-d">
+                      {f.lastMessageAt !== null ? (
+                        <>
+                          last message <RelTime iso={f.lastMessageAt} now={now} />
+                        </>
+                      ) : (
+                        'no message in the last day'
+                      )}
+                      {f.queued > 0 && ` · ${String(f.queued)} waiting`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : fronts2.isPending || status.isPending ? (
+              <SkeletonRows rows={3} lines={1} tight label="Loading where she is" />
+            ) : (
+              <EmptyCard title="No sense reports yet" />
+            )}
+          </section>
+
+          {s !== undefined && (
+            <section className="y-sec" aria-label="Her initiative">
+              <h2 className="y-h2">Her initiative</h2>
+              <div className="y-card y-pad">
+                <ModeControls mode={s.mode} initiative={s.initiative} now={now} />
+              </div>
+            </section>
+          )}
+
           <MindPreview now={now} />
         </div>
       </div>

@@ -43,3 +43,54 @@ export function todaysCost(status: Pick<Status, 'budget'>): {
     tone: budgetExceeded(status) ? 'bad' : budgetNear(status) ? 'warn' : 'ok',
   };
 }
+
+/** What she does right now in words, for Live's "Right now": a badge, one line, and since when. */
+export interface NowWords {
+  badge: string;
+  tone: HerState['tone'];
+  line: string;
+  /** When the work in the line started, or null when it is not known. */
+  since: string | null;
+}
+
+/**
+ * What she is doing: the first run in flight (its kind and where), her research, a background job,
+ * else her state in a sentence. Only what the status says; nothing is guessed.
+ */
+export function nowWords(
+  status: Pick<Status, 'running' | 'mode' | 'initiative' | 'now'>,
+  kindLabel: (kind: string) => string,
+): NowWords {
+  const state = herState(status);
+  const badge = state.word.toLowerCase();
+  const run = status.now?.running[0];
+  if (run !== undefined) {
+    const where = run.laneName !== '' ? ` in ${run.laneName}` : '';
+    return { badge, tone: state.tone, line: `${kindLabel(run.kind)}${where}`, since: run.since };
+  }
+  const research = status.now?.research ?? null;
+  if (research !== null)
+    return {
+      badge,
+      tone: state.tone,
+      line: `Reading for an open question: ${research.title}`,
+      since: null,
+    };
+  const job = status.now?.jobRunning ?? null;
+  if (job !== null)
+    return {
+      badge,
+      tone: state.tone,
+      line: `Running the ${job.replaceAll('_', ' ')} job`,
+      since: null,
+    };
+  const line =
+    state.word === 'Paused'
+      ? 'Her own initiative is paused'
+      : state.word === 'Quiet'
+        ? 'She is quiet: no message of her own goes'
+        : state.word === 'Thinking'
+          ? 'She is thinking'
+          : 'She is resting';
+  return { badge, tone: state.tone, line, since: null };
+}

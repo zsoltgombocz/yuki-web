@@ -16,9 +16,10 @@ const render = (el: ReactElement): string =>
 describe('the monitor pages', () => {
   it('render their sections before any data arrived', () => {
     const live = render(<LivePage />);
-    expect(live).toContain('Conversations');
-    expect(live).toContain('Timeline');
+    expect(live).toContain('Recent conversations');
+    expect(live).toContain('What just happened');
     expect(live).toContain('Needs you');
+    expect(live).toContain('Right now');
     const health = render(<HealthPage />);
     expect(health).toContain('Model errors');
     expect(health).toContain('href="/costs"');

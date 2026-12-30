@@ -12,28 +12,26 @@ import {
 import { modeSetBody, MONITOR_PATHS } from '../lib/monitor-actions';
 import type { LiveMessage } from '../lib/live';
 import type { Initiative } from '../lib/schemas';
-import { LaneChip } from './kit/chips';
 import { RelTime } from './kit/rel-time';
-import { StatusBadge } from './kit/status-badge';
 import { MonitorRequestStatus, nodeHref, useMonitorRequest } from './monitor-kit';
-import { Card } from './right-now';
 
 /*
- * The Live page's one-mind cards (contract 2.35.0): a tile per sense with its health, the
- * active conversations, what waits in her stimulus queue and her next wake, and the controls
- * that pause her own initiative or make her quiet (`mode_set`).
+ * The Live page's one-mind parts (contract 2.35.0): a row per sense with its health ("Where she
+ * is"), the active conversations, what she plans next (her stimulus queue and her next wake), and
+ * the controls that pause her own initiative or make her quiet (`mode_set`).
  */
 
-/** One sense as a tile. */
+/** One sense as a row of "Where she is": a dot, its name, and its state in words. */
 export function FrontTileView({ f, now }: { f: FrontItem; now: number }) {
   const st = frontState(f);
   return (
-    <div className="y-card min-w-0 p-3" aria-label={frontLabel(f)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-semibold">{frontLabel(f)}</span>
-        <StatusBadge tone={st.tone} label={st.label} />
+    <li className="y-row" data-tight="true" aria-label={frontLabel(f)}>
+      <div className="y-line">
+        <span className="y-state-dot" data-tone={st.tone} aria-hidden="true" />
+        <span className="font-medium">{frontLabel(f)}</span>
+        <span className="y-d">{st.label}</span>
       </div>
-      <div className="mt-2 text-[12px] text-muted">
+      <p className="y-d">
         {f.lastEventAt !== null ? (
           <>
             last event <RelTime iso={f.lastEventAt} now={now} />
@@ -42,9 +40,34 @@ export function FrontTileView({ f, now }: { f: FrontItem; now: number }) {
           'no event yet'
         )}
         {f.backlog !== null && f.backlog > 0 && ` · ${String(f.backlog)} waiting`}
-      </div>
-      {f.detail !== null && <div className="mt-1 text-[12px] text-warn-fg">{f.detail}</div>}
-    </div>
+      </p>
+      {f.detail !== null && <p className="text-[12px] text-warn-fg">{f.detail}</p>}
+    </li>
+  );
+}
+
+/** Her last messages in a conversation: theirs plain, hers in her voice colour. */
+export function MessageLines({
+  messages,
+  label,
+}: {
+  messages: readonly LiveMessage[];
+  label: string;
+}) {
+  if (messages.length === 0) return null;
+  return (
+    <ol className="mt-1 flex flex-col gap-1" aria-label={label}>
+      {messages.map((m) => (
+        <li key={m.key} className="text-[13px] break-words">
+          <span className="mr-1.5 text-[12px] font-semibold text-muted">
+            {m.from === 'her' ? 'her' : (m.who ?? 'them')}
+          </span>
+          <span className={`line-clamp-4 whitespace-pre-wrap ${m.from === 'her' ? 'y-said' : ''}`}>
+            {m.text}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -60,39 +83,47 @@ export function ServerConversationCard({
 }) {
   const names = c.people.map((p) => p.name ?? p.id);
   return (
-    <li className="rounded-lg border border-line p-3" aria-label={c.laneName}>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <LaneChip lane={c.lane} laneName={c.laneName} />
-        {names.length > 0 && <span className="text-muted">with {names.join(', ')}</span>}
-        <span className="y-chip">{c.kind}</span>
-        {c.lastMood !== null && <span className="y-chip">mood: {c.lastMood}</span>}
-        <span className="ml-auto text-muted">
-          {c.lastSpeaker === 'yuki' ? 'she answered ' : 'they wrote '}
-          <RelTime iso={c.lastMessageAt} now={now} />
+    <li className="y-row" data-tight="true" aria-label={c.laneName}>
+      <div className="y-rt">
+        <span className="y-t">
+          {c.laneName}
+          {names.length > 0 && (
+            <span className="font-normal text-muted"> with {names.join(', ')}</span>
+          )}
         </span>
+        {c.visibility.kind === 'private' ? (
+          <span className="y-badge" data-tone="warn" data-dot="false">
+            private
+          </span>
+        ) : (
+          <span className="y-d whitespace-nowrap">
+            {c.lastSpeaker === 'yuki' ? 'she answered ' : 'they wrote '}
+            <RelTime iso={c.lastMessageAt} now={now} />
+          </span>
+        )}
       </div>
-      <p className="mt-1 text-[12px] text-muted tabular-nums">
-        {c.messages24h} {c.messages24h === 1 ? 'message' : 'messages'} in the last day
+      <p className="y-d">
+        {c.kind}
+        {c.lastMood !== null && ` · mood: ${c.lastMood}`} · {c.messages24h}{' '}
+        {c.messages24h === 1 ? 'message' : 'messages'} in the last day
+        {c.visibility.kind === 'private' && (
+          <>
+            {' · '}
+            {c.lastSpeaker === 'yuki' ? 'she answered ' : 'they wrote '}
+            <RelTime iso={c.lastMessageAt} now={now} />
+          </>
+        )}
       </p>
-      {messages.length > 0 && (
-        <ol className="mt-2 flex flex-col gap-1.5" aria-label={`Messages in ${c.laneName}`}>
-          {messages.map((m) => (
-            <li
-              key={m.key}
-              className={`max-w-[90%] rounded-lg px-2.5 py-1.5 text-[13px] break-words ${m.from === 'her' ? 'self-end bg-brand-soft' : 'self-start bg-raised'}`}
-            >
-              <span className="mr-1.5 text-[11.5px] font-semibold text-muted">
-                {m.from === 'her' ? 'her' : (m.who ?? 'them')}
-              </span>
-              <span className="line-clamp-4 whitespace-pre-wrap">{m.text}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <MessageLines messages={messages} label={`Messages in ${c.laneName}`} />
       {c.lastRunId !== null && (
-        <div className="mt-2 flex justify-end">
-          <Link to={`/runs?run=${encodeURIComponent(c.lastRunId)}`} className="y-link text-[12px]">
-            Open the run →
+        <div className="y-acts">
+          <Link
+            to={`/runs?run=${encodeURIComponent(c.lastRunId)}`}
+            className="y-btn"
+            data-size="sm"
+            data-variant="ghost"
+          >
+            Open the run
           </Link>
         </div>
       )}
@@ -100,56 +131,71 @@ export function ServerConversationCard({
   );
 }
 
-/** The stimulus queue, what runs now and her next wake. */
+/**
+ * What she plans next: what runs now, her next wake and the stimuli waiting for her loop, as
+ * rows. She can change her mind; these are plans, not a schedule.
+ */
 export function StimuliCard({ data, now }: { data: MindStimuli; now: number }) {
   return (
-    <Card title="Next" sub="What waits for her loop">
+    <section className="y-sec" aria-label="What she plans next">
+      <h2 className="y-h2">What she plans next</h2>
       {!data.available ? (
-        <p className="text-[13px] text-muted">Her loop does not run in this process.</p>
+        <div className="y-card y-pad y-m">Her loop does not run in this process.</div>
       ) : (
-        <div className="flex flex-col gap-2 text-[13px]">
-          <p>
-            {data.running !== null ? (
-              <>
-                Working on <span className="y-chip">{data.running.kind.replaceAll('_', ' ')}</span>{' '}
-                for {spanWords(now - Date.parse(data.running.startedAt))}
-              </>
-            ) : (
-              <span className="text-muted">Nothing runs right now.</span>
+        <>
+          <ul className="y-card overflow-hidden">
+            {data.running !== null && (
+              <li className="y-row" data-tight="true">
+                <div className="y-rt">
+                  <span>Working on {data.running.kind.replaceAll('_', ' ')}</span>
+                  <span className="y-badge" data-tone="run">
+                    now
+                  </span>
+                </div>
+                <p className="y-d">for {spanWords(now - Date.parse(data.running.startedAt))}</p>
+              </li>
             )}
-          </p>
-          <p>
-            {data.nextWake !== null ? (
-              <>
-                Next wake {whenWords(data.nextWake.at, now)}:{' '}
-                <span className="text-muted">{data.nextWake.why}</span>
-              </>
-            ) : (
-              <span className="text-muted">No wake scheduled.</span>
-            )}
-          </p>
-          {data.pending.length === 0 ? (
-            <p className="text-muted">The queue is empty.</p>
-          ) : (
-            <ol className="flex flex-col gap-1" aria-label="Stimulus queue">
-              {data.pending.map((s) => (
-                <li key={s.key} className="flex flex-wrap items-baseline gap-2 text-[12.5px]">
-                  <span className="y-chip">{s.kind.replaceAll('_', ' ')}</span>
-                  <span className="text-muted">p{s.priority}</span>
-                  <span className="text-muted">{whenWords(s.dueAt, now)}</span>
-                  {s.summary !== null && <span className="break-words">{s.summary}</span>}
+            {data.pending.map((s) => (
+              <li key={s.key} className="y-row" data-tight="true">
+                <div className="y-rt">
+                  <span className="break-words">{s.summary ?? s.kind.replaceAll('_', ' ')}</span>
+                  <span className="y-d whitespace-nowrap">{whenWords(s.dueAt, now)}</span>
+                </div>
+                <p className="y-d">
+                  {s.kind.replaceAll('_', ' ')} · p{s.priority}
                   {s.nodeId !== null && (
-                    <Link to={nodeHref(s.nodeId)} title={s.nodeId} className="text-brand-fg">
-                      open its node
-                    </Link>
+                    <>
+                      {' · '}
+                      <Link to={nodeHref(s.nodeId)} title={s.nodeId} className="text-brand-fg">
+                        open its node
+                      </Link>
+                    </>
                   )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+                </p>
+              </li>
+            ))}
+            <li className="y-row" data-tight="true">
+              {data.nextWake !== null ? (
+                <>
+                  <div className="y-rt">
+                    <span>Next wake {whenWords(data.nextWake.at, now)}</span>
+                  </div>
+                  <p className="y-d break-words">{data.nextWake.why}</p>
+                </>
+              ) : (
+                <span className="y-m">No wake scheduled.</span>
+              )}
+            </li>
+          </ul>
+          <p className="y-d">
+            {data.pending.length === 0 && data.running === null
+              ? 'Nothing waits for her loop. '
+              : ''}
+            She can change her mind. These are plans, not a schedule.
+          </p>
+        </>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -249,9 +295,7 @@ export function ModeControls({
             Quiet 1 h
           </button>
         )}
-        <span className="text-[11.5px] text-muted">
-          Pausing stops her own initiative; replies still go.
-        </span>
+        <span className="y-d">Pausing stops her own initiative; replies still go.</span>
       </div>
       <MonitorRequestStatus req={req} />
     </div>

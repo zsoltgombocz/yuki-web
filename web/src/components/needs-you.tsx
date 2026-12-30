@@ -1,11 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { getJson } from '../lib/api';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { contentListQuery } from '../lib/content';
 import { attentionSchema, mind2Keys } from '../lib/mind2';
-import { needsYouItems, serverNeedsYouItems, type NeedsYouItem } from '../lib/needs-you';
+import {
+  needsYouBadge,
+  needsYouGroups,
+  needsYouItems,
+  serverNeedsYouItems,
+  toneWord,
+  type NeedsYouItem,
+} from '../lib/needs-you';
 import { AskActions, EndNodeButton } from './ask-actions';
 import { useStatus } from '../lib/persona-name';
 import {
@@ -15,8 +21,9 @@ import {
   usePromiseList,
   useReleaseList,
 } from '../lib/shell-data';
-import { IconAlert, IconClose, IconInfoDot, IconXCircle } from './icons';
-import { isTyping } from './kit/controls';
+import { IconCheck } from './icons';
+import { DetailDrawer } from './kit/drawer';
+import { EmptyCard } from './kit/states';
 
 /**
  * Everything that waits for the owner: the server's list (`GET /attention`, contract 2.35.0)
@@ -53,6 +60,42 @@ export function useNeedsYou(): NeedsYouItem[] {
 
 export { AskAnswerForm } from './ask-actions';
 
+/** One waiting item as a row: what it is, its badge, the quick moves, and the link to it. */
+function NeedsYouRow({
+  i,
+  onNavigate,
+}: {
+  i: NeedsYouItem;
+  onNavigate?: (() => void) | undefined;
+}) {
+  return (
+    <li className="y-row" aria-label={i.title}>
+      <div className="y-rt">
+        <Link to={i.to} onClick={onNavigate} className="y-t">
+          {i.title}
+        </Link>
+        <span className="y-badge" data-tone={i.tone === 'info' ? undefined : i.tone}>
+          {toneWord(i.tone)}
+        </span>
+      </div>
+      {i.detail !== '' && <p className="y-m break-words">{i.detail}</p>}
+      {i.askId !== undefined && <AskActions askId={i.askId} />}
+      {i.endNodeId !== undefined && <EndNodeButton nodeId={i.endNodeId} />}
+      <div className="y-acts">
+        <Link
+          to={i.to}
+          onClick={onNavigate}
+          className="y-btn"
+          data-size="sm"
+          data-variant={i.askId === undefined && i.endNodeId === undefined ? 'primary' : undefined}
+        >
+          {i.action}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
 /**
  * A list of attention items, each with its cause, the quick actions it allows (answer or drop a
  * question, end a stale promise) and a link that opens the item itself.
@@ -65,40 +108,50 @@ export function AttentionList({
   onNavigate?: () => void;
 }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="y-card overflow-hidden">
       {items.map((i) => (
-        <li key={i.key} className="y-attention" data-tone={i.tone}>
-          <span className="mt-0.5 shrink-0 text-[var(--c-fg)]">
-            {i.tone === 'bad' ? (
-              <IconXCircle className="size-4" />
-            ) : i.tone === 'warn' ? (
-              <IconAlert className="size-4" />
-            ) : (
-              <IconInfoDot className="size-4" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold">{i.title}</div>
-            {i.detail !== '' && (
-              <div className="mt-0.5 text-[12px] break-words text-muted">{i.detail}</div>
-            )}
-            {i.askId !== undefined && <AskActions askId={i.askId} />}
-            {i.endNodeId !== undefined && <EndNodeButton nodeId={i.endNodeId} />}
-          </div>
-          <Link
-            to={i.to}
-            onClick={onNavigate}
-            className="shrink-0 text-[12.5px] font-semibold whitespace-nowrap text-[var(--c-fg)] hover:underline"
-          >
-            {i.action} →
-          </Link>
-        </li>
+        <NeedsYouRow key={i.key} i={i} onNavigate={onNavigate} />
       ))}
     </ul>
   );
 }
 
-/** The "Needs you" drawer, over every page; Esc, the backdrop or a link closes it. */
+/**
+ * Everything that waits, by the page where it is decided (the worst page first), each page a
+ * section with its count and its items as rows.
+ */
+export function NeedsYouGroups({
+  items,
+  onNavigate,
+}: {
+  items: readonly NeedsYouItem[];
+  onNavigate?: () => void;
+}) {
+  return (
+    <>
+      {needsYouGroups(items).map((g) => (
+        <section key={g.page} className="y-sec" aria-label={g.label}>
+          <h3 className="y-h2">
+            {g.page === 'other' ? (
+              g.label
+            ) : (
+              <Link to={g.page} onClick={onNavigate} className="text-fg hover:text-brand-fg">
+                {g.label}
+              </Link>
+            )}
+            <span className="y-h2-n">{g.items.length}</span>
+          </h3>
+          <AttentionList items={g.items} {...(onNavigate !== undefined ? { onNavigate } : {})} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The "Needs you" drawer over every page, after the design: the count and "the most urgent
+ * first" in its head, then a section per page. Esc, the shade, Close or a link closes it.
+ */
 export function NeedsYouDrawer({
   items,
   onClose,
@@ -106,51 +159,39 @@ export function NeedsYouDrawer({
   items: readonly NeedsYouItem[];
   onClose: () => void;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    panel.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !isTyping(e.target)) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Needs you">
-      <button
-        type="button"
-        aria-label="Close"
-        tabIndex={-1}
-        className="absolute inset-0 bg-black/40"
-        onClick={onClose}
-      />
-      <div
-        ref={panel}
-        tabIndex={-1}
-        className="y-drawer absolute inset-y-2 right-2 flex w-[calc(100%-1rem)] max-w-[440px] flex-col outline-none"
-      >
-        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 className="y-card-title">Needs you</h2>
-          <button
-            type="button"
-            className="y-icon-btn"
-            data-size="sm"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <IconClose className="size-4" />
-          </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {items.length === 0 ? (
-            <p className="text-[13px] text-muted">Nothing needs you right now.</p>
-          ) : (
-            <AttentionList items={items} onNavigate={onClose} />
-          )}
+    <DetailDrawer overlay copyLink={false} label="Needs you" crumb="Needs you" onClose={onClose}>
+      <header className="y-dh pr-[64px] max-md:pr-[60px]">
+        <div>
+          <h2 className="y-h1 text-[18px]">Needs you</h2>
+          <div className="y-line">
+            {items.length === 0 ? (
+              <span className="y-badge" data-tone="ok">
+                all clear
+              </span>
+            ) : (
+              <>
+                <span
+                  className="y-badge"
+                  data-tone={needsYouBadge(items)?.tone === 'bad' ? 'bad' : 'warn'}
+                >
+                  {items.length} waiting
+                </span>
+                <span className="y-d">the most urgent first</span>
+              </>
+            )}
+          </div>
         </div>
+      </header>
+      <div className="y-db">
+        {items.length === 0 ? (
+          <EmptyCard title="All clear" icon={<IconCheck className="size-6" />}>
+            Nothing waits for you.
+          </EmptyCard>
+        ) : (
+          <NeedsYouGroups items={items} onNavigate={onClose} />
+        )}
       </div>
-    </div>
+    </DetailDrawer>
   );
 }

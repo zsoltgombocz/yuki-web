@@ -26,34 +26,38 @@ import { StatusBadge } from './kit/status-badge';
  * the runner's queue, and a small picture of her mind.
  */
 
-/** A titled card with an optional link to the page behind it. */
+/**
+ * A titled section with an optional link to the page behind it (on the heading's right), one line
+ * under the title, and its content in a card.
+ */
 export function Card({
   title,
   sub,
   action,
   children,
   className,
+  bare = false,
 }: {
   title: string;
   sub?: string;
   action?: { to: string; label: string };
   children: ReactNode;
   className?: string;
+  /** The content draws its own card (rows); otherwise it sits in a padded card. */
+  bare?: boolean;
 }) {
   return (
-    <section className={`y-card p-4 ${className ?? ''}`} aria-label={title}>
-      <header className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="y-card-title">{title}</h2>
-          {sub !== undefined && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
-        </div>
+    <section className={`y-sec ${className ?? ''}`} aria-label={title}>
+      <h2 className="y-h2">
+        {title}
         {action !== undefined && (
-          <Link to={action.to} className="y-link shrink-0 text-[12.5px]">
-            {action.label} →
+          <Link to={action.to} className="y-link ml-auto shrink-0 text-[13px] font-normal">
+            {action.label}
           </Link>
         )}
-      </header>
-      {children}
+      </h2>
+      {sub !== undefined && <p className="y-d -mt-1">{sub}</p>}
+      {bare ? children : <div className="y-card y-pad">{children}</div>}
     </section>
   );
 }
@@ -119,12 +123,32 @@ export function RightNow({
   lanes?: boolean;
   title?: string;
 }) {
+  return (
+    <Card title={title} action={{ to: '/activity', label: 'Open Activity' }}>
+      <RightNowDetails status={status} now={now} lanes={lanes} />
+    </Card>
+  );
+}
+
+/**
+ * The inside of {@link RightNow}: the daemon line, what runs, the runner's queue and the lanes
+ * (Live folds it under "Details" of her state).
+ */
+export function RightNowDetails({
+  status,
+  now,
+  lanes = true,
+}: {
+  status: Status;
+  now: number;
+  lanes?: boolean;
+}) {
   const busy = status.lanes.filter((l) => l.state !== 'idle');
   const rows = laneRows(status);
   const live = status.now;
   const showLast = live !== undefined;
   return (
-    <Card title={title} action={{ to: '/activity', label: 'Open Activity' }}>
+    <div>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <StatusBadge tone="ok" label="daemon running" />
         <span className="text-muted">up {formatUptime(status.uptimeSeconds)}</span>
@@ -240,7 +264,7 @@ export function RightNow({
           </table>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -269,7 +293,7 @@ export function MindPreview({ now }: { now: number }) {
   const today = thoughtsOnDay(thoughts.data?.items ?? [], now);
   return (
     <Card
-      title="Mind"
+      title="Her mind"
       {...(graph.data !== undefined
         ? {
             sub: `${formatInt(nodes.length)} nodes · ${today} ${today === 1 ? 'thought' : 'thoughts'} today`,
@@ -287,6 +311,7 @@ export function MindPreview({ now }: { now: number }) {
             to="/mind"
             aria-label="Open her mind"
             className="mind-stage block overflow-hidden rounded-lg"
+            title="Her mind keeps its dark stage in both themes"
           >
             <svg
               viewBox={`0 0 ${W} ${H}`}
@@ -319,11 +344,11 @@ export function MindPreview({ now }: { now: number }) {
             </svg>
           </Link>
           {latest !== undefined ? (
-            <div className="mt-3 rounded-lg border border-line bg-raised p-3">
-              <div className="text-[11.5px] text-muted">
-                Latest thought · {relativeTime(latest.ts, now)}
-              </div>
-              <p className="mt-1 line-clamp-3 text-[13px] italic break-words">“{latest.text}”</p>
+            <div className="y-voice mt-3">
+              <p className="line-clamp-3">{latest.text}</p>
+              <footer className="y-voice-foot">
+                <span>Latest thought · {relativeTime(latest.ts, now)}</span>
+              </footer>
             </div>
           ) : thoughts.isSuccess ? (
             <p className="mt-3 text-[12.5px] text-muted">No thoughts yet.</p>
