@@ -7,6 +7,10 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
+yuki-core contract `^2.35.0` (unchanged).
+
 yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is unchanged.
 
 ### Changed
@@ -738,7 +742,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.22.1...v0.23.0
