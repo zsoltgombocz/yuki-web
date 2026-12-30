@@ -7,12 +7,23 @@ import { isTyping } from './controls';
 /**
  * The detail drawer: a panel on the right of a list (420–560px) with "Open full page" and close.
  * Its content has its own URL (the page keeps the open id in the query), so back and forward work;
- * Esc closes it. On a narrow screen it slides over the list with a backdrop.
+ * Esc closes it (only the top one when two are open). On a narrow screen it slides over the list with a backdrop.
  *
  * With `overlay` it is always a full-height panel over a shade (620px, the whole width on a
  * phone): the content brings its own head (title and state) and may end in a sticky foot; the
  * drawer adds "Copy the link" and close at the top right.
  */
+/**
+ * The drawers open now, the last opened last. Esc closes only the top one (the Needs you drawer
+ * over a page's drawer closes first, the page's drawer stays).
+ */
+const openDrawers: symbol[] = [];
+
+/** Whether `me` is the drawer on top (the last one opened that is still open). */
+export function isTopDrawer(me: symbol): boolean {
+  return openDrawers[openDrawers.length - 1] === me;
+}
+
 export function DetailDrawer({
   label,
   fullPageHref,
@@ -44,13 +55,18 @@ export function DetailDrawer({
     closeRef.current = onClose;
   }, [onClose]);
   useEffect(() => {
+    const me = Symbol('drawer');
+    openDrawers.push(me);
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || isTyping(e.target) || e.defaultPrevented) return;
+      if (!isTopDrawer(me)) return;
       closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      const at = openDrawers.indexOf(me);
+      if (at >= 0) openDrawers.splice(at, 1);
     };
   }, []);
   // Move the keyboard focus into the drawer when it opens (or shows another item).

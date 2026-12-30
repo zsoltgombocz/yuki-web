@@ -361,3 +361,39 @@ describe('sparkline', () => {
     expect(sparkPoints([], 20, 10)).toBe('');
   });
 });
+
+describe('two drawers open at once', () => {
+  it('closes only the top one on Esc, then the one under it', () => {
+    const closePage = vi.fn();
+    const closeTop = vi.fn();
+    const render = (top: boolean): void => {
+      act(() => {
+        root.render(
+          <MemoryRouter>
+            <DetailDrawer overlay label="A person" onClose={closePage}>
+              <p>page drawer</p>
+            </DetailDrawer>
+            {top && (
+              <DetailDrawer overlay copyLink={false} label="Needs you" onClose={closeTop}>
+                <p>needs you</p>
+              </DetailDrawer>
+            )}
+          </MemoryRouter>,
+        );
+      });
+    };
+    const esc = (): void => {
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+    };
+    render(true);
+    esc();
+    expect(closeTop).toHaveBeenCalledTimes(1);
+    expect(closePage).not.toHaveBeenCalled();
+    render(false);
+    esc();
+    expect(closePage).toHaveBeenCalledTimes(1);
+    expect(closeTop).toHaveBeenCalledTimes(1);
+  });
+});

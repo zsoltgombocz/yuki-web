@@ -1451,3 +1451,224 @@ html.dark,
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------------------------------ */
+/* The design's third round: the pieces the settings, health and advanced pages share (cards   */
+/* in columns, number tiles, setting rows, a sticky save bar, code and log blocks, a diff, the  */
+/* dialog and the one-card screens of logging in and setting up).                              */
+/* ------------------------------------------------------------------------------------------ */
+
+@layer components {
+  /* Cards side by side: two (or three) columns, one on a phone. */
+  .y-cols {
+    @apply grid items-start gap-4 md:grid-cols-2;
+  }
+  .y-cols[data-n='3'] {
+    @apply lg:grid-cols-3;
+  }
+  /* A row of numbers: the value big, what it is under it. */
+  .y-tiles {
+    @apply grid grid-cols-2 gap-3 lg:grid-cols-4;
+  }
+  .y-tile {
+    @apply flex flex-col gap-0.5 px-4 py-3;
+  }
+  .y-tile > b {
+    @apply text-[21px] leading-[1.35] font-semibold tracking-[-0.01em] tabular-nums;
+  }
+  .y-tile > span {
+    @apply text-[12.5px] text-muted;
+  }
+  /* A labelled field (the label above its control) and a checkbox with its words. */
+  .y-lab {
+    @apply flex flex-col gap-1.5 text-[13px] font-medium;
+  }
+  .y-chk {
+    @apply inline-flex items-center gap-2 text-[13px] text-muted;
+  }
+  /* A choice with its explanation under it (a radio or a checkbox). */
+  .y-opt {
+    @apply grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-[9px];
+  }
+  .y-opt > input {
+    @apply mt-[3px];
+  }
+  .y-opt > .y-d,
+  .y-opt > .y-m {
+    @apply col-start-2;
+  }
+  /* A note with an icon in front ("The file holds no secrets"). */
+  .y-nt {
+    @apply flex items-start gap-2 text-[13px] text-muted;
+  }
+  .y-nt > svg {
+    @apply mt-0.5 size-3.5 shrink-0;
+  }
+  .y-err {
+    color: var(--y-bad-fg);
+  }
+  .y-lw {
+    color: var(--y-warn-fg);
+  }
+  /* Code, a YAML view or a raw answer. */
+  .y-code {
+    @apply overflow-x-auto rounded-lg border border-line px-3 py-2.5 font-mono text-[12.5px] leading-[1.7] break-words whitespace-pre-wrap;
+    background: var(--y-field);
+  }
+  /* Log lines: time, level, where, the message (the message on its own line on a phone). */
+  .y-log {
+    @apply font-mono text-[12.5px] leading-normal;
+  }
+  .y-log > div {
+    @apply grid grid-cols-[86px_56px_92px_minmax(0,1fr)] gap-3 px-4 py-[5px] hover:bg-hover max-md:grid-cols-[64px_48px_minmax(0,1fr)] max-md:gap-x-2 max-md:gap-y-0.5 max-md:px-3.5 max-md:py-[7px];
+  }
+  .y-log > div > :first-child,
+  .y-log > div > :nth-child(3) {
+    @apply text-subtle;
+  }
+  .y-log > div > :last-child {
+    @apply [overflow-wrap:anywhere] max-md:col-span-full;
+  }
+  .y-log > div > :nth-child(3) {
+    @apply max-md:text-right;
+  }
+  /* A diff: + and − lines on green and red. */
+  .y-diff {
+    @apply overflow-hidden rounded-lg border border-line text-[13.5px] leading-[1.6];
+  }
+  .y-diff > div {
+    @apply grid grid-cols-[18px_minmax(0,1fr)] gap-2 px-3 py-[5px] [overflow-wrap:anywhere] whitespace-pre-wrap;
+  }
+  .y-diff > [data-op='add'] {
+    background: var(--y-ok-bg);
+  }
+  .y-diff > [data-op='del'] {
+    background: var(--y-bad-bg);
+  }
+  .y-diff > [data-op='add'] > :first-child {
+    color: var(--y-ok-fg);
+  }
+  .y-diff > [data-op='del'] > :first-child {
+    color: var(--y-bad-fg);
+  }
+  .y-diff[data-mono='true'] {
+    @apply font-mono text-[12.5px];
+  }
+  /* A file's text with line numbers (the persona editor). */
+  .y-src {
+    @apply grid grid-cols-[36px_minmax(0,1fr)] py-3 pr-4 font-mono text-[13px] leading-[1.75] [overflow-wrap:anywhere] whitespace-pre-wrap;
+  }
+  .y-src > :nth-child(odd) {
+    @apply pr-3 text-right text-subtle select-none;
+  }
+  /* A setting: what it is on the left, its control on the right (stacked on a phone). */
+  .y-set {
+    @apply grid items-center gap-x-6 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_260px];
+  }
+  .y-set + .y-set {
+    @apply border-t border-line;
+  }
+  .y-set[data-changed='true'] {
+    @apply bg-brand-soft;
+  }
+  .y-set-ctl {
+    @apply flex items-center gap-2 md:justify-end;
+  }
+  .y-setkey {
+    @apply font-mono text-[12px] text-subtle;
+  }
+  /* The bar that stays at the bottom while something is unsaved. */
+  .y-stick {
+    @apply sticky bottom-0 z-[2] flex flex-wrap items-center gap-2.5 rounded-xl border border-line-strong bg-surface px-4 py-3 max-md:bottom-[68px];
+    box-shadow: var(--y-shadow-lg);
+  }
+  .y-stick > :first-child {
+    flex: 1 1 200px;
+  }
+  @media (width < 48rem) {
+    .y-stick .y-btn {
+      @apply h-11;
+    }
+    .y-stick .y-btn[data-variant='primary'] {
+      flex: 1 1 100%;
+    }
+  }
+  /* The editor: the files, the text, and what goes with it. */
+  .y-ed {
+    @apply grid min-h-[560px] lg:grid-cols-[220px_minmax(0,1fr)_260px];
+  }
+  .y-ed > * + * {
+    @apply border-t border-line lg:border-t-0 lg:border-l;
+  }
+  /* Steps in a row ("1 Password · 2 Authenticator · 3 Codes"). */
+  .y-steps {
+    @apply flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-subtle;
+  }
+  .y-steps b {
+    @apply font-semibold text-fg;
+  }
+  .y-steps [data-done='true'] {
+    color: var(--y-ok-fg);
+  }
+  /* A screen that is one card in the middle (log in, first setup). */
+  .y-solo {
+    @apply grid min-h-screen place-items-center px-3.5 py-8;
+  }
+  .y-solo > .y-card {
+    @apply flex w-[440px] max-w-full flex-col gap-[18px] p-7 max-md:p-5;
+  }
+  /* A dialog's card (the authenticator code before a change is saved). */
+  .y-dlg {
+    @apply flex flex-col gap-3.5 p-5;
+  }
+  /* Six boxes for an authenticator code. */
+  .y-code6 {
+    @apply grid grid-cols-6 gap-2 sm:grid-cols-[repeat(6,44px)];
+  }
+  .y-code6 > input {
+    @apply h-12 w-full p-0 text-center font-mono text-[20px] font-semibold;
+  }
+  .y-qr {
+    @apply size-[148px] rounded-lg bg-white p-2.5;
+  }
+  /* Recovery codes in two columns. */
+  .y-recov {
+    @apply grid grid-cols-2 gap-x-5 gap-y-1.5 rounded-lg border border-line px-4 py-3 font-mono text-[13.5px] leading-[1.7];
+    background: var(--y-field);
+  }
+  /* Steps of something that runs (an update): each a request line. */
+  .y-prog {
+    @apply flex flex-col gap-0.5;
+  }
+  /* A scene of a video: its number, what we see, what is said. */
+  .y-scene {
+    @apply grid gap-3.5 px-4 py-3.5 md:grid-cols-[76px_minmax(0,1fr)_minmax(0,1fr)] max-md:gap-2;
+  }
+  .y-scene + .y-scene {
+    @apply border-t border-line;
+  }
+  /* Rating buttons in a row (1 to 5). */
+  .y-rate {
+    @apply flex gap-1.5;
+  }
+  .y-rate > .y-btn {
+    @apply w-11 px-0 max-md:flex-1;
+  }
+  /* A chart's axis under it, and a colour key. */
+  .y-axis {
+    @apply flex justify-between text-[12px] text-subtle tabular-nums;
+  }
+  .y-key {
+    @apply inline-flex items-center gap-1.5 text-[12.5px] text-muted;
+  }
+  .y-flush {
+    @apply px-0;
+  }
+}
+
+@layer components {
+  /* A page: its head, then its sections one under the other. */
+  .y-page {
+    @apply flex max-w-[1360px] flex-col gap-7;
+  }
+}

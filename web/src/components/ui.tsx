@@ -68,7 +68,7 @@ export function Card({
   );
 }
 
-/** The page heading. */
+/** The page heading, after the design: the title, one line under it, the page's tools right. */
 export function PageHeader({
   title,
   description,
@@ -79,14 +79,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="y-head">
       <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
-        {description !== undefined && (
-          <p className="mt-0.5 text-[13px] text-muted">{description}</p>
-        )}
+        <h1 className="y-h1">{title}</h1>
+        {description !== undefined && <p className="y-sub">{description}</p>}
       </div>
-      {actions}
+      {actions !== undefined && <div className="y-tools">{actions}</div>}
     </div>
   );
 }
