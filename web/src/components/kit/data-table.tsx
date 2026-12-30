@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { errorMessage } from '../../lib/api';
 import { groupByDay } from '../../lib/time';
-import { IconChevron, IconRefresh, IconSparkle, IconXCircle } from '../icons';
+import { IconChevron, IconSparkle } from '../icons';
 
 /*
  * The data table: a sticky header, sortable columns, whole-row click with a hover state (Enter on
@@ -137,7 +137,7 @@ export function DataTable<T>({
 
   return (
     <div className="overflow-x-auto">
-      <table className="y-table" data-density={density}>
+      <table className="y-table" data-density={density} data-stack="true">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
@@ -178,9 +178,9 @@ export function DataTable<T>({
           {state.loading ? (
             [0, 1, 2, 3, 4].map((i) => (
               <tr key={`sk-${i}`} aria-hidden="true">
-                {columns.map((c) => (
+                {columns.map((c, ci) => (
                   <td key={c.key}>
-                    <div className="y-skeleton h-3.5 w-full max-w-32" />
+                    <span className="y-sk" data-w={String(((i + ci) % 3) + 1)} />
                   </td>
                 ))}
               </tr>
@@ -190,7 +190,7 @@ export function DataTable<T>({
               <td colSpan={columns.length}>
                 <TableMessage
                   icon="error"
-                  title="Couldn’t load this list"
+                  title="This list did not load"
                   text={errorMessage(state.error)}
                   {...(state.onRetry !== undefined ? { onRetry: state.onRetry } : {})}
                 />
@@ -256,6 +256,7 @@ export function DataTable<T>({
                       {columns.map((c) => (
                         <td
                           key={c.key}
+                          data-l={c.header}
                           className={`${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}
                         >
                           {c.cell(row)}
@@ -290,20 +291,14 @@ export function TableMessage({
   return (
     <div
       role={icon === 'error' ? 'alert' : undefined}
-      className="flex flex-col items-center gap-2 px-4 py-10 text-center"
+      className={`y-empty ${icon === 'error' ? 'items-start text-left' : ''}`}
     >
-      <span
-        className={`y-cat-icon size-10 rounded-xl`}
-        data-cat={icon === 'error' ? 'alert' : 'reply'}
-      >
-        {icon === 'error' ? <IconXCircle className="size-5" /> : <IconSparkle className="size-5" />}
-      </span>
-      <div className="text-[14px] font-semibold">{title}</div>
-      {text !== undefined && <p className="max-w-sm text-[13px] text-muted">{text}</p>}
+      {icon === 'empty' && <IconSparkle className="size-[26px] text-subtle" />}
+      <p className="y-t">{title}</p>
+      {text !== undefined && <p className="y-m">{text}</p>}
       {children}
       {onRetry !== undefined && (
-        <button type="button" className="y-btn mt-1" onClick={onRetry}>
-          <IconRefresh className="size-4" />
+        <button type="button" className="y-btn" data-variant="primary" onClick={onRetry}>
           Try again
         </button>
       )}
