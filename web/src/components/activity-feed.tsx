@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { activityBadge, categoryInfo, type ActivityIcon } from '../lib/activity-feed';
 import type { ActivityEntry } from '../lib/schemas';
-import { groupByDay } from '../lib/time';
+import { clockTime, exactTime, groupByDay } from '../lib/time';
 import {
   IconAlert,
   IconBackup,
@@ -16,7 +16,6 @@ import {
 } from './icons';
 import { LaneChip, RunChip } from './kit/chips';
 import { rowActivation } from './kit/data-table';
-import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
 
 const ICONS: Record<ActivityIcon, (p: IconProps) => ReactNode> = {
@@ -49,14 +48,13 @@ function isControl(target: EventTarget, item: Element): boolean {
 }
 
 /**
- * One activity entry: category icon, her sentence, chips for the lane and the run, a badge for a
- * refusal or failure, and the time. With a run and `onOpen`, the whole item opens it (click or
+ * One activity entry in a feed: the time, the category's icon, her sentence, chips for the lane
+ * and the run, and a badge for a refusal or failure. With a run and `onOpen`, the whole item opens it (click or
  * Enter). The entry's own `link` is never rendered (it points at whatever viewer the daemon is
  * configured with); the run link is built from the run id.
  */
 export function ActivityItem({
   entry,
-  now,
   laneNames,
   runHref,
   onOpen,
@@ -79,13 +77,14 @@ export function ActivityItem({
     if (how === 'newtab') window.open(runHref(runId), '_blank', 'noopener');
     else onOpen?.(runId);
   };
+  const I = ICONS[categoryInfo(entry.category).cat];
   return (
     <li
       tabIndex={clickable ? 0 : undefined}
       aria-label={clickable ? `${entry.text} (open the run)` : undefined}
       aria-current={selected === true ? 'true' : undefined}
       data-clickable={clickable ? 'true' : undefined}
-      className={`relative flex gap-3 rounded-lg px-3 py-2.5 outline-none ${clickable ? 'cursor-pointer hover:bg-hover focus-visible:bg-brand-soft' : ''} ${selected === true ? 'bg-selected shadow-[inset_3px_0_0_var(--y-accent)]' : ''}`}
+      className="y-fi y-fi-icon outline-none"
       onClick={
         clickable
           ? (e: MouseEvent<HTMLLIElement>) => {
@@ -118,17 +117,21 @@ export function ActivityItem({
           : undefined
       }
     >
-      <CategoryIcon category={entry.category} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-3">
-          <p className="line-clamp-2 min-w-0 flex-1 text-[13.5px] break-words" title={entry.text}>
+      <time dateTime={entry.time} title={exactTime(entry.time)}>
+        {clockTime(entry.time)}
+      </time>
+      <span className="y-fi-ic" title={categoryInfo(entry.category).label} aria-hidden="true">
+        <I className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex items-start gap-2.5">
+          <p className="line-clamp-2 min-w-0 flex-1 break-words" title={entry.text}>
             {entry.text}
           </p>
           {badge !== null && <StatusBadge tone={badge.tone} label={badge.label} />}
-          <RelTime iso={entry.time} now={now} className="shrink-0 pt-0.5 text-[12px] text-muted" />
         </div>
         {(laneName !== null || runId !== null) && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {laneName !== null && <LaneChip lane={entry.lane} laneName={laneName} />}
             {runId !== null && <RunChip runId={runId} to={runHref(runId)} />}
           </div>
@@ -138,7 +141,7 @@ export function ActivityItem({
   );
 }
 
-/** Activity entries, optionally under day separators. */
+/** Activity entries, each day a section with its feed in a card (or one card without days). */
 export function ActivityFeed({
   items,
   now,
@@ -160,11 +163,11 @@ export function ActivityFeed({
     ? groupByDay(items, (e) => e.time, now)
     : [{ day: '', label: '', items: [...items] }];
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-7">
       {groups.map((g) => (
-        <section key={g.day || 'all'} aria-label={g.label || 'Activity'}>
-          {g.label !== '' && <h3 className="y-day-label px-3 pt-2 pb-1">{g.label}</h3>}
-          <ol className="flex flex-col">
+        <section key={g.day || 'all'} aria-label={g.label || 'Activity'} className="y-sec">
+          {g.label !== '' && <h2 className="y-h2">{g.label}</h2>}
+          <ol className="y-card y-feed">
             {g.items.map((e) => (
               <ActivityItem
                 key={e.id}

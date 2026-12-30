@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { postJson } from '../lib/api';
+import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
   MEMORY_REVERT_PATH,
@@ -20,11 +20,9 @@ import { personaKeys } from '../lib/persona-queries';
 import { exactTime, relativeTime } from '../lib/time';
 import { useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
-import { IconHistory } from './icons';
 import { PersonChip, RunChip } from './kit/chips';
 import { StatusBadge } from './kit/status-badge';
 import { RequestStatusBanner, SendingBanner } from './request-status';
-import { ErrorState } from './ui';
 
 /*
  * One memory: its full text, who it is about and who may see it, then its history as a timeline
@@ -65,48 +63,41 @@ export function RevertControls({
   return (
     <div className="flex flex-col gap-2">
       {phase === 'idle' && !sameAsNow && (
-        <div>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            disabled={disabled}
-            onClick={onRevert}
-          >
+        <div className="y-acts">
+          <button type="button" className="y-btn" disabled={disabled} onClick={onRevert}>
             Revert to this version
           </button>
         </div>
       )}
-      {phase === 'idle' && sameAsNow && (
-        <p className="text-[12px] text-subtle">This is what the memory says now.</p>
-      )}
+      {phase === 'idle' && sameAsNow && <p className="y-d">This is what the memory says now.</p>}
       {phase === 'confirming' && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[12.5px]"
+          className="flex flex-col gap-2"
           role="group"
           aria-label={`Confirm reverting to rev ${String(rev)}`}
         >
-          <span className="min-w-0 flex-1">
+          <p className="y-m">
             Revert to rev {rev}? The current text stays in the history and can be restored.
-          </span>
-          <button
-            type="button"
-            className="y-btn"
-            data-variant="primary"
-            data-size="sm"
-            onClick={onConfirm}
-          >
-            Revert
-          </button>
-          <button type="button" className="y-btn" data-size="sm" onClick={onCancel}>
-            Cancel
-          </button>
+          </p>
+          <div className="y-acts">
+            <button type="button" className="y-btn" data-variant="primary" onClick={onConfirm}>
+              Revert
+            </button>
+            <button type="button" className="y-btn" data-variant="ghost" onClick={onCancel}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
       {phase === 'sending' && <SendingBanner />}
       {(phase === 'waiting' || phase === 'done' || phase === 'refused') &&
         (request !== undefined ? <RequestStatusBanner request={request} /> : <SendingBanner />)}
-      {error !== null && error !== undefined && <ErrorState error={error} />}
+      {error !== null && error !== undefined && (
+        <p className="y-request" data-tone="bad" role="alert">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span className="text-fg">{errorMessage(error)}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -167,16 +158,17 @@ function Revision({
     void qc.invalidateQueries({ queryKey: peopleKeys.all });
   }, [phase, qc]);
   return (
-    <li className="relative flex flex-col gap-2 border-l border-line pb-5 pl-5 last:pb-0">
-      <span
-        className="absolute top-1 -left-[5px] size-2.5 rounded-full border-2 border-surface bg-brand"
-        aria-hidden="true"
-      />
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="font-mono font-semibold">rev {step.rev}</span>
-        <span className="text-muted" title={exactTime(step.ts)}>
+    <li className="y-row">
+      <div className="y-rt">
+        <span className="y-t text-[13.5px]">
+          {step.reason !== null && step.reason.trim() !== '' ? step.reason : 'No reason given.'}
+        </span>
+        <span className="y-d shrink-0" title={exactTime(step.ts)}>
           {relativeTime(step.ts, now)}
         </span>
+      </div>
+      <div className="y-line text-[12.5px]">
+        <span className="font-mono text-muted">rev {step.rev}</span>
         {step.statusBefore !== '' && (
           <StatusBadge tone={memoryStatusTone(step.statusBefore)} label={step.statusBefore} />
         )}
@@ -184,11 +176,8 @@ function Revision({
           <RunChip runId={step.runId} to={`/runs?run=${encodeURIComponent(step.runId)}`} />
         )}
       </div>
-      <p className="text-[12.5px] text-muted">
-        {step.reason !== null && step.reason.trim() !== '' ? step.reason : 'No reason given.'}
-      </p>
       {step.before === step.after ? (
-        <p className="text-[12px] text-subtle">
+        <p className="y-d">
           Same text as {step.afterLabel === 'now' ? 'now' : step.afterLabel} (the title, status or
           label changed).
         </p>
@@ -223,7 +212,10 @@ function Revision({
   );
 }
 
-/** The memory drawer's body: the memory, then its revision history with diffs and revert. */
+/**
+ * The memory drawer's head and body: what she remembers now, then its revision history with diffs
+ * and revert, and the ids folded under Details.
+ */
 export function MemoryDetailView({ detail, now }: { detail: MemoryDetail; now: number }) {
   const m = detail.memory;
   const steps = revisionSteps(detail);
@@ -232,70 +224,82 @@ export function MemoryDetailView({ detail, now }: { detail: MemoryDetail; now: n
   const filedRequest = useAdminRequest(filed?.requestId ?? null);
   const busy =
     filed !== null && (filedRequest.data === undefined || isOpenRequest(filedRequest.data));
+  const title = m.title !== null && m.title.trim() !== '' ? m.title : null;
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="y-badge" data-tone="quiet">
-            {memoryKindLabel(m.kind)}
-          </span>
-          <StatusBadge tone={memoryStatusTone(m.status)} label={m.status} />
-          <span className="text-[12px] text-muted">{visibilityLabel(m.visibility)}</span>
-          {m.personId !== null && (
-            <PersonChip
-              id={m.personId}
-              name={m.personName ?? m.personId}
-              to={`/people?person=${encodeURIComponent(m.personId)}`}
-            />
+    <>
+      <header className="y-dh pr-[104px] max-md:pr-[100px]">
+        <div>
+          <h2 className="y-h1 text-[18px] break-words">
+            {title ?? `${memoryKindLabel(m.kind)} memory`}
+          </h2>
+          <div className="y-line">
+            <StatusBadge tone={memoryStatusTone(m.status)} label={m.status} />
+            <span className="y-d">
+              {memoryKindLabel(m.kind)} · {visibilityLabel(m.visibility)}
+            </span>
+            {m.personId !== null && (
+              <PersonChip
+                id={m.personId}
+                name={m.personName ?? m.personId}
+                to={`/people?person=${encodeURIComponent(m.personId)}`}
+              />
+            )}
+          </div>
+          {timing !== null && (
+            <p
+              className={`text-[12px] ${timing.state === 'running' ? 'font-medium text-brand-fg' : 'text-muted'}`}
+              title={exactTime(timing.endsAt)}
+            >
+              {timing.label}
+            </p>
           )}
         </div>
-        {m.title !== null && m.title.trim() !== '' && (
-          <h2 className="text-[17px] font-semibold tracking-tight break-words">{m.title}</h2>
-        )}
-        {m.section !== null && m.section.trim() !== '' && (
-          <p className="text-[12px] text-subtle">Section: {m.section}</p>
-        )}
-        {timing !== null && (
-          <p
-            className={`text-[12px] ${timing.state === 'running' ? 'font-medium text-brand-fg' : 'text-muted'}`}
-            title={exactTime(timing.endsAt)}
-          >
-            {timing.label}
-          </p>
-        )}
-        <p className="text-[12px] text-muted">
-          Updated <span title={exactTime(m.updatedAt)}>{relativeTime(m.updatedAt, now)}</span> ·
-          created <span title={exactTime(m.createdAt)}>{relativeTime(m.createdAt, now)}</span> ·{' '}
-          <span className="font-mono">{m.id}</span>
-        </p>
       </header>
-      <section aria-label="Content" className="rounded-xl border border-line bg-sunken px-4 py-3">
-        <p className="text-[13.5px] leading-relaxed break-words whitespace-pre-wrap">{m.content}</p>
-      </section>
-      <section aria-label="History" className="flex flex-col gap-3">
-        <h3 className="y-card-title flex items-center gap-2">
-          <IconHistory className="size-4 text-muted" />
-          History
-          <span className="font-normal text-muted tabular-nums">{steps.length}</span>
-        </h3>
-        {steps.length === 0 ? (
-          <p className="text-[12.5px] text-subtle">Never changed since it was written.</p>
-        ) : (
-          <ol className="flex flex-col">
-            {steps.map((s) => (
-              <Revision
-                key={s.rev}
-                memoryId={m.id}
-                step={s}
-                filed={filed}
-                busy={busy}
-                onFiled={setFiled}
-                now={now}
-              />
-            ))}
-          </ol>
-        )}
-      </section>
-    </div>
+      <div className="y-db">
+        <section aria-label="Content" className="y-sec">
+          <h2 className="y-h2">What she remembers now</h2>
+          <p className="y-voice">{m.content}</p>
+        </section>
+        <section aria-label="History" className="y-sec">
+          <h2 className="y-h2">
+            History <span className="y-h2-n">{steps.length}</span>
+          </h2>
+          {steps.length === 0 ? (
+            <p className="y-m">Never changed since it was written.</p>
+          ) : (
+            <ol className="y-card">
+              {steps.map((s) => (
+                <Revision
+                  key={s.rev}
+                  memoryId={m.id}
+                  step={s}
+                  filed={filed}
+                  busy={busy}
+                  onFiled={setFiled}
+                  now={now}
+                />
+              ))}
+            </ol>
+          )}
+        </section>
+        <details className="y-fold">
+          <summary>Details</summary>
+          <dl className="y-kv mt-3">
+            <dt>Memory id</dt>
+            <dd className="font-mono text-[12px]">{m.id}</dd>
+            {m.section !== null && m.section.trim() !== '' && (
+              <>
+                <dt>Section</dt>
+                <dd>{m.section}</dd>
+              </>
+            )}
+            <dt>Updated</dt>
+            <dd title={exactTime(m.updatedAt)}>{relativeTime(m.updatedAt, now)}</dd>
+            <dt>Created</dt>
+            <dd title={exactTime(m.createdAt)}>{relativeTime(m.createdAt, now)}</dd>
+          </dl>
+        </details>
+      </div>
+    </>
   );
 }

@@ -61,12 +61,8 @@ export interface RunStoryData {
 
 function Section({ id, title, children }: { id: RunSection; title?: string; children: ReactNode }) {
   return (
-    <section
-      data-section={id}
-      aria-label={title}
-      className="border-t border-line py-4 first:border-t-0 first:pt-0"
-    >
-      {title !== undefined && <h3 className="y-section-label mb-2.5">{title}</h3>}
+    <section data-section={id} aria-label={title} className="y-sec">
+      {title !== undefined && <h2 className="y-h2">{title}</h2>}
       {children}
     </section>
   );
@@ -77,7 +73,11 @@ function when(iso: string, now: number): string {
   return rel.endsWith('ago') || rel === 'just now' ? `${rel} · ${clockTime(iso)}` : rel;
 }
 
-/** The summary header: kind and outcome, the headline, the numbers, the lane and person. */
+/**
+ * The head: the headline, then the kind and outcome badges and one line of when, how long, how
+ * much and which model; the lane and the person; the error when it failed. In the drawer it is
+ * the drawer's head, on the page the page's head.
+ */
 function Summary({
   d,
   people,
@@ -91,67 +91,67 @@ function Summary({
 }) {
   const r = d.run;
   const k = kindInfo(r.kind);
-  return (
-    <Section id="summary">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="y-cat-icon size-7" data-cat="reply" aria-hidden="true">
+  const body = (
+    <div>
+      {variant === 'page' ? (
+        <h1 className="y-h1 break-words">{runHeadline(r, people)}</h1>
+      ) : (
+        <h2 className="y-h1 text-[18px] break-words">{runHeadline(r, people)}</h2>
+      )}
+      <div className="y-line">
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
           <KindIcon icon={k.icon} className="size-3.5" />
+          {k.label}
         </span>
-        <span className="text-[13px] font-medium">{k.label}</span>
         <StatusBadge word={r.outcome} />
         {r.fallback && <StatusBadge tone="warn" label="fallback model" />}
         {d.visibility.kind === 'private' && <StatusBadge tone="quiet" label="private" />}
+        <span className="y-d y-dots inline-flex flex-wrap items-center gap-x-2">
+          <time dateTime={r.startedAt} title={exactTime(r.startedAt)}>
+            {when(r.startedAt, now)}
+          </time>
+          <span className="tabular-nums">{formatDuration(r.latencyMs)}</span>
+          <Cost
+            usd={r.costUsd}
+            model={r.models.join(', ')}
+            inputTokens={r.inputTokens}
+            outputTokens={r.outputTokens}
+          />
+          {r.models.length > 0 && <span>{r.models.join(', ')}</span>}
+        </span>
       </div>
-      <h2
-        className={`mt-2 font-semibold tracking-tight ${variant === 'page' ? 'text-[22px]' : 'text-[19px]'}`}
-      >
-        {runHeadline(r, people)}
-      </h2>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted">
-        <time dateTime={r.startedAt} title={exactTime(r.startedAt)}>
-          {when(r.startedAt, now)}
-        </time>
-        <span aria-hidden="true">·</span>
-        <span className="tabular-nums">{formatDuration(r.latencyMs)}</span>
-        <span aria-hidden="true">·</span>
-        <Cost
-          usd={r.costUsd}
-          model={r.models.join(', ')}
-          inputTokens={r.inputTokens}
-          outputTokens={r.outputTokens}
-        />
-        {r.models.length > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{r.models.join(', ')}</span>
-          </>
-        )}
+      <div className="y-line">
         <LaneChip lane={r.lane} laneName={r.laneName} />
         {r.person !== null && (
           <PersonChip id={r.person} name={runPersonLabel(r.person, r, people)} />
         )}
       </div>
       {r.error !== null && (
-        <p className="mt-2 rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-[13px] text-bad-fg">
-          {r.error}
+        <p className="y-request" data-tone="bad" role="note">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span className="text-fg">{r.error}</span>
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <CopyButton text={r.runId} label="Copy id" />
-        <span className="font-mono text-[11.5px] text-subtle" title={r.runId}>
-          {r.runId}
-        </span>
+    </div>
+  );
+  return variant === 'drawer' ? (
+    <header data-section="summary" className="y-dh pr-[104px] max-md:pr-[100px]">
+      {body}
+    </header>
+  ) : (
+    <div data-section="summary" className="y-head [&>div]:flex [&>div]:flex-col [&>div]:gap-1.5">
+      {body}
+      <div className="y-tools">
         <Link
           to={`/logs?run_id=${encodeURIComponent(r.runId)}`}
-          className="y-btn ml-auto"
-          data-size="sm"
+          className="y-btn"
           data-variant="ghost"
         >
           <IconLogs className="size-3.5" />
           Logs
         </Link>
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -167,7 +167,7 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
   const filtered = filteredDraft(trace);
   if (d.messages.length === 0 && (draft === undefined || !undelivered)) {
     return (
-      <Section id="moment" title="The moment">
+      <Section id="moment" title="The conversation">
         <p className="text-[13px] text-muted">No messages in this run.</p>
       </Section>
     );
@@ -175,7 +175,7 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
   return (
     <Section
       id="moment"
-      title={d.messages.length === 0 ? 'What she would have said' : 'The moment'}
+      title={d.messages.length === 0 ? 'What she would have said' : 'The conversation'}
     >
       <ol className="flex flex-col gap-3">
         {d.messages.map((m, i) => {
@@ -253,10 +253,10 @@ function Moment({ data, people }: { data: RunStoryData; people: People }) {
 function Why({ data, people }: { data: RunStoryData; people: People }) {
   const w = whyItRan(data.detail.run, data.trace, people);
   return (
-    <Section id="why" title="Why it ran">
-      <p className="text-[13.5px] leading-relaxed">{w.text}</p>
+    <Section id="why" title="What woke her">
+      <p className="y-m">{w.text}</p>
       {w.chain.length > 0 && (
-        <ol className="mt-2.5 flex flex-col gap-1.5" aria-label="Decision chain">
+        <ol className="flex flex-col gap-1.5" aria-label="Decision chain">
           {w.chain.map((c, i) => (
             <li key={`${i}-${c}`} className="flex items-start gap-2 text-[13px]">
               <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-line text-[10.5px] text-muted">
@@ -267,9 +267,7 @@ function Why({ data, people }: { data: RunStoryData; people: People }) {
           ))}
         </ol>
       )}
-      {data.traceState === 'loading' && (
-        <p className="mt-1 text-[12px] text-subtle">Reading the trace…</p>
-      )}
+      {data.traceState === 'loading' && <p className="y-d">Reading the trace…</p>}
     </Section>
   );
 }
@@ -330,39 +328,41 @@ function StepDetails({ s }: { s: RunStep }) {
 function Steps({ data }: { data: RunStoryData }) {
   const steps = runSteps(data.detail, data.trace);
   return (
-    <Section id="steps" title="Steps">
+    <Section id="steps" title="What she did">
       {steps.length === 0 ? (
-        <p className="text-[13px] text-muted">No model or tool calls were recorded.</p>
+        <p className="y-m">No model or tool calls were recorded.</p>
       ) : (
-        <Timeline label="Steps">
-          {steps.map((s) => {
-            const details =
-              s.type === 'delivery' && s.text === null ? undefined : <StepDetails s={s} />;
-            return (
-              <TimelineItem
-                key={s.key}
-                icon={stepIcon(s)}
-                {...(s.tone === 'bad' ? { tone: 'bad' as const } : {})}
-                title={s.title}
-                subtitle={s.subtitle}
-                aside={
-                  <>
-                    <span className="w-14 text-right">
-                      {s.durationMs !== null ? formatDuration(s.durationMs) : '—'}
-                    </span>
-                    <span className="w-14 text-right">
-                      <Cost usd={s.costUsd} />
-                    </span>
-                    <StatusBadge tone={s.tone} label={s.status} />
-                  </>
-                }
-                {...(s.tone === 'bad' ? { defaultOpen: true } : {})}
-              >
-                {details}
-              </TimelineItem>
-            );
-          })}
-        </Timeline>
+        <div className="y-card y-pad">
+          <Timeline label="Steps">
+            {steps.map((s) => {
+              const details =
+                s.type === 'delivery' && s.text === null ? undefined : <StepDetails s={s} />;
+              return (
+                <TimelineItem
+                  key={s.key}
+                  icon={stepIcon(s)}
+                  {...(s.tone === 'bad' ? { tone: 'bad' as const } : {})}
+                  title={s.title}
+                  subtitle={s.subtitle}
+                  aside={
+                    <>
+                      <span className="w-14 text-right">
+                        {s.durationMs !== null ? formatDuration(s.durationMs) : '—'}
+                      </span>
+                      <span className="w-14 text-right">
+                        <Cost usd={s.costUsd} />
+                      </span>
+                      <StatusBadge tone={s.tone} label={s.status} />
+                    </>
+                  }
+                  {...(s.tone === 'bad' ? { defaultOpen: true } : {})}
+                >
+                  {details}
+                </TimelineItem>
+              );
+            })}
+          </Timeline>
+        </div>
       )}
     </Section>
   );
@@ -374,41 +374,30 @@ function Checks({ data }: { data: RunStoryData }) {
   return (
     <Section id="checks" title="Checks">
       {data.traceState === 'none' ? (
-        <p className="text-[13px] text-muted">
+        <p className="y-m">
           No trace for this run (traces off, or expired), so its checks are not known.
         </p>
       ) : data.traceState === 'loading' ? (
-        <p className="text-[13px] text-muted">Reading the trace…</p>
+        <p className="y-m">Reading the trace…</p>
       ) : data.traceState === 'error' ? (
-        <p className="text-[13px] text-muted">The trace could not be read.</p>
+        <p className="y-m">The trace could not be read.</p>
       ) : checks.length === 0 ? (
-        <p className="text-[13px] text-muted">No checks were recorded for this run.</p>
+        <p className="y-m">No checks were recorded for this run.</p>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {checks.map((c) => (
-              <StatusBadge
-                key={c.key}
-                tone={c.tone}
-                label={c.fired ? `${c.label} · fired` : c.label}
-              />
-            ))}
-          </div>
-          {fired.length === 0 ? (
-            <p className="mt-2 text-[12.5px] text-muted">Nothing fired.</p>
-          ) : (
-            <ul className="mt-2.5 flex flex-col gap-1.5">
-              {fired.map((c) => (
-                <li
-                  key={c.key}
-                  className={`rounded-lg border px-3 py-2 text-[12.5px] ${c.tone === 'bad' ? 'border-bad/30 bg-bad/10' : 'border-warn/30 bg-warn/10'}`}
-                >
-                  <span className="font-semibold">{c.label}:</span> {c.reason}
-                </li>
-              ))}
-            </ul>
+        <div className="y-card">
+          {checks.map((c) => (
+            <article key={c.key} className="y-row" data-tight="true">
+              <div className="y-rt">
+                <span className="y-t text-[13.5px] font-medium">{c.label}</span>
+                <StatusBadge tone={c.tone} label={c.fired ? 'fired' : 'passed'} />
+              </div>
+              {c.fired && <p className="y-m">{c.reason}</p>}
+            </article>
+          ))}
+          {fired.length === 0 && (
+            <p className="y-d border-t border-line px-4 py-2.5">Nothing fired.</p>
           )}
-        </>
+        </div>
       )}
     </Section>
   );
@@ -458,11 +447,21 @@ export function ContextLayers({ trace }: { trace: Trace }) {
 
 function Details({ data }: { data: RunStoryData }) {
   const { detail: d, trace } = data;
+  const r = d.run;
   const raw = jsonText(trace === undefined ? d : { detail: d, trace });
   const ctx = trace?.context;
   return (
     <Section id="details" title="Details">
-      <div>
+      <div className="y-card px-4 py-1">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line py-2.5">
+          <span className="text-[13px] text-muted">Run id</span>
+          <span className="min-w-0 font-mono text-[11.5px] break-all text-subtle" title={r.runId}>
+            {r.runId}
+          </span>
+          <span className="ml-auto">
+            <CopyButton text={r.runId} label="Copy id" />
+          </span>
+        </div>
         {trace !== undefined && (
           <Collapsible
             title="Context layers"
@@ -513,34 +512,62 @@ function Details({ data }: { data: RunStoryData }) {
           <RawBlock text={raw} />
         </Collapsible>
       </div>
-      {data.traceState === 'error' && (
-        <p className="mt-2 text-[12px] text-muted">The trace could not be read.</p>
-      )}
+      {data.traceState === 'error' && <p className="y-d">The trace could not be read.</p>}
     </Section>
   );
 }
 
-/** A run told in the designed order (summary, moment, why, steps, checks, details). */
+/**
+ * A run told in the designed order (summary, moment, why, steps, checks, details). In the drawer:
+ * its head and body (the drawer adds the foot). On the page: the head, the story on the left and
+ * the details with `side` (related, cost, ids) on the right.
+ */
 export function RunStory({
   data,
   people,
   now,
   variant,
+  side,
 }: {
   data: RunStoryData;
   people: People;
   now: number;
   variant: 'drawer' | 'page';
+  /** The page's side column under the details. */
+  side?: ReactNode;
 }) {
-  return (
-    <div className="flex flex-col">
-      <Summary d={data.detail} people={people} now={now} variant={variant} />
+  const story = (
+    <>
       <Moment data={data} people={people} />
       <Why data={data} people={people} />
       <Steps data={data} />
       <Checks data={data} />
-      <Details data={data} />
-      <RunExport runId={data.detail.run.runId} />
+    </>
+  );
+  if (variant === 'drawer')
+    return (
+      <>
+        <Summary d={data.detail} people={people} now={now} variant={variant} />
+        <div className="y-db">
+          {story}
+          <Details data={data} />
+          <RunExport runId={data.detail.run.runId} />
+        </div>
+      </>
+    );
+  return (
+    <div className="y-page">
+      <Summary d={data.detail} people={people} now={now} variant={variant} />
+      <div className="y-two">
+        <article className="y-col" aria-label="Run">
+          {story}
+        </article>
+        <div className="y-col">
+          <Details data={data} />
+          {side}
+          <RunExport runId={data.detail.run.runId} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -552,18 +579,18 @@ export function RunSide({ data, people }: { data: RunStoryData; people: People }
   const byModel = new Map<string, number>();
   for (const c of d.llmCalls) byModel.set(c.model, (byModel.get(c.model) ?? 0) + c.costUsd);
   return (
-    <div className="flex flex-col gap-4">
-      <section className="y-card p-4" aria-label="Related">
-        <h3 className="y-card-title mb-3">Related</h3>
-        <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2.5 text-[12.5px]">
-          <dt className="text-muted">Lane</dt>
-          <dd className="min-w-0 justify-self-end">
+    <>
+      <section className="y-sec" aria-label="Related">
+        <h2 className="y-h2">Related</h2>
+        <dl className="y-card y-pad y-kv items-center">
+          <dt>Lane</dt>
+          <dd>
             <LaneChip lane={r.lane} laneName={r.laneName} />
           </dd>
           {r.person !== null && (
             <>
-              <dt className="text-muted">Person</dt>
-              <dd className="min-w-0 justify-self-end">
+              <dt>Person</dt>
+              <dd>
                 <PersonChip
                   id={r.person}
                   name={runPersonLabel(r.person, r, people)}
@@ -572,46 +599,46 @@ export function RunSide({ data, people }: { data: RunStoryData; people: People }
               </dd>
             </>
           )}
-          <dt className="text-muted">Activity</dt>
-          <dd className="justify-self-end">
+          <dt>Activity</dt>
+          <dd>
             <Link className="y-link" to={`/activity?run_id=${encodeURIComponent(r.runId)}`}>
               {data.activity !== undefined ? `${data.activity.length} items →` : 'Open →'}
             </Link>
           </dd>
-          <dt className="text-muted">Logs</dt>
-          <dd className="justify-self-end">
+          <dt>Logs</dt>
+          <dd>
             <Link className="y-link" to={`/logs?run_id=${encodeURIComponent(r.runId)}`}>
               {data.logs !== undefined ? `${data.logs.length} lines →` : 'Open →'}
             </Link>
           </dd>
         </dl>
       </section>
-      <section className="y-card p-4" aria-label="Cost">
-        <h3 className="y-card-title mb-3">Cost</h3>
-        <dl className="grid grid-cols-[1fr_max-content] gap-x-4 gap-y-2 text-[12.5px]">
+      <section className="y-sec" aria-label="Cost">
+        <h2 className="y-h2">Cost</h2>
+        <dl className="y-card y-pad y-kv" data-num="true">
           {[...byModel].map(([model, usd]) => (
             <div key={model} className="contents">
-              <dt className="truncate text-muted" title={model}>
+              <dt className="truncate" title={model}>
                 {model}
               </dt>
-              <dd className="text-right">
+              <dd>
                 <Cost usd={usd} />
               </dd>
             </div>
           ))}
-          <dt className="font-medium">Total</dt>
-          <dd className="text-right font-medium">
+          <dt className="font-medium text-fg">Total</dt>
+          <dd className="font-medium">
             <Cost usd={r.costUsd} />
           </dd>
-          <dt className="text-muted">Tokens</dt>
-          <dd className="text-right tabular-nums">
+          <dt>Tokens</dt>
+          <dd>
             {formatInt(r.inputTokens)} in · {formatInt(r.outputTokens)} out
           </dd>
         </dl>
       </section>
-      <section className="y-card p-4" aria-label="Ids">
-        <h3 className="y-card-title mb-3">Ids</h3>
-        <ul className="flex flex-col gap-1 font-mono text-[11.5px] break-all text-muted">
+      <section className="y-sec" aria-label="Ids">
+        <h2 className="y-h2">Ids</h2>
+        <ul className="y-card y-pad flex flex-col gap-1 font-mono text-[11.5px] break-all text-muted">
           <li>run {r.runId}</li>
           {r.replyMessageId !== null && <li>message {r.replyMessageId}</li>}
           {r.replyPlatformMessageId !== null && (
@@ -620,6 +647,6 @@ export function RunSide({ data, people }: { data: RunStoryData; people: People }
           {data.trace !== undefined && <li>trace v{data.trace.schemaVersion}</li>}
         </ul>
       </section>
-    </div>
+    </>
   );
 }

@@ -1,4 +1,26 @@
 /* Page styles for this group of pages (merged into theme.css later). */
 
 @layer components {
+  /* A feed row with an icon between the time and the text (Activity). */
+  .y-fi.y-fi-icon {
+    @apply grid-cols-[64px_20px_minmax(0,1fr)] max-md:grid-cols-[50px_16px_minmax(0,1fr)];
+  }
+  .y-fi-ic {
+    @apply mt-0.5 text-subtle;
+  }
+  .y-fi[data-clickable='true'] {
+    @apply cursor-pointer hover:bg-hover focus-visible:bg-brand-soft;
+  }
+  .y-fi[aria-current='true'] {
+    @apply bg-selected;
+    box-shadow: inset 3px 0 0 var(--y-accent);
+  }
+  /* Tabs that switch a panel in place (role="tab"): the selected one is underlined. */
+  .y-tab[aria-selected='true'] {
+    @apply text-fg;
+    border-color: var(--y-accent);
+  }
+  .y-tab > i[data-tone='new'] {
+    @apply text-brand-fg;
+  }
 }

@@ -2,7 +2,9 @@ import { useLocation } from 'react-router';
 import { ActivityFeed, laneNameMap } from '../components/activity-feed';
 import { RunDrawer } from '../components/run-drawer';
 import { SearchBox, Select } from '../components/kit/controls';
-import { LoadOlder, TableMessage } from '../components/kit/data-table';
+import { LoadOlder } from '../components/kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { IconActivity, IconSearch } from '../components/icons';
 import { FilterBar } from '../components/kit/filter-bar';
 import { categoryInfo } from '../lib/activity-feed';
 import { withDrawer, useDrawer } from '../lib/drawer';
@@ -20,8 +22,8 @@ const KEYS = ['category', 'lane', 'person', 'run_id', 'q', 'from', 'to'] as cons
 const COUNT_KEYS = ['lane', 'person', 'run_id', 'q', 'from', 'to'] as const;
 
 /**
- * The activity log as a feed grouped by day: category chips, search, lane; an entry with a run
- * opens that run in the drawer (its own URL: `?run=`).
+ * The activity log as a feed, a section per day: category chips with counts, search, lane and
+ * person; an entry with a run opens that run in a drawer over the page (its own URL: `?run=`).
  */
 export function ActivityPage() {
   const { filters, setFilters } = useUrlFilters(KEYS);
@@ -37,7 +39,6 @@ export function ActivityPage() {
     activityEntrySchema,
     toApiParams(filters, KEYS),
   );
-  const open = drawer.openId !== null;
   const lanes = [
     { value: '', label: 'Any lane' },
     ...(status.data?.lanes ?? []).map((l) => ({ value: l.lane, label: laneLabel(l.laneName) })),
@@ -59,17 +60,32 @@ export function ActivityPage() {
         ? stats.data.total
         : (stats.data.byCategory[c] ?? 0);
 
+  const filtered = KEYS.some((k) => filters[k] !== '');
+
   return (
-    <div className={`grid gap-5 ${open ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,540px)]' : ''}`}>
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="y-page">
+      <div className="y-head">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Activity</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
+          <h1 className="y-h1">Activity</h1>
+          <p className="y-sub">
             Everything {name} did and decided, in plain words
             {list.items.length > 0 &&
               ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown`}
           </p>
         </div>
+        <div className="y-tools">
+          <SearchBox
+            label="Search activity"
+            placeholder="Search activity…"
+            value={filters.q}
+            className="w-64 max-md:w-full"
+            onChange={(q) => {
+              setFilters({ q });
+            }}
+          />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Category">
           {(['', ...ACTIVITY_CATEGORIES] as const).map((c) => (
             <button
@@ -80,29 +96,14 @@ export function ActivityPage() {
               onClick={() => {
                 setFilters({ category: c });
               }}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
-                filters.category === c
-                  ? 'border-brand/50 bg-brand-soft text-fg'
-                  : 'border-line bg-control text-muted hover:text-fg'
-              }`}
+              className="y-chipbtn"
             >
               {c === '' ? 'All' : categoryInfo(c).label}
-              {countOf(c) !== undefined && (
-                <span className="tabular-nums opacity-70">{formatInt(countOf(c) ?? 0)}</span>
-              )}
+              {countOf(c) !== undefined && <i>{formatInt(countOf(c) ?? 0)}</i>}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox
-            label="Search activity"
-            placeholder="Search activity…"
-            value={filters.q}
-            className="w-72"
-            onChange={(q) => {
-              setFilters({ q });
-            }}
-          />
           {laneKnown ? (
             <Select
               label="Lane"
@@ -134,55 +135,45 @@ export function ActivityPage() {
             }}
           />
         </div>
-        <div className="y-card overflow-hidden p-2">
-          {list.isPending ? (
-            <div className="flex flex-col gap-3 p-3" aria-label="Loading activity">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex gap-3">
-                  <div className="y-skeleton size-8" />
-                  <div className="flex flex-1 flex-col gap-2">
-                    <div className="y-skeleton h-3.5 w-2/3" />
-                    <div className="y-skeleton h-3 w-1/3" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : list.isError && list.items.length === 0 ? (
-            <TableMessage
-              icon="error"
-              title="Couldn’t load the activity"
-              text={list.error.message}
-              onRetry={() => void list.refetch()}
-            />
-          ) : list.items.length === 0 ? (
-            <TableMessage
-              icon="empty"
-              title="Nothing here yet"
-              text="Her replies, decisions, heartbeats and nightly work show up here. Try fewer filters."
-            />
-          ) : (
-            <>
-              <ActivityFeed
-                items={list.items}
-                now={now}
-                laneNames={laneNames}
-                runHref={(runId) => `/activity${withDrawer(location.search, 'run', runId)}`}
-                onOpen={(runId) => {
-                  drawer.open(runId);
-                }}
-                selectedRunId={drawer.openId}
-              />
-              <LoadOlder
-                hasMore={list.hasNextPage}
-                loading={list.isFetchingNextPage}
-                onLoad={() => void list.fetchNextPage()}
-                shown={list.items.length}
-                noun="entries"
-              />
-            </>
-          )}
-        </div>
       </div>
+      {list.isPending ? (
+        <section className="y-sec">
+          <h2 className="y-h2">Today</h2>
+          <SkeletonRows rows={6} lines={1} tight label="Loading the activity" />
+        </section>
+      ) : list.isError && list.items.length === 0 ? (
+        <LoadFailed what="The activity" error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.items.length === 0 ? (
+        filtered ? (
+          <EmptyCard title="Nothing matches" icon={<IconSearch className="size-6" />}>
+            Try fewer filters or another word.
+          </EmptyCard>
+        ) : (
+          <EmptyCard title="Nothing here yet" icon={<IconActivity className="size-6" />}>
+            Her replies, decisions, heartbeats and nightly work show up here.
+          </EmptyCard>
+        )
+      ) : (
+        <div className="flex flex-col gap-3">
+          <ActivityFeed
+            items={list.items}
+            now={now}
+            laneNames={laneNames}
+            runHref={(runId) => `/activity${withDrawer(location.search, 'run', runId)}`}
+            onOpen={(runId) => {
+              drawer.open(runId);
+            }}
+            selectedRunId={drawer.openId}
+          />
+          <LoadOlder
+            hasMore={list.hasNextPage}
+            loading={list.isFetchingNextPage}
+            onLoad={() => void list.fetchNextPage()}
+            shown={list.items.length}
+            noun="entries"
+          />
+        </div>
+      )}
       {drawer.openId !== null && (
         <RunDrawer runId={drawer.openId} people={people} now={now} onClose={drawer.close} />
       )}

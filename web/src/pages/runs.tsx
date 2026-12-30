@@ -20,7 +20,7 @@ import { useDrawer } from '../lib/drawer';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { formatDuration, formatInt, formatUsd } from '../lib/format';
 import { usePagedList } from '../lib/paged';
-import { useStatus } from '../lib/persona-name';
+import { usePersonaName, useStatus } from '../lib/persona-name';
 import {
   kindInfo,
   laneLabel,
@@ -63,7 +63,7 @@ const OPTIONAL_LABEL: Record<Optional, string> = {
   id: 'Run id',
   tokens: 'Tokens',
 };
-const DEFAULT_HIDDEN: Optional[] = ['id', 'tokens'];
+const DEFAULT_HIDDEN: Optional[] = ['model', 'tools', 'id', 'tokens'];
 
 function readPref<T>(key: string, parse: (v: string) => T | null, fallback: T): T {
   try {
@@ -174,67 +174,20 @@ function Outcome({ t }: { t: TurnSummary }) {
   return <StatusBadge word={t.outcome} />;
 }
 
-/** The columns of the full table and of the compact one beside an open drawer. */
-function useColumns(people: People, now: number, hidden: readonly Optional[], compact: boolean) {
-  const when: Column<TurnSummary> = {
-    key: 'when',
-    header: 'When',
-    cell: (t) => <RelTime iso={t.startedAt} now={now} className="whitespace-nowrap text-muted" />,
-    sortValue: (t) => t.startedAt,
-  };
-  if (compact)
-    return [
-      when,
-      {
-        key: 'run',
-        header: 'Run',
-        cell: (t: TurnSummary) => {
-          const s = runSummaryLines(t);
-          return (
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex min-w-0 items-center gap-2">
-                <KindCell kind={t.kind} />
-                {t.person !== null && (
-                  <PersonChip id={t.person} name={runPersonLabel(t.person, t, people)} />
-                )}
-              </span>
-              <span className={`truncate text-[12.5px] ${s.failed ? 'text-bad-fg' : 'text-muted'}`}>
-                {s.answered ?? s.asked ?? laneLabel(t.laneName)}
-              </span>
-            </div>
-          );
-        },
-        className: 'max-w-0 w-full',
-      },
-      { key: 'outcome', header: 'Outcome', cell: (t: TurnSummary) => <Outcome t={t} /> },
-      {
-        key: 'cost',
-        header: 'Cost',
-        align: 'right' as const,
-        cell: (t: TurnSummary) => (
-          <Cost
-            usd={t.costUsd}
-            model={t.models.join(', ')}
-            inputTokens={t.inputTokens}
-            outputTokens={t.outputTokens}
-          />
-        ),
-        sortValue: (t: TurnSummary) => t.costUsd,
-      },
-    ] satisfies Column<TurnSummary>[];
+/** The table's columns, in the design's order: what happened, kind, result, took, cost, when. */
+function useColumns(people: People, now: number, hidden: readonly Optional[]) {
   const all: (Column<TurnSummary> & { optional?: Optional })[] = [
-    when,
+    { key: 'summary', header: 'What happened', cell: (t) => <Summary t={t} /> },
+    { key: 'who', header: 'Who / where', cell: (t) => <Who t={t} people={people} /> },
     {
       key: 'kind',
       header: 'Kind',
       cell: (t) => <KindCell kind={t.kind} />,
       sortValue: (t) => t.kind,
     },
-    { key: 'who', header: 'Who / where', cell: (t) => <Who t={t} people={people} /> },
-    { key: 'summary', header: 'Summary', cell: (t) => <Summary t={t} /> },
     {
       key: 'outcome',
-      header: 'Outcome',
+      header: 'Result',
       cell: (t) => <Outcome t={t} />,
       sortValue: (t) => `${statusTone(t.outcome)}${t.outcome}`,
     },
@@ -254,7 +207,7 @@ function useColumns(people: People, now: number, hidden: readonly Optional[], co
     {
       key: 'latency',
       optional: 'latency',
-      header: 'Latency',
+      header: 'Took',
       align: 'right',
       cell: (t) => <span className="whitespace-nowrap">{formatDuration(t.latencyMs)}</span>,
       sortValue: (t) => t.latencyMs ?? -1,
@@ -295,6 +248,12 @@ function useColumns(people: People, now: number, hidden: readonly Optional[], co
         </span>
       ),
       sortValue: (t) => t.inputTokens + t.outputTokens,
+    },
+    {
+      key: 'when',
+      header: 'When',
+      cell: (t) => <RelTime iso={t.startedAt} now={now} className="whitespace-nowrap text-muted" />,
+      sortValue: (t) => t.startedAt,
     },
   ];
   return all.filter((c) => c.optional === undefined || !hidden.includes(c.optional));
@@ -359,8 +318,12 @@ function ColumnsMenu({
   );
 }
 
-/** Every run: whole rows open the run in the drawer; filters live in the URL. */
+/**
+ * Every run, told as a short story: kind chips and filters (in the URL) over a table whose whole
+ * rows open the run in a drawer over the page (`?run=`), with its full page one click further.
+ */
 export function RunsPage() {
+  const name = usePersonaName();
   const { filters, setFilters } = useUrlFilters(KEYS);
   const drawer = useDrawer('run');
   const people = usePeople();
@@ -381,15 +344,13 @@ export function RunsPage() {
       DEFAULT_HIDDEN,
     ),
   );
-  const compact = drawer.openId !== null;
-  const columns = useColumns(people, now, hidden, compact);
+  const columns = useColumns(people, now, hidden);
   const laneOptions = (status.data?.lanes ?? []).map((l) => ({
     value: l.lane,
     label: laneLabel(l.laneName),
   }));
   const fields: FilterField[] = [
-    { key: 'kind', label: 'Kind', options: KIND_OPTIONS },
-    { key: 'outcome', label: 'Outcome', options: OUTCOME_OPTIONS },
+    { key: 'outcome', label: 'Result', options: OUTCOME_OPTIONS },
     laneOptions.length > 0
       ? { key: 'lane', label: 'Lane', options: laneOptions }
       : { key: 'lane', label: 'Lane', placeholder: '#general, DM with Morgan…' },
@@ -397,70 +358,73 @@ export function RunsPage() {
   ];
   const failed = list.items.filter((t) => statusTone(t.outcome) === 'bad').length;
   const spent = list.items.reduce((s, t) => s + t.costUsd, 0);
+  const filtered = KEYS.some((k) => filters[k] !== '');
 
   return (
-    <div
-      className={`grid gap-5 ${compact ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,540px)]' : ''}`}
-    >
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-tight">Runs</h1>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {filters.kind === ''
-                ? 'Chat and proactive turns'
-                : `${kindInfo(filters.kind).label} runs`}
-              {stats.data !== undefined
-                ? ` · ${runsTotalLine(stats.data)}`
-                : list.items.length > 0 &&
-                  ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown · ${failed} failed · ${formatUsd(spent)}`}
-            </p>
-          </div>
-          {!compact && (
-            <div className="flex items-center gap-2">
-              <Segmented
-                label="Density"
-                value={density}
-                options={[
-                  { value: 'comfortable', label: 'Comfortable' },
-                  { value: 'dense', label: 'Dense' },
-                ]}
-                onChange={(v) => {
-                  setDensity(v);
-                  writePref(DENSITY_KEY, v);
-                }}
-              />
-              <ColumnsMenu
-                hidden={hidden}
-                onChange={(h) => {
-                  setHidden(h);
-                  writePref(COLUMNS_KEY, h.join(','));
-                }}
-              />
-            </div>
-          )}
+    <div className="y-page">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">Runs &amp; traces</h1>
+          <p className="y-sub">Every time {name} did something, told as a short story.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="y-tools">
           <SearchBox
-            label="Search runs"
-            placeholder="Search question or reply…"
+            label="Find a run"
+            placeholder="Find a run"
             value={filters.q}
-            className="w-72"
+            className="w-64 max-md:w-full"
             onChange={(q) => {
               setFilters({ q });
             }}
           />
-          <FilterBar
-            fields={fields}
-            values={filters}
-            onChange={(key, value) => {
-              setFilters({ [key]: value });
-            }}
-          />
-          <span className="ml-auto hidden text-[12px] text-subtle lg:inline">
-            Filters live in the URL
+          <span className="contents max-md:hidden">
+            <Segmented
+              label="Density"
+              value={density}
+              options={[
+                { value: 'comfortable', label: 'Comfortable' },
+                { value: 'dense', label: 'Dense' },
+              ]}
+              onChange={(v) => {
+                setDensity(v);
+                writePref(DENSITY_KEY, v);
+              }}
+            />
+            <ColumnsMenu
+              hidden={hidden}
+              onChange={(h) => {
+                setHidden(h);
+                writePref(COLUMNS_KEY, h.join(','));
+              }}
+            />
           </span>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kind">
+          {[{ value: '', label: 'Everything' }, ...KIND_OPTIONS].map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className="y-chipbtn"
+              aria-pressed={filters.kind === o.value}
+              onClick={() => {
+                setFilters({ kind: o.value });
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <FilterBar
+          fields={fields}
+          values={filters}
+          onChange={(key, value) => {
+            setFilters({ [key]: value });
+          }}
+        />
+      </div>
+      <section className="y-sec" aria-label="Runs">
         <div className="y-card overflow-hidden">
           <DataTable
             rows={list.items}
@@ -486,8 +450,12 @@ export function RunsPage() {
             empty={
               <TableMessage
                 icon="empty"
-                title="No runs match"
-                text="Runs show up here as soon as she talks or thinks. Try fewer filters or a wider date range."
+                title={filtered ? 'Nothing matches' : 'No runs yet'}
+                text={
+                  filtered
+                    ? 'Try fewer filters or another word.'
+                    : 'Runs show up here as soon as she talks or thinks.'
+                }
               />
             }
             caption="Runs"
@@ -500,7 +468,13 @@ export function RunsPage() {
             noun="runs"
           />
         </div>
-      </div>
+        <p className="y-m">
+          {stats.data !== undefined
+            ? runsTotalLine(stats.data)
+            : list.items.length > 0 &&
+              `${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown · ${failed} failed · ${formatUsd(spent)}`}
+        </p>
+      </section>
       {drawer.openId !== null && (
         <RunDrawer runId={drawer.openId} people={people} now={now} onClose={drawer.close} />
       )}

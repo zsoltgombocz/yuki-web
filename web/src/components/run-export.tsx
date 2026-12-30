@@ -19,9 +19,9 @@ export function RunExport({ runId }: { runId: string }) {
   }, [runId, conversation, trace, reset]);
   const opts = { trace, conversation };
   return (
-    <section className="mt-5 flex flex-col gap-3 border-t border-line pt-4" aria-label="Export">
+    <section className="y-sec" aria-label="Export">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="y-card-title">Export this run</h3>
+        <h2 className="y-h2">Export this run</h2>
         <button
           type="button"
           className="y-btn"
@@ -40,7 +40,7 @@ export function RunExport({ runId }: { runId: string }) {
         </button>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <div className="flex items-center gap-2">
+        <div className="y-chk">
           <input
             id={conversationId}
             type="checkbox"
@@ -56,7 +56,7 @@ export function RunExport({ runId }: { runId: string }) {
             Include the conversation
           </label>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="y-chk">
           <input
             id={traceId}
             type="checkbox"

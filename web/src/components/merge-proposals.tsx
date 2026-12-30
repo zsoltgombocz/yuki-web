@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { postJson } from '../lib/api';
+import { errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { isRouteUnsupported } from '../lib/core-support';
 import { memoryKeys, memoryKindLabel, visibilityLabel } from '../lib/memories';
@@ -26,12 +26,10 @@ import { peopleKeys } from '../lib/people';
 import { createdSchema, isOpenRequest } from '../lib/persona';
 import { personaKeys } from '../lib/persona-queries';
 import { adminRequestQuery, useAdminRequest } from './admin-requests';
-import { Segmented } from './kit/controls';
-import { TableMessage } from './kit/data-table';
 import { RelTime } from './kit/rel-time';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
 import { StatusBadge } from './kit/status-badge';
 import { RequestStatusBanner, SendingBanner } from './request-status';
-import { ErrorState } from './ui';
 
 /*
  * The Memory page's Merges tab: the weekly near-duplicate proposals, each with both memories side
@@ -76,15 +74,15 @@ function Side({
   onOpenMemory: (id: string) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-sunken px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-2 text-[12px]">
-        <span className="label">{label}</span>
+    <div className="y-card y-pad flex min-w-0 flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="y-d">{label}</span>
         {side !== null && (
           <>
             {side.status !== 'open' && <StatusBadge tone="quiet" label={side.status} />}
             <button
               type="button"
-              className="ml-auto font-mono text-[11.5px] text-brand-fg underline"
+              className="y-link ml-auto font-mono text-[11.5px]"
               title={`Open memory ${side.id}`}
               onClick={() => {
                 onOpenMemory(side.id);
@@ -96,9 +94,9 @@ function Side({
         )}
       </div>
       {side === null ? (
-        <p className="text-[12.5px] text-subtle">This memory is gone.</p>
+        <p className="y-d">This memory is gone.</p>
       ) : (
-        <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap">
+        <p className="text-[13.5px] leading-relaxed break-words whitespace-pre-wrap">
           {parts !== null ? <MarkedText parts={parts} /> : side.content}
         </p>
       )}
@@ -130,17 +128,26 @@ export function MergeCard({
   const open = m.status === 'open';
   const canMerge = open && m.target !== null && m.source !== null;
   return (
-    <li className="y-card flex flex-col gap-3 p-4" aria-label={`Merge proposal ${m.id}`}>
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+    <li className="y-row" aria-label={`Merge proposal ${m.id}`}>
+      <div className="y-rt">
+        <span className="y-t">
+          Two memories that say almost the same{' '}
+          <span className="font-normal text-muted tabular-nums">
+            · {similarityLabel(m.similarity)}
+          </span>
+        </span>
+        {open ? (
+          <StatusBadge tone="warn" label="waiting for you" />
+        ) : (
+          <StatusBadge tone={mergeStatusTone(m.status)} label={mergeStatusLabel(m.status)} />
+        )}
+      </div>
+      <div className="y-line y-d">
         <span className="y-badge" data-tone="quiet">
           {memoryKindLabel(m.kind)}
         </span>
-        <span className="font-medium tabular-nums">{similarityLabel(m.similarity)}</span>
-        <span className="text-muted">{visibilityLabel(m.visibility)}</span>
-        {!open && (
-          <StatusBadge tone={mergeStatusTone(m.status)} label={mergeStatusLabel(m.status)} />
-        )}
-        <span className="ml-auto text-muted">
+        <span>{visibilityLabel(m.visibility)}</span>
+        <span>
           {open || m.decidedAt === null ? (
             <>
               proposed <RelTime iso={m.createdAt} now={now} />
@@ -152,7 +159,7 @@ export function MergeCard({
           )}
         </span>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="y-cols">
         <Side label="Keep" side={m.target} parts={diff?.kept ?? null} onOpenMemory={onOpenMemory} />
         <Side
           label="Merge into it"
@@ -162,12 +169,12 @@ export function MergeCard({
         />
       </div>
       {open && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="y-acts">
           <button
             type="button"
             className="y-btn"
             data-variant="primary"
-            data-size="sm"
+            aria-busy={sending === 'merge_apply' ? 'true' : undefined}
             disabled={busy || sending !== null || !canMerge}
             onClick={() => {
               onDecide('merge_apply');
@@ -178,7 +185,7 @@ export function MergeCard({
           <button
             type="button"
             className="y-btn"
-            data-size="sm"
+            aria-busy={sending === 'merge_reject' ? 'true' : undefined}
             disabled={busy || sending !== null}
             onClick={() => {
               onDecide('merge_reject');
@@ -186,7 +193,7 @@ export function MergeCard({
           >
             {sending === 'merge_reject' ? 'Sending…' : 'Keep both'}
           </button>
-          <span className="text-[12px] text-subtle">
+          <span className="y-d basis-full">
             {busy
               ? 'Waiting for the server…'
               : 'Merging can be undone from the kept memory’s history; keeping both means the pair is not proposed again.'}
@@ -214,7 +221,11 @@ function FiledOutcome({ filed, onDismiss }: { filed: FiledMerge; onDismiss: () =
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         {request.isError ? (
-          <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+          <LoadFailed
+            what="The answer"
+            error={request.error}
+            onRetry={() => void request.refetch()}
+          />
         ) : request.data === undefined ? (
           <SendingBanner />
         ) : (
@@ -225,13 +236,7 @@ function FiledOutcome({ filed, onDismiss }: { filed: FiledMerge; onDismiss: () =
         )}
       </div>
       {(phase === 'done' || phase === 'refused') && (
-        <button
-          type="button"
-          className="y-btn"
-          data-size="sm"
-          data-variant="ghost"
-          onClick={onDismiss}
-        >
+        <button type="button" className="y-btn" data-variant="ghost" onClick={onDismiss}>
           Dismiss
         </button>
       )}
@@ -282,34 +287,48 @@ export function MergesPanel({
 
   if (list.isError && isRouteUnsupported(list.error))
     return (
-      <section className="y-card p-4">
-        <p className="text-[13px] text-muted">
-          Merge proposals need {MERGES_MIN_CORE}. Update yuki-core to review them here; until then
-          they stay open on the server.
-        </p>
-      </section>
+      <EmptyCard title="Merge proposals need a newer yuki-core">
+        Merge proposals need {MERGES_MIN_CORE}. Update yuki-core to review them here; until then
+        they stay open on the server.
+      </EmptyCard>
     );
 
   const items = list.data === undefined ? [] : filterMerges(list.data.items, filter);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented<MergeFilter>
-          label="Which proposals"
-          value={filter}
-          options={[
-            { value: 'open', label: 'Open' },
-            { value: 'decided', label: 'Decided' },
-          ]}
-          onChange={setFilter}
-        />
-        <p className="text-[12.5px] text-muted">
+        <div className="flex gap-1.5" role="group" aria-label="Which proposals">
+          {(
+            [
+              { value: 'open', label: 'Open' },
+              { value: 'decided', label: 'Decided' },
+            ] as const
+          ).map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className="y-chipbtn"
+              aria-pressed={filter === o.value}
+              onClick={() => {
+                setFilter(o.value);
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <p className="y-m">
           {filter === 'open'
             ? 'Memories the weekly pass found nearly the same. The marked words differ.'
             : 'Merged, kept both, or stale (a memory changed or went away before a decision).'}
         </p>
       </div>
-      {send.isError && <ErrorState error={send.error} />}
+      {send.isError && (
+        <p className="y-request" data-tone="bad" role="alert">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span className="text-fg">{errorMessage(send.error)}</span>
+        </p>
+      )}
       {filed.length > 0 && (
         <div className="flex flex-col gap-2" aria-label="Decisions sent">
           {filed.map((f) => (
@@ -324,23 +343,21 @@ export function MergesPanel({
         </div>
       )}
       {list.isPending ? (
-        <div className="y-skeleton h-40 w-full" aria-label="Loading the merge proposals" />
+        <SkeletonRows rows={2} lines={3} label="Loading the merge proposals" />
       ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        <LoadFailed
+          what="The merge proposals"
+          error={list.error}
+          onRetry={() => void list.refetch()}
+        />
       ) : items.length === 0 ? (
-        <div className="y-card">
-          <TableMessage
-            icon="empty"
-            title={filter === 'open' ? 'Nothing to review' : 'No decided proposals yet'}
-            text={
-              filter === 'open'
-                ? 'The weekly pass proposes merges when two memories say nearly the same.'
-                : 'Merged and declined proposals show up here.'
-            }
-          />
-        </div>
+        <EmptyCard title={filter === 'open' ? 'Nothing to review' : 'No decided proposals yet'}>
+          {filter === 'open'
+            ? 'The weekly pass proposes merges when two memories say nearly the same.'
+            : 'Merged and declined proposals show up here.'}
+        </EmptyCard>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="y-card">
           {items.map((m) => (
             <MergeCard
               key={m.id}

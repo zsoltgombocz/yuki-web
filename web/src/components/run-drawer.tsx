@@ -1,11 +1,16 @@
+import { Link } from 'react-router';
 import { ApiError } from '../lib/api';
-import { runPagePath, type People } from '../lib/runs';
+import { runHeadline, runPagePath, type People } from '../lib/runs';
 import { useRun } from '../lib/run-queries';
+import { IconLogs } from './icons';
 import { DetailDrawer } from './kit/drawer';
-import { TableMessage } from './kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
 import { RunStory } from './run-story';
 
-/** A run in the detail drawer, with "Open full page" (its own URL is the list's `?run=` query). */
+/**
+ * A run in a full-height drawer over the list (its own URL is the list's `?run=` query): the
+ * story, and in the sticky foot "Open the whole run" (its full page) and its log lines.
+ */
 export function RunDrawer({
   runId,
   people,
@@ -19,29 +24,24 @@ export function RunDrawer({
 }) {
   const { detail, trace, hasTrace } = useRun(runId, false);
   return (
-    <DetailDrawer label={`Run ${runId}`} fullPageHref={runPagePath(runId)} onClose={onClose}>
+    <DetailDrawer
+      overlay
+      label={`Run ${runId}`}
+      crumb={detail.data !== undefined ? runHeadline(detail.data.run, people) : undefined}
+      onClose={onClose}
+    >
       {detail.isPending ? (
-        <div className="flex flex-col gap-3" aria-label="Loading the run">
-          <div className="y-skeleton h-5 w-40" />
-          <div className="y-skeleton h-7 w-3/4" />
-          <div className="y-skeleton h-4 w-2/3" />
-          <div className="y-skeleton mt-4 h-24 w-full" />
+        <div className="y-db">
+          <SkeletonRows rows={4} label="Loading the run" />
         </div>
       ) : detail.isError ? (
-        detail.error instanceof ApiError && detail.error.status === 404 ? (
-          <TableMessage
-            icon="empty"
-            title="No run with this id"
-            text="It may have been pruned by retention."
-          />
-        ) : (
-          <TableMessage
-            icon="error"
-            title="Couldn’t load the run"
-            text={detail.error.message}
-            onRetry={() => void detail.refetch()}
-          />
-        )
+        <div className="y-db">
+          {detail.error instanceof ApiError && detail.error.status === 404 ? (
+            <EmptyCard title="No run with this id">It may have been pruned by retention.</EmptyCard>
+          ) : (
+            <LoadFailed what="The run" error={detail.error} onRetry={() => void detail.refetch()} />
+          )}
+        </div>
       ) : (
         <RunStory
           data={{
@@ -60,6 +60,15 @@ export function RunDrawer({
           variant="drawer"
         />
       )}
+      <footer className="y-df mt-auto" data-sticky="true">
+        <Link to={runPagePath(runId)} className="y-btn" data-variant="primary">
+          Open the whole run
+        </Link>
+        <Link to={`/logs?run_id=${encodeURIComponent(runId)}`} className="y-btn">
+          <IconLogs className="size-3.5" />
+          Logs
+        </Link>
+      </footer>
     </DetailDrawer>
   );
 }

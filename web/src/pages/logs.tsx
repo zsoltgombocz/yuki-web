@@ -1,11 +1,9 @@
-import { IconPause, IconPlay } from '../components/icons';
+import { IconLogs, IconPause, IconPlay } from '../components/icons';
 import { LoadMore } from '../components/infinite';
-import { Segmented } from '../components/kit/controls';
-import { TableMessage } from '../components/kit/data-table';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { FilterBar, type FilterField } from '../components/kit/filter-bar';
 import { StatusBadge } from '../components/kit/status-badge';
 import { LogList } from '../components/log-list';
-import { ErrorState } from '../components/ui';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { useLogTail, type TailStatus } from '../lib/log-tail';
 import { usePagedList } from '../lib/paged';
@@ -35,13 +33,23 @@ const STATUS_TONE: Record<TailStatus, 'ok' | 'warn' | 'quiet' | 'bad' | 'run'> =
 };
 
 const FIELDS: FilterField[] = [
-  { key: 'module', label: 'Module', placeholder: 'runner, orchestrator…' },
+  { key: 'module', label: 'Part', placeholder: 'runner, orchestrator…' },
   { key: 'lane', label: 'Lane', placeholder: '#general, DM with Morgan…' },
   { key: 'run_id', label: 'Run id' },
   { key: 'event_id', label: 'Event id' },
 ];
 
 type LevelFilter = '' | (typeof LOG_LEVELS)[number];
+
+const LEVEL_LABEL: Record<LevelFilter, string> = {
+  '': 'Every level',
+  trace: 'Trace',
+  debug: 'Debug',
+  info: 'Info',
+  warn: 'Warnings',
+  error: 'Errors',
+  fatal: 'Fatal',
+};
 
 function LiveTail({
   filters,
@@ -54,107 +62,122 @@ function LiveTail({
 }) {
   const tail = useLogTail(toApiParams(filters, STREAM_KEYS), !paused);
   return (
-    <section className="y-card overflow-hidden" aria-label="Live tail">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <h2 className="y-card-title">Live tail</h2>
+    <section className="y-sec" aria-label="Live tail">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="y-h2 mr-auto">
+          New lines <span className="y-h2-n">{tail.events.length}</span>
           <StatusBadge tone={STATUS_TONE[tail.status]} label={tail.status} />
-          <span className="text-[12px] text-muted tabular-nums">{tail.events.length} lines</span>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" className="y-btn" data-size="sm" onClick={tail.clear}>
-            Clear
-          </button>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            data-variant="primary"
-            onClick={() => {
-              onPause(!paused);
-            }}
-          >
-            {paused ? <IconPlay className="size-3.5" /> : <IconPause className="size-3.5" />}
-            {paused ? 'Resume' : 'Pause'}
-          </button>
-        </div>
-      </header>
-      {tail.error !== null && <p className="px-4 pt-2 text-xs text-warn-fg">{tail.error}</p>}
+        </h2>
+        <button type="button" className="y-btn" data-variant="ghost" onClick={tail.clear}>
+          Clear
+        </button>
+        <button
+          type="button"
+          className="y-btn"
+          onClick={() => {
+            onPause(!paused);
+          }}
+        >
+          {paused ? <IconPlay className="size-3.5" /> : <IconPause className="size-3.5" />}
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+      </div>
+      {tail.error !== null && <p className="y-d y-lw">{tail.error}</p>}
       {tail.events.length === 0 ? (
-        <TableMessage icon="empty" title={paused ? 'Paused' : 'Waiting for log lines…'} />
+        <EmptyCard title={paused ? 'Paused' : 'Waiting for log lines…'}>
+          {paused
+            ? 'Resume to see new lines as they come.'
+            : 'New lines show up here as they come.'}
+        </EmptyCard>
       ) : (
-        <LogList items={tail.events} />
+        <div className="y-card overflow-hidden">
+          <LogList items={tail.events} />
+        </div>
       )}
     </section>
   );
 }
 
-function History({ filters }: { filters: Record<string, string> }) {
+function History({ filters, filtered }: { filters: Record<string, string>; filtered: boolean }) {
   const list = usePagedList('/api/v1/logs', logEventSchema, toApiParams(filters, FILTER_KEYS));
   return (
-    <section className="y-card overflow-hidden" aria-label="Log history">
+    <section className="y-sec" aria-label="Log history">
       {list.isPending ? (
-        <div className="y-skeleton m-4 h-40" aria-label="Loading the logs" />
+        <SkeletonRows rows={8} lines={1} tight label="Loading the logs" />
       ) : list.isError ? (
-        <div className="p-4">
-          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        </div>
+        <LoadFailed what="The logs" error={list.error} onRetry={() => void list.refetch()} />
       ) : list.items.length === 0 ? (
-        <TableMessage icon="empty" title="No log lines match these filters" />
+        <EmptyCard title="No lines match" icon={<IconLogs className="size-6" />}>
+          {filtered
+            ? 'Remove a filter or pick a longer date range.'
+            : 'The daemon has not written anything to the log store yet.'}
+        </EmptyCard>
       ) : (
-        <>
+        <div className="y-card overflow-hidden">
           <LogList items={list.items} />
           <LoadMore
             hasMore={list.hasNextPage}
             loading={list.isFetchingNextPage}
             onLoad={() => void list.fetchNextPage()}
           />
-        </>
+        </div>
       )}
     </section>
   );
 }
 
-/** The log store: filtered history, or a live tail with pause and resume. */
+/**
+ * The log store: what the system writes about itself, filtered by level and part, as history or
+ * following new lines (with pause and resume).
+ */
 export function LogsPage() {
   const { filters, setFilters } = useUrlFilters(KEYS);
   const live = filters.live === '1';
   const level: LevelFilter = (LOG_LEVELS as readonly string[]).includes(filters.level)
     ? (filters.level as LevelFilter)
     : '';
+  const filtered = FILTER_KEYS.some((k) => filters[k] !== '');
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="y-page">
+      <div className="y-head">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Logs</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            Structured log events from the daemon, already redacted by yuki-core
+          <h1 className="y-h1">Logs</h1>
+          <p className="y-sub">
+            What the system writes about itself, already redacted by yuki-core. For when something
+            is broken.
           </p>
         </div>
-        <Segmented<'' | '1'>
-          label="Mode"
-          value={live ? '1' : ''}
-          options={[
-            { value: '', label: 'History' },
-            { value: '1', label: 'Live tail' },
-          ]}
-          onChange={(v) => {
-            setFilters({ live: v, paused: '' });
-          }}
-        />
+        <div className="y-tools">
+          <label className="y-chk">
+            <input
+              type="checkbox"
+              role="switch"
+              className="y-switch"
+              checked={live}
+              onChange={(e) => {
+                setFilters({ live: e.target.checked ? '1' : '', paused: '' });
+              }}
+            />
+            Follow new lines
+          </label>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented<LevelFilter>
-          label="Minimum level"
-          value={level}
-          options={[
-            { value: '', label: 'Default' },
-            ...LOG_LEVELS.filter((l) => l !== 'fatal').map((l) => ({ value: l, label: l })),
-          ]}
-          onChange={(v) => {
-            setFilters({ level: v });
-          }}
-        />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Minimum level">
+          {(['', ...LOG_LEVELS.filter((l) => l !== 'fatal')] as LevelFilter[]).map((l) => (
+            <button
+              key={l || 'all'}
+              type="button"
+              className="y-chipbtn"
+              aria-pressed={level === l}
+              onClick={() => {
+                setFilters({ level: l });
+              }}
+            >
+              {LEVEL_LABEL[l]}
+            </button>
+          ))}
+        </div>
         <FilterBar
           fields={FIELDS}
           values={filters}
@@ -172,7 +195,7 @@ export function LogsPage() {
           }}
         />
       ) : (
-        <History filters={filters} />
+        <History filters={filters} filtered={filtered} />
       )}
     </div>
   );

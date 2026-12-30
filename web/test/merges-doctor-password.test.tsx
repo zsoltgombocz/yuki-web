@@ -226,6 +226,17 @@ describe('merge proposals', () => {
     expect(html).toContain('>likes</mark>');
   });
 
+  it('the Memories tab asks to review open merges, and says nothing without them', () => {
+    const qc = client();
+    qc.setQueryData(mergeKeys.list('open'), { items: [proposal(), proposal({ id: 'mp_02' })] });
+    const html = renderStatic(<MemoryPage />, qc, '/memory');
+    expect(html).toContain('2 pairs of memories may be the same thing');
+    expect(html).toContain('Review them');
+    const none = client();
+    none.setQueryData(mergeKeys.list('open'), { items: [] });
+    expect(renderStatic(<MemoryPage />, none, '/memory')).not.toContain('Review them');
+  });
+
   it('an older core without the route gets a short note', () => {
     const qc = client();
     const q = qc.getQueryCache().build(qc, { queryKey: [...mergeKeys.list('open')] });
@@ -294,8 +305,12 @@ describe('doctor', () => {
 
   it('shows the checks grouped, passed collapsed, every detail as text', () => {
     const html = renderStatic(<DoctorChecks checks={request().result?.checks ?? []} />);
-    expect(html.indexOf('Failed · 1')).toBeLessThan(html.indexOf('Warnings · 1'));
-    expect(html.indexOf('Warnings · 1')).toBeLessThan(html.indexOf('Passed · 1'));
+    // What to fix first (the problem, then the warning), then what passed.
+    expect(html).toContain('Fix this <span class="y-h2-n">2</span>');
+    expect(html.indexOf('>problem<')).toBeLessThan(html.indexOf('>warning<'));
+    expect(html.indexOf('>warning<')).toBeLessThan(
+      html.indexOf('Passed <span class="y-h2-n">1</span>'),
+    );
     expect(html).toContain('last backup 3 days ago');
     expect(html).not.toContain('<img');
     expect(html).toMatch(/<details class="[^"]*">/);
@@ -313,7 +328,7 @@ describe('doctor', () => {
   it('shows the checks in the request details too', () => {
     const html = renderStatic(<RequestOutcome request={request()} />);
     expect(html).toContain('Checks done ✓');
-    expect(html).toContain('Failed · 1');
+    expect(html).toContain('Fix this');
   });
 
   it('is a page of the navigation (Advanced › System)', () => {

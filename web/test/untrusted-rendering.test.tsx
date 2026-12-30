@@ -147,6 +147,7 @@ const ALLOWED_ELEMENTS = new Set([
   'ellipse',
   'g',
   'dt',
+  'h1',
   'h2',
   'h3',
   'h4',
