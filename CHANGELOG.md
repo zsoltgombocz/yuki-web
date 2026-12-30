@@ -7,6 +7,17 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is unchanged.
+
+### Changed
+
+- **The revised admin design**: buttons have a pressed and a sending state, and the last step of something that cannot be undone is a filled red button (**Reject for good**); chips and fields show hover; a part of a page that loads shows grey bars, one that did not load says what and why with **Try again**, and an empty one says what it means. While a drawer shows one item, the breadcrumb ends with its name. On a phone the bottom bar is **Live, Mind, Content and More** (People moves into More, first with Health).
+- **Content**: rejecting an item asks in one line, “She drops this for good and cannot bring it back”, with **Reject for good** or **Keep it**. Loading and failure follow the new states.
+- **Live** reads top to bottom: **Needs you** (one row per page with what waits there, the worst page first), **Right now** (her letter, her state and what she does, her last thought in her voice colour, the daemon details folded), **What just happened** (a feed with times), **Recent conversations**, and beside them **Today's budget** with her inner life's share, **What she plans next**, **Where she is**, her initiative and a picture of her mind.
+- **Needs you** opens as a full-height drawer with a section per page and the same moves (Answer, Not needed, the link to each item).
+- **Mind**: one head with tabs that count what waits on each. **Now** shows what waits in her mind, what is on her mind with how much it itches, her latest thoughts, and the State folded under **How she sees it**. **Commitments** is one list in the order you decide instead of a board: needs your decision, she is working on it, waiting on someone, finished but not delivered, delivered this week, what goes on with people, Closed. **Curiosities & results**: Needs you, Open questions, What research found, Parked, Closed. **Capabilities**: what needs your decision, a table of what she can do that opens each capability in a drawer (`?cap=`), what she has not used yet, and other gaps. **Decisions** reads by day in short sentences (what she chose, her thought, why she woke, why the code said no), with the code's detail folded and each step in a drawer (`?step=`); the filter is **Every decision** / **Only refused**.
+- A node of her mind opens in a full-height drawer over the page, with its history and its moves in a sticky foot. On Explore the node's drawer keeps the graph's dark stage in both themes.
+
 ## [0.25.0] - 2026-12-30
 
 yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is now 2.41.0.

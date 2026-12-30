@@ -150,8 +150,9 @@ available update, and a folded section shows a dot when one of its pages has one
 ends with her state (resting, thinking, quiet or paused) and today's cost against the daily
 budget, which lead to Live, and the account menu: Account, the theme and **Log out**.
 
-**Needs you** in the top bar opens a drawer with everything that waits for you, worst first, each
-with a link that opens that item itself (a question, commitment or capability opens on its Mind
+**Needs you** in the top bar opens a full-height drawer with everything that waits for you, in a
+section per page (the page with the worst item first, its count beside it), each item with a link
+that opens that item itself (a question, commitment or capability opens on its Mind
 page with its drawer: `/mind/curiosities?node=<id>`, and so on). With contract 2.35.0 the list
 comes from the core (`GET /attention`): her asks to you (**Answer** opens a box right in the
 drawer; **Not needed** drops the question after one short confirm, and when it holds up a promise
@@ -165,8 +166,10 @@ heartbeats unbalanced). ⌘K (Ctrl+K) opens a palette to go to a page, search th
 activity log, or search everything (people, runs, messages, memories, promises and her mind,
 grouped; the arrow keys move through every hit and Enter opens it); "All results" opens the
 Search page. `/` focuses a page's search box. The console is dark first. On a phone a bottom bar
-holds Live, Mind, People, Content and More (every other page, as cards); Needs you stays in the
-top bar.
+holds Live, Mind, Content and More (every other page, People and Health first, as cards); Needs
+you stays in the top bar. While a drawer shows one item, the breadcrumb ends with its name. A part
+of a page that is loading shows grey bars; one that did not load says what, why, and **Try
+again**; an empty one says what it means and what to do.
 
 Every action that needs your authenticator (persona apply, rollback and clean start, update,
 config apply and rollback, voicelab run) looks the same: a clear button, a step-up dialog with the 6-digit code in six boxes
@@ -176,13 +179,13 @@ backup and doctor requests, which need no code, show the same status line.
 
 | Page             | What it shows                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Live             | Status strip with today's spend, fronts (lanes), conversations of the last 30 min, doing now and next, timeline  |
+| Live             | Needs you by page; right now with her last thought; what just happened; conversations; budget, plans, senses     |
 | Health           | Today's spend vs the cap, 7 / 30 day spend, model error rates, tiles for backup, update, failed jobs, doctor     |
 | Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
 | Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
 | Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
 | Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Her mind as a live graph; stream of consciousness; replay; node details with undo; list; habits; timeline        |
+| Mind             | Now, Commitments, Curiosities & results, Capabilities, Decisions and Explore (the live graph, list, replay)      |
 | Content          | Her posts, threads and replies for X: waiting for you, ready to post, out there; versions, checks, approve, post |
 | Productions      | Her video productions (opened from a video item on Content); new video; script, sources, fact check; approve     |
 | Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
@@ -229,7 +232,14 @@ the daily chart can also stack the spend **by origin** (chat, inner life, upkeep
 model, `?by=origin`), and a tile shows **today's inner life against its cap** with a meter (amber
 over 80 %, red at the cap). An older core sends neither, and both stay hidden.
 
-Live's **Doing now and next** also shows the scheduler (unified or hourly heartbeat) and, with
+Live reads top to bottom: **Needs you** (one row per page with what waits there, the worst page
+first), **Right now** (her letter, her state and what she does, her last thought in her voice; the
+daemon line, what runs and the runner's queue folded under Details), **What just happened** (a feed
+with times), **Recent conversations**, and beside them **Today's budget** (with her inner life's
+share), **What she plans next** (what runs, her stimulus queue and her next wake), **Where she is**
+(each sense with its state), **Her initiative** (pause, quiet) and a small picture of her mind.
+
+Live's **Right now** details also show the scheduler (unified or hourly heartbeat) and, with
 contract 2.25.0, the runner's queue: the running background job first, then the waiting ones by
 priority, each with its kind in words (outreach decision, promise step, habit, research,
 discovery, project step, production), its class (deadline, project, inner life), how long ago it
@@ -500,20 +510,27 @@ and the run and activity searches, and the rest shows what it showed before.
 
 ## Mind
 
-With contract 2.35.0 Mind has six tabs: **Now** (`/mind`: the State block as she was given it per
-lane and person, with each item's section and rank score and what was left out, read as you, the
-public or one person, beside her focus by activation), **Commitments** (a board from open to
-delivered with plain-word due times and stale flags, and people's situations), **Curiosities &
-results** (grounded or not, parked, needs you, results with their audience), **Capabilities**
-(ok and failed uses, the last error code, introductions, gaps; grant, decline or defer),
-**Decisions** (the steps of her loop: stimulus, thought, actions accepted or refused with the
-reason, cost) and **Explore** (`/mind/explore`, the page described below). Moves on nodes are
+With contract 2.35.0 Mind has six tabs, each with a count of what waits there: **Now** (`/mind`:
+what waits for you in her mind, what is on her mind by activation with how much it itches, her
+latest thoughts in her voice, and folded under **How she sees it** the State block as she was
+given it per lane and person, with each item's section and rank score and what was left out, read
+as you, the public or one person), **Commitments** (one list in the order you decide: needs your
+decision, she is working on it, waiting on someone, finished but not delivered, delivered this
+week; then what goes on with people; then Closed), **Curiosities & results** (Needs you, Open
+questions, What research found with who it is for, Parked, Closed), **Capabilities** (what needs
+your decision with Grant, Decline or Later; a table of what she can do with ok and failed uses and
+the last problem, each opening in a drawer with its purpose, introduction and tools; what she has
+not used yet; other gaps), **Decisions** (her loop's steps by day in short sentences: what she
+chose, her thought, why she woke and why the code said no; what the code made of each action is
+folded under the row, and a step opens in a drawer at `?step=<id>`; **Only refused** narrows the
+list) and **Explore** (`/mind/explore`, the page described below). Moves on nodes are
 `mind_transition` requests filed for root, like every admin request.
 
-A node's title opens it in a drawer beside its list (`?node=<id>`, so the link can be shared and
-the back button closes it): what it is, the moves its status allows (a question of hers: Answer
-and Not needed), what it holds up or waits for, and under **Details** its id, created time,
-changes and runs, with a link into the graph for every change and Undo. Curiosities & results
+A node's title opens it in a full-height drawer over its list (`?node=<id>`, so the link can be
+shared and the back button closes it): what it is in her words, what it holds up or waits for, its
+history, the moves its status allows in a sticky foot (a question of hers: Answer and Not needed in
+the body), and under **Details** its id, created time and runs, with a link into the graph for
+every change and Undo. Curiosities & results
 also lists her open questions to you under Needs you. Commitments and Curiosities & results have
 a search and a status filter; each group shows what changed in the last week (and anything stale
 or waiting for you), the rest behind **Show N older**, and closed items are folded at the end.
