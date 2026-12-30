@@ -8,7 +8,7 @@ import {
 } from '../components/content-board';
 import { ContentPanel } from '../components/content-item';
 import { DetailDrawer } from '../components/kit/drawer';
-import { ErrorState } from '../components/ui';
+import { LoadFailed, SkeletonRows } from '../components/kit/states';
 import { contentListQuery, NO_CONTENT_FILTERS, type ContentFilters } from '../lib/content';
 import { isRouteUnsupported } from '../lib/core-support';
 import { useDrawer } from '../lib/drawer';
@@ -53,9 +53,14 @@ export function ContentPage() {
       {unsupported ? (
         <ContentNeedsNewerCore />
       ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        <LoadFailed what="The posts" error={list.error} onRetry={() => void list.refetch()} />
       ) : list.isPending ? (
-        <div className="y-skeleton h-48 w-full" aria-label="Loading the content" />
+        <section className="y-sec">
+          <h2 className="y-h2">Needs you</h2>
+          <SkeletonRows rows={3} label="Loading the content" />
+          <h2 className="y-h2 mt-4">In the works</h2>
+          <SkeletonRows rows={2} lines={1} tight label="Loading what she is writing" />
+        </section>
       ) : (
         <ContentBoard
           list={list.data}

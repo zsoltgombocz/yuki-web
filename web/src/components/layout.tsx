@@ -19,6 +19,7 @@ import {
   type NavIcon,
   type NavItem,
 } from '../lib/nav';
+import { CrumbProvider, useCrumbTail } from '../lib/crumb';
 import { usePersonaDirty } from '../lib/persona-draft';
 import { PersonaNameProvider, usePersonaName, useStatus } from '../lib/persona-name';
 import {
@@ -645,8 +646,8 @@ export function NeedsYouPill({
 }
 
 /**
- * The phone's bottom bar: Live, Mind, People and Content one tap away, and More for the full
- * menu. Shown below the medium breakpoint, where the sidebar is hidden.
+ * The phone's bottom bar: Live, Mind and Content one tap away, and More for the full menu
+ * (People and Health are its first cards). Shown below the medium breakpoint, where the sidebar is hidden.
  */
 function PhoneTabBar({ onMore, moreOpen }: { onMore: () => void; moreOpen: boolean }) {
   const location = useLocation();
@@ -656,7 +657,7 @@ function PhoneTabBar({ onMore, moreOpen }: { onMore: () => void; moreOpen: boole
       aria-label="Main, phone"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-4">
         {PHONE_TABS.map((t) => {
           const Icon = ICONS[t.icon];
           return (
@@ -787,6 +788,11 @@ function PhoneMenu({ marks, onClose }: { marks: PageMarks; onClose: () => void }
   );
 }
 
+/** Whether a breadcrumb part is an id (`01MA9QX4…`) rather than a name, to set it in mono. */
+function isIdLike(label: string): boolean {
+  return /\d/.test(label) && !/\s/.test(label);
+}
+
 function TopBar({
   onPalette,
   onNeedsYou,
@@ -797,14 +803,27 @@ function TopBar({
   needsYou: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
 }) {
   const location = useLocation();
-  const crumbs = breadcrumb(location.pathname);
+  const tail = useCrumbTail();
+  const page = breadcrumb(location.pathname);
+  // While a drawer shows one item, the page links back (closing it) and the item ends the line.
+  const crumbs: { label: string; to?: string; item?: boolean }[] =
+    tail === null
+      ? page
+      : [
+          ...page.slice(0, -1),
+          ...page.slice(-1).map((c) => ({ label: c.label, to: location.pathname })),
+          { label: tail, item: true },
+        ];
   const tools = topBarTools(location.pathname);
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas px-6 max-md:h-[54px] max-md:px-3.5">
       <nav aria-label="Breadcrumb" className="mr-auto min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
           {crumbs.map((c, i) => (
-            <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
+            <li
+              key={`${c.label}-${i}`}
+              className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 && crumbs.length > 2 ? 'max-md:hidden' : ''}`}
+            >
               {i > 0 && <span className="text-muted">/</span>}
               {c.to !== undefined ? (
                 <Link to={c.to} className="whitespace-nowrap text-muted hover:text-fg">
@@ -812,7 +831,7 @@ function TopBar({
                 </Link>
               ) : (
                 <span
-                  className={`truncate font-semibold ${i > 0 ? 'font-mono text-[12.5px]' : ''}`}
+                  className={`truncate font-semibold ${i > 0 && c.item !== true && isIdLike(c.label) ? 'font-mono text-[12.5px]' : ''}`}
                   aria-current="page"
                 >
                   {c.label}
@@ -952,7 +971,9 @@ function Shell() {
 export function Layout() {
   return (
     <PersonaNameProvider>
-      <Shell />
+      <CrumbProvider>
+        <Shell />
+      </CrumbProvider>
     </PersonaNameProvider>
   );
 }

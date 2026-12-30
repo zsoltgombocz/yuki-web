@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useNameCrumb } from '../../lib/crumb';
 import { IconCheck, IconClose, IconCopy, IconExternal } from '../icons';
 import { isTyping } from './controls';
 
@@ -16,6 +17,8 @@ export function DetailDrawer({
   label,
   fullPageHref,
   overlay = false,
+  crumb,
+  copyLink = true,
   onClose,
   children,
 }: {
@@ -24,11 +27,16 @@ export function DetailDrawer({
   fullPageHref?: string;
   /** A panel over the page (and a shade) instead of a column beside the list. */
   overlay?: boolean;
+  /** The item's name for the breadcrumb while the drawer is open (the content may name it too). */
+  crumb?: string;
+  /** Offer "Copy the link" (only where the drawer has an address of its own). */
+  copyLink?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
+  useNameCrumb(crumb);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
@@ -66,7 +74,7 @@ export function DetailDrawer({
           data-overlay="true"
         >
           <div className="absolute top-3.5 right-4 z-[2] flex items-center gap-1 max-md:top-2 max-md:right-2">
-            <CopyLinkButton />
+            {copyLink && <CopyLinkButton />}
             <button
               type="button"
               className="y-icon-btn max-md:size-11"

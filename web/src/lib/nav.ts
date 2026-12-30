@@ -216,7 +216,6 @@ export function topBarTools(pathname: string): { search: boolean; dates: boolean
 export const PHONE_TABS: readonly NavItem[] = [
   { to: '/', label: 'Live', icon: 'live' },
   { to: '/mind', label: 'Mind', icon: 'mind' },
-  { to: '/people', label: 'People', icon: 'people' },
   { to: '/content', label: 'Content', icon: 'content' },
 ];
 
@@ -246,17 +245,30 @@ const COUNTED_ON: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The navigation page an item is decided on, from its link (`/mind/curiosities?node=x` → `/mind`,
+ * `/costs` → `/health`), or null when it is decided outside the navigation.
+ */
+export function pageOf(to: string): string | null {
+  const path = to.split(/[?#]/)[0] ?? '';
+  const first = firstSegment(path);
+  const page = COUNTED_ON[first] ?? first;
+  return navPages().some((p) => p.to === page) ? page : null;
+}
+
+/** A navigation page's label (`/mind` → `Mind`), or null for a path outside the navigation. */
+export function pageLabel(page: string): string | null {
+  return navPages().find((p) => p.to === page)?.label ?? null;
+}
+
+/**
  * How many waiting items each navigation page has, from where each item is decided (its link).
  * A page with nothing waiting is left out, so its counter is hidden.
  */
 export function navCounts(items: readonly { to: string }[]): Record<string, number> {
-  const pages = new Set(navPages().map((p) => p.to));
   const out: Record<string, number> = {};
   for (const i of items) {
-    const path = i.to.split(/[?#]/)[0] ?? '';
-    const first = firstSegment(path);
-    const page = COUNTED_ON[first] ?? first;
-    if (!pages.has(page)) continue;
+    const page = pageOf(i.to);
+    if (page === null) continue;
     out[page] = (out[page] ?? 0) + 1;
   }
   return out;

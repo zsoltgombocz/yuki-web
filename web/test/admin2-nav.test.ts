@@ -133,8 +133,8 @@ describe('redirects', () => {
 
 describe('the phone bar', () => {
   it('has Live, Mind, People and Content as links (More is a button)', () => {
-    expect(PHONE_TABS.map((t) => t.label)).toEqual(['Live', 'Mind', 'People', 'Content']);
-    expect(phoneTab('/people/p1')).toBe('/people');
+    expect(PHONE_TABS.map((t) => t.label)).toEqual(['Live', 'Mind', 'Content']);
+    expect(phoneTab('/people/p1')).toBe('more');
     expect(phoneTab('/')).toBe('/');
     expect(phoneTab('/mind')).toBe('/mind');
     expect(phoneTab('/productions/x')).toBe('/content');

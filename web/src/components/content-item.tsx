@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { postJson } from '../lib/api';
+import { useNameCrumb } from '../lib/crumb';
 import { useAuth } from '../lib/auth';
 import {
   activeApproval,
@@ -1229,15 +1230,28 @@ export function ContentActions({
       )}
       {(mode === 'reject' || mode === 'withdraw') && can(mode) && (
         <div
-          className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px] ${mode === 'reject' ? 'border-bad/40 bg-bad/10' : 'border-line'}`}
+          className="y-acts"
           role="group"
           aria-label={mode === 'reject' ? 'Confirm rejecting' : 'Confirm withdrawing'}
         >
-          <span className="min-w-0 flex-1">
+          <span className="y-m">
             {mode === 'reject'
-              ? 'Reject this item? It ends here and she will not work on it again.'
+              ? 'She drops this for good and cannot bring it back.'
               : 'Withdraw your approval? The item waits for your review again.'}
           </span>
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            data-variant={mode === 'reject' ? 'danger-fill' : 'primary'}
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={() => {
+              decide(mode);
+            }}
+          >
+            {mode === 'reject' ? 'Reject for good' : 'Withdraw'}
+          </button>
           <button
             type="button"
             className="y-btn"
@@ -1247,19 +1261,7 @@ export function ContentActions({
               setMode('none');
             }}
           >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="y-btn"
-            data-size="sm"
-            data-variant={mode === 'reject' ? 'danger' : 'primary'}
-            disabled={busy}
-            onClick={() => {
-              decide(mode);
-            }}
-          >
-            {mode === 'reject' ? 'Reject item' : 'Withdraw'}
+            {mode === 'reject' ? 'Keep it' : 'Cancel'}
           </button>
         </div>
       )}
@@ -1386,6 +1388,7 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
   // A picked version that is gone (or none picked) shows the current one.
   const displayed = detail.versions.find((v) => v.n === picked) ?? current;
   const follow = isFollow(item);
+  useNameCrumb(item.title === '' ? undefined : item.title);
   return (
     <article className="flex min-h-full flex-col" aria-label={`Content ${item.title}`}>
       <header className="y-dh pr-[104px] max-md:pr-[100px]">
