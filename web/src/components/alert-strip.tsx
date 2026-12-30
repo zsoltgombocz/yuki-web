@@ -23,17 +23,17 @@ export function AlertStrip({ items }: { items: readonly AttentionItem[] }) {
       ) : (
         <IconAlert className="size-4 shrink-0 text-warn-fg" />
       )}
-      <span className="min-w-0 truncate">
+      <span className="min-w-0 flex-1 truncate">
         <span className="font-medium">{item.title}</span>
         <span className="text-muted"> — {item.detail}</span>
       </span>
       <Link
         to={item.to}
-        className={`shrink-0 font-semibold whitespace-nowrap hover:underline ${item.tone === 'bad' ? 'text-bad-fg' : 'text-warn-fg'}`}
+        className="shrink-0 font-medium whitespace-nowrap text-brand-fg hover:text-fg"
       >
-        {item.action} →
+        {item.action}
       </Link>
-      <span className="ml-auto flex shrink-0 items-center gap-1 text-[12px] text-muted">
+      <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted">
         {shown.length > 1 && (
           <button
             type="button"

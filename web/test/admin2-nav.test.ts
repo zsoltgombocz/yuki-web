@@ -5,6 +5,7 @@ import {
   NAV_GROUPS,
   navPages,
   PHONE_TABS,
+  navCounts,
   phoneTab,
   redirectOf,
   REDIRECTS,
@@ -12,10 +13,10 @@ import {
 } from '../src/lib/nav';
 
 describe('the navigation tree', () => {
-  it('puts five monitors on top and two quiet sections below', () => {
+  it('puts five monitors on top, Settings open under them and Advanced folded below', () => {
     expect(NAV_GROUPS.map((g) => [g.label, g.quiet])).toEqual([
       ['Monitor', false],
-      ['Settings', true],
+      ['Settings', false],
       ['Advanced', true],
     ]);
     expect(NAV_GROUPS[0]?.items.map((i) => [i.label, i.to])).toEqual([
@@ -131,12 +132,32 @@ describe('redirects', () => {
 });
 
 describe('the phone bar', () => {
-  it('has Live, Mind and Content as links (Needs you and More are buttons)', () => {
-    expect(PHONE_TABS.map((t) => t.label)).toEqual(['Live', 'Mind', 'Content']);
+  it('has Live, Mind, People and Content as links (More is a button)', () => {
+    expect(PHONE_TABS.map((t) => t.label)).toEqual(['Live', 'Mind', 'People', 'Content']);
+    expect(phoneTab('/people/p1')).toBe('/people');
     expect(phoneTab('/')).toBe('/');
     expect(phoneTab('/mind')).toBe('/mind');
     expect(phoneTab('/productions/x')).toBe('/content');
     expect(phoneTab('/runs')).toBe('more');
     expect(phoneTab('/health')).toBe('more');
+  });
+});
+
+describe('the sidebar counters', () => {
+  it('counts what waits on the page where it is decided, and leaves a page with nothing out', () => {
+    expect(
+      navCounts([
+        { to: '/content?content=c1' },
+        { to: '/content' },
+        { to: '/mind/curiosities?node=a1' },
+        { to: '/promises' },
+        { to: '/costs' },
+        { to: '/backup' },
+        { to: '/memory?tab=merges' },
+        { to: '/persona' },
+        { to: '/account' },
+      ]),
+    ).toEqual({ '/content': 2, '/mind': 2, '/health': 2, '/memory': 1, '/persona': 1 });
+    expect(navCounts([])).toEqual({});
   });
 });

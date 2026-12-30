@@ -4,11 +4,13 @@ import { alertStripItems, attentionItems, navBadges, type NavBadge } from '../li
 import { useAuth } from '../lib/auth';
 import { RANGE_OPTIONS, presetRange, rangePreset, type RangePreset } from '../lib/date-range';
 import { formatUptime } from '../lib/format';
+import { herState, todaysCost } from '../lib/her-state';
 import { needsYouBadge } from '../lib/needs-you';
 import {
   breadcrumb,
   groupItems,
   NAV_GROUPS,
+  navCounts,
   PHONE_TABS,
   phoneTab,
   sectionOf,
@@ -34,6 +36,7 @@ import {
   IconAccount,
   IconAlert,
   IconChevron,
+  IconClose,
   IconKey,
   IconLock,
   IconShield,
@@ -45,7 +48,6 @@ import {
   IconHeart,
   IconJobs,
   IconLogs,
-  IconMenu,
   IconMind,
   IconMoon,
   IconMore,
@@ -66,7 +68,7 @@ import {
   IconVoicelab,
   type IconProps,
 } from './icons';
-import { isTyping, SearchBox, Select } from './kit/controls';
+import { SearchBox, Select } from './kit/controls';
 
 const ICONS: Record<NavIcon, (p: IconProps) => ReactNode> = {
   live: IconOverview,
@@ -97,7 +99,7 @@ const ICONS: Record<NavIcon, (p: IconProps) => ReactNode> = {
 const COLLAPSE_KEY = 'yuki-web-sidebar';
 
 /** Whether the sidebar is collapsed to icons (a display preference kept in local storage). */
-function useCollapsed(): [boolean, (v: boolean) => void] {
+export function useCollapsed(): [boolean, (v: boolean) => void] {
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === 'icons';
@@ -117,14 +119,38 @@ function useCollapsed(): [boolean, (v: boolean) => void] {
   return [collapsed, set];
 }
 
-function Badge({ badge, collapsed }: { badge: NavBadge; collapsed: boolean }) {
+/** What waits on each page: the "Needs you" counts and the older badges (failed, new). */
+export interface PageMarks {
+  counts: Readonly<Record<string, number>>;
+  badges: Readonly<Record<string, NavBadge>>;
+}
+
+/** A page's mark for screen readers ("3 waiting for you", "Backup failed"), or undefined. */
+function markTitle(to: string, marks: PageMarks): string | undefined {
+  const n = marks.counts[to];
+  if (n !== undefined) return `${String(n)} waiting for you`;
+  return marks.badges[to]?.title;
+}
+
+/** A page's counter: how many things wait there, else its badge ("!", "new"). */
+function NavMark({ to, marks, collapsed }: { to: string; marks: PageMarks; collapsed: boolean }) {
+  const n = marks.counts[to];
+  const badge = marks.badges[to];
+  if (n === undefined && badge === undefined) return null;
   if (collapsed)
     return (
       <span
-        className={`y-nav-dot ${badge.tone === 'bad' ? 'bg-bad' : badge.tone === 'warn' ? 'bg-warn' : 'bg-brand'}`}
+        className={`y-nav-dot ${badge?.tone === 'bad' ? 'bg-bad' : n === undefined && badge?.tone === 'warn' ? 'bg-warn' : 'bg-brand'}`}
         aria-hidden="true"
       />
     );
+  if (n !== undefined)
+    return (
+      <span className="y-nav-count" aria-hidden="true">
+        {n}
+      </span>
+    );
+  if (badge === undefined) return null;
   return (
     <span className="y-pill ml-auto" data-tone={badge.tone} aria-hidden="true">
       {badge.text}
@@ -135,18 +161,19 @@ function Badge({ badge, collapsed }: { badge: NavBadge; collapsed: boolean }) {
 function NavEntry({
   item: n,
   collapsed,
-  badge,
+  marks,
   personaDirty,
   onNavigate,
 }: {
   item: NavItem;
   collapsed: boolean;
-  badge: NavBadge | undefined;
+  marks: PageMarks;
   personaDirty: boolean;
   onNavigate: (() => void) | undefined;
 }) {
   const Icon = ICONS[n.icon];
-  const label = `${n.label}${badge !== undefined ? ` (${badge.title})` : ''}`;
+  const title = markTitle(n.to, marks);
+  const label = `${n.label}${title !== undefined ? ` (${title})` : ''}`;
   if (n.later === true)
     return (
       <li>
@@ -174,13 +201,13 @@ function NavEntry({
         to={n.to}
         end={n.to === '/'}
         className={`y-nav-link relative ${collapsed ? 'justify-center px-0' : ''}`}
-        title={collapsed ? label : badge?.title}
+        title={collapsed ? label : title}
         aria-label={label}
         onClick={onNavigate}
       >
         <Icon className="size-4 shrink-0" />
         {!collapsed && n.label}
-        {badge !== undefined && <Badge badge={badge} collapsed={collapsed} />}
+        <NavMark to={n.to} marks={marks} collapsed={collapsed} />
         {n.to === '/persona' && personaDirty && (
           <span
             className={collapsed ? 'y-nav-dot bg-warn' : 'ml-auto size-2 rounded-full bg-warn'}
@@ -195,22 +222,22 @@ function NavEntry({
 }
 
 /**
- * One section of the sidebar. The monitors are always open; a quiet section (Settings, Advanced)
- * is folded until the owner opens it, and opens by itself on one of its pages. A folded section
- * still shows a dot when one of its pages has a badge.
+ * One section of the sidebar. Monitor and Settings are always open; a quiet section (Advanced) is
+ * folded until the owner opens it, and opens by itself on one of its pages. A folded section still
+ * shows a dot when one of its pages has something waiting.
  */
 function NavSection({
   group: g,
   first,
   collapsed,
-  badges,
+  marks,
   personaDirty,
   onNavigate,
 }: {
   group: NavGroup;
   first: boolean;
   collapsed: boolean;
-  badges: Record<string, NavBadge>;
+  marks: PageMarks;
   personaDirty: boolean;
   onNavigate: (() => void) | undefined;
 }) {
@@ -220,20 +247,22 @@ function NavSection({
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = !g.quiet || (chosen ?? here);
   const shown = !g.quiet || open || collapsed;
-  const hidden = groupItems(g).some((i) => badges[i.to] !== undefined);
+  const hidden = groupItems(g).some(
+    (i) => marks.counts[i.to] !== undefined || marks.badges[i.to] !== undefined,
+  );
   const entry = (n: NavItem) => (
     <NavEntry
       key={n.to}
       item={n}
       collapsed={collapsed}
-      badge={badges[n.to]}
+      marks={marks}
       personaDirty={personaDirty}
       onNavigate={onNavigate}
     />
   );
   const id = `nav-section-${g.label.toLowerCase()}`;
   return (
-    <div className={g.quiet && !collapsed ? 'mt-3 border-t border-line pt-1' : ''}>
+    <div className={!first && !collapsed ? 'mt-3 border-t border-line' : ''}>
       {collapsed ? (
         !first && <div className="mx-2 my-2 h-px bg-line" aria-hidden="true" />
       ) : g.quiet ? (
@@ -251,11 +280,13 @@ function NavSection({
             {!open && hidden && (
               <span className="size-1.5 rounded-full bg-warn" aria-hidden="true" />
             )}
-            <IconChevron className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
+            <IconChevron
+              className={`size-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+            />
           </span>
         </button>
       ) : (
-        <div className="y-nav-group">{g.label}</div>
+        <div className={`y-nav-group ${first ? 'pt-1' : ''}`}>{g.label}</div>
       )}
       {shown && (
         <div id={id}>
@@ -276,25 +307,25 @@ function NavSection({
   );
 }
 
+/** Whether the theme in effect is dark (a "system" preference follows the device). */
+function isDark(pref: ReturnType<typeof useTheme>['pref']): boolean {
+  return (
+    pref === 'dark' ||
+    (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  );
+}
+
 /**
- * The user menu at the foot of the sidebar: Account, the theme and Log out. Esc or a click
- * outside closes it.
+ * The account menu behind the round button at the end of the top bar: Account, the theme and Log
+ * out. Esc or a click outside closes it.
  */
-function UserMenu({
-  collapsed,
-  onNavigate,
-}: {
-  collapsed: boolean;
-  onNavigate: (() => void) | undefined;
-}) {
+export function AccountMenu() {
   const auth = useAuth();
   const { pref, setPref } = useTheme();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const dark =
-    pref === 'dark' ||
-    (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark = isDark(pref);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -313,15 +344,27 @@ function UserMenu({
   }, [open]);
   const close = (): void => {
     setOpen(false);
-    onNavigate?.();
   };
   return (
-    <div ref={box} className={`relative border-t border-line py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+        title="Account, theme and log out"
+        className="y-ava"
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        O
+      </button>
       {open && (
         <div
           role="menu"
-          aria-label="User menu"
-          className={`absolute bottom-full z-50 mb-1 flex w-52 flex-col rounded-xl border border-line bg-surface p-1 shadow-xl ${collapsed ? 'left-2' : 'left-3'}`}
+          aria-label="Account menu"
+          className="absolute top-full right-0 z-50 mt-1.5 flex w-52 flex-col rounded-xl border border-line-strong bg-surface p-1 shadow-xl"
         >
           <Link role="menuitem" to="/account" className="y-nav-link" onClick={close}>
             <IconAccount className="size-4 shrink-0" />
@@ -364,127 +407,126 @@ function UserMenu({
           )}
         </div>
       )}
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="User menu"
-        title="Account and log out"
-        className={`flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-control-hover ${collapsed ? 'justify-center' : ''}`}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white">
-          O
-        </span>
-        {!collapsed && (
-          <span className="min-w-0 text-left leading-tight">
-            <span className="block text-[13px] font-medium">Owner</span>
-            <span className="block text-[11px] text-muted">Account · log out</span>
-          </span>
-        )}
-      </button>
     </div>
   );
 }
 
-function Sidebar({
+/** The core's release for the sidebar's foot, or null before the status answers. */
+function useCoreVersion(): string | null {
+  const q = useStatus();
+  const v = q.data?.version;
+  return v === undefined ? null : `yuki-core ${v}`;
+}
+
+/** The sidebar: the name, the collapse button, the sections and the core's release at the foot. */
+export function Sidebar({
   collapsed,
   onCollapse,
-  onNavigate,
-  badges,
+  marks,
 }: {
   collapsed: boolean;
-  onCollapse?: (v: boolean) => void;
-  onNavigate?: () => void;
-  badges: Record<string, NavBadge>;
+  onCollapse: (v: boolean) => void;
+  marks: PageMarks;
 }) {
   const personaDirty = usePersonaDirty();
   const name = usePersonaName();
+  const version = useCoreVersion();
   return (
-    <nav aria-label="Main" className="flex h-full flex-col">
+    <nav
+      aria-label="Main"
+      className={`flex h-full flex-col gap-0.5 py-3.5 ${collapsed ? 'px-3' : 'px-3'}`}
+    >
       <div
-        className={`flex h-14 items-center gap-2.5 ${collapsed ? 'justify-center px-2' : 'px-4'}`}
+        className={`flex items-center gap-2.5 pb-4 text-[14px] font-semibold ${collapsed ? 'justify-center' : 'px-1'}`}
       >
-        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand text-[13px] font-bold text-white">
-          {name.charAt(0).toUpperCase()}
-        </span>
-        {!collapsed && (
-          <span className="min-w-0 flex-1 truncate">
-            <span className="text-[14px] font-semibold">{name}</span>
-            <span className="ml-1.5 text-[11px] text-subtle">admin</span>
-          </span>
-        )}
-        {onCollapse !== undefined && !collapsed && (
+        {collapsed ? (
           <button
             type="button"
-            className="y-icon-btn border-transparent bg-transparent"
-            data-size="sm"
-            aria-label="Collapse the sidebar"
-            title="Collapse the sidebar"
-            onClick={() => {
-              onCollapse(true);
-            }}
-          >
-            <IconSidebar className="size-4" />
-          </button>
-        )}
-      </div>
-      <div className={`min-h-0 flex-1 overflow-y-auto pb-3 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {onCollapse !== undefined && collapsed && (
-          <button
-            type="button"
-            className="y-nav-link mb-1 w-full justify-center px-0"
-            aria-label="Expand the sidebar"
-            title="Expand the sidebar"
+            className="y-logo cursor-pointer"
+            aria-label="Expand the menu"
+            title="Expand the menu"
             onClick={() => {
               onCollapse(false);
             }}
           >
-            <IconSidebar className="size-4" />
+            {name.charAt(0).toUpperCase()}
           </button>
+        ) : (
+          <>
+            <span className="y-logo" aria-hidden="true">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+              {name} <small className="text-[12px] font-normal text-subtle">admin</small>
+            </span>
+            <button
+              type="button"
+              className="y-icon-btn"
+              aria-label="Collapse the menu"
+              title="Collapse the menu"
+              onClick={() => {
+                onCollapse(true);
+              }}
+            >
+              <IconSidebar className="size-4" />
+            </button>
+          </>
         )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {NAV_GROUPS.map((g, gi) => (
           <NavSection
             key={g.label}
             group={g}
             first={gi === 0}
             collapsed={collapsed}
-            badges={badges}
+            marks={marks}
             personaDirty={personaDirty}
-            onNavigate={onNavigate}
+            onNavigate={undefined}
           />
         ))}
       </div>
-      <UserMenu collapsed={collapsed} onNavigate={onNavigate} />
+      {!collapsed && version !== null && (
+        <div className="mt-auto border-t border-line px-2.5 pt-3.5 pb-0.5 text-[12px] text-subtle">
+          {version}
+        </div>
+      )}
     </nav>
   );
 }
 
-function StatusPill() {
+/**
+ * Her state and today's cost against the budget, as a round pill that leads to Live. When the
+ * daemon does not answer it says so; before the first answer it shows nothing.
+ */
+export function StatusPill() {
   const q = useStatus();
-  if (q.isError)
+  if (q.isError && q.data === undefined)
     return (
-      <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line px-3 text-[12px] text-bad-fg">
-        <span className="size-2 rounded-full bg-bad" aria-hidden="true" />
-        yuki-core offline
+      <span className="y-tpill cursor-default text-bad-fg" data-round="true" role="status">
+        <span className="y-state-dot" data-tone="bad" aria-hidden="true" />
+        <span className="max-md:sr-only">yuki-core </span>offline
       </span>
     );
   const s = q.data;
   if (s === undefined) return null;
+  const state = herState(s);
+  const cost = todaysCost(s);
   return (
     <Link
       to="/"
-      className="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-control px-3 text-[12px] whitespace-nowrap text-muted hover:border-line-strong"
-      title={`Contract ${s.contractVersion} · up ${formatUptime(s.uptimeSeconds)}`}
+      className="y-tpill"
+      data-round="true"
+      aria-label={`${state.word}, ${cost.text}`}
+      title={`yuki-core${s.version !== undefined ? ` ${s.version}` : ''} · contract ${s.contractVersion} · up ${formatUptime(s.uptimeSeconds)} · ${s.mode}`}
     >
-      <span className="size-2 rounded-full bg-ok" aria-hidden="true" />
-      <span className="font-medium text-fg">
-        yuki-core{s.version !== undefined ? ` ${s.version}` : ''}
-      </span>
-      <span className="hidden sm:inline">· online ·</span>
-      <span>{s.mode}</span>
+      <span className="y-state-dot" data-tone={state.tone} aria-hidden="true" />
+      {state.word}
+      <em
+        className={`max-md:hidden ${cost.tone === 'bad' ? 'text-bad-fg' : cost.tone === 'warn' ? 'text-warn-fg' : ''}`}
+      >
+        {cost.text}
+      </em>
     </Link>
   );
 }
@@ -575,51 +617,56 @@ function PageSearch() {
   );
 }
 
-/** The "Needs you" count as a small pill, in the worst tone of what waits. */
-function NeedsYouCount({ badge }: { badge: { count: number; tone: 'bad' | 'warn' | 'info' } }) {
+/** The "Needs you" pill: what waits for the owner (the count hidden when nothing does). */
+export function NeedsYouPill({
+  badge,
+  onOpen,
+}: {
+  badge: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
+  onOpen: () => void;
+}) {
   return (
-    <span
-      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold text-white ${badge.tone === 'bad' ? 'bg-bad' : badge.tone === 'warn' ? 'bg-warn' : 'bg-brand'}`}
-      aria-hidden="true"
+    <button
+      type="button"
+      onClick={onOpen}
+      className="y-tpill"
+      aria-label={badge === null ? 'Needs you: nothing' : `Needs you: ${String(badge.count)}`}
+      title="What waits for you"
     >
-      {badge.count}
-    </span>
+      <IconAlert className="size-4 text-muted" />
+      <span className="max-md:hidden">Needs you</span>
+      {badge !== null && (
+        <span className="y-num" data-tone={badge.tone === 'bad' ? 'bad' : undefined}>
+          {badge.count}
+        </span>
+      )}
+    </button>
   );
 }
 
 /**
- * The phone's bottom bar: Live, Mind and Content one tap away, "Needs you" for the drawer and
- * More for the full menu. Shown below the large breakpoint, where the sidebar is hidden.
+ * The phone's bottom bar: Live, Mind, People and Content one tap away, and More for the full
+ * menu. Shown below the medium breakpoint, where the sidebar is hidden.
  */
-function PhoneTabBar({
-  onMore,
-  onNeedsYou,
-  needsYou,
-}: {
-  onMore: () => void;
-  onNeedsYou: () => void;
-  needsYou: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
-}) {
+function PhoneTabBar({ onMore, moreOpen }: { onMore: () => void; moreOpen: boolean }) {
   const location = useLocation();
-  const active = phoneTab(location.pathname);
-  const tab = 'flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium';
+  const active = moreOpen ? 'more' : phoneTab(location.pathname);
   return (
     <nav
-      aria-label="Quick"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      aria-label="Main, phone"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-5">
         {PHONE_TABS.map((t) => {
           const Icon = ICONS[t.icon];
-          const on = active === t.to;
           return (
             <li key={t.to}>
               <Link
                 to={t.to}
-                aria-current={on ? 'page' : undefined}
-                className={`${tab} ${on ? 'text-brand-fg' : 'text-muted'}`}
+                aria-current={active === t.to ? 'page' : undefined}
+                className="y-phonebar-link"
               >
-                <Icon className="size-5" />
+                <Icon className="size-4" />
                 {t.label}
               </Link>
             </li>
@@ -628,29 +675,12 @@ function PhoneTabBar({
         <li>
           <button
             type="button"
-            onClick={onNeedsYou}
-            className={`relative w-full ${tab} text-muted`}
-            aria-label={
-              needsYou === null ? 'Needs you: nothing' : `Needs you: ${String(needsYou.count)}`
-            }
-          >
-            <IconAlert className="size-5" />
-            Needs you
-            {needsYou !== null && (
-              <span className="absolute top-1.5 right-[calc(50%-20px)]">
-                <NeedsYouCount badge={needsYou} />
-              </span>
-            )}
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
             onClick={onMore}
             aria-current={active === 'more' ? 'page' : undefined}
-            className={`w-full ${tab} ${active === 'more' ? 'text-brand-fg' : 'text-muted'}`}
+            aria-expanded={moreOpen}
+            className="y-phonebar-link"
           >
-            <IconMore className="size-5" />
+            <IconMore className="size-4" />
             More
           </button>
         </li>
@@ -659,13 +689,109 @@ function PhoneTabBar({
   );
 }
 
+/** One row of the phone menu: an icon, the page, what waits there and a chevron. */
+function MenuRow({
+  item,
+  marks,
+  onNavigate,
+}: {
+  item: NavItem;
+  marks: PageMarks;
+  onNavigate: () => void;
+}) {
+  const Icon = ICONS[item.icon];
+  const n = marks.counts[item.to];
+  const badge = marks.badges[item.to];
+  const title = markTitle(item.to, marks);
+  return (
+    <li className="border-line not-first:border-t">
+      <Link
+        to={item.to}
+        onClick={onNavigate}
+        aria-label={`${item.label}${title !== undefined ? ` (${title})` : ''}`}
+        className="flex items-center gap-3.5 px-4 py-[13px] text-fg hover:bg-hover"
+      >
+        <Icon className="size-4 shrink-0" />
+        <span className="flex-1">{item.label}</span>
+        {n !== undefined ? (
+          <span className="y-num" aria-hidden="true">
+            {n}
+          </span>
+        ) : badge !== undefined ? (
+          <span className="y-pill" data-tone={badge.tone} aria-hidden="true">
+            {badge.text}
+          </span>
+        ) : null}
+        <IconChevron className="size-4 text-muted" />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * The phone's full menu ("More"): every page not in the bottom bar, as cards by section, with what
+ * waits on each, and the core's release at the end. Esc or a link closes it.
+ */
+function PhoneMenu({ marks, onClose }: { marks: PageMarks; onClose: () => void }) {
+  const version = useCoreVersion();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  const tabs = new Set(PHONE_TABS.map((t) => t.to));
+  const sections = NAV_GROUPS.flatMap((g) => [
+    { label: g.label, items: g.items.filter((i) => !tabs.has(i.to) && i.later !== true) },
+    ...(g.subgroups ?? []).map((sg) => ({ label: sg.label, items: sg.items })),
+  ]).filter((sec) => sec.items.length > 0);
+  return (
+    <div
+      ref={panel}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="More"
+      className="fixed inset-x-0 top-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-40 overflow-y-auto bg-canvas outline-none md:hidden"
+    >
+      <div className="flex h-[54px] items-center border-b border-line px-3.5">
+        <h2 className="flex-1 text-[13.5px] font-semibold">More</h2>
+        <button
+          type="button"
+          className="y-icon-btn size-11"
+          aria-label="Close the menu"
+          onClick={onClose}
+        >
+          <IconClose className="size-4" />
+        </button>
+      </div>
+      <div className="flex flex-col gap-6 px-3.5 pt-[18px] pb-7">
+        {sections.map((sec) => (
+          <section key={sec.label} className="y-sec" aria-label={sec.label}>
+            <h3 className="y-h2">{sec.label}</h3>
+            <ul className="y-card overflow-hidden">
+              {sec.items.map((i) => (
+                <MenuRow key={i.to} item={i} marks={marks} onNavigate={onClose} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {version !== null && <p className="y-m">{version}</p>}
+      </div>
+    </div>
+  );
+}
+
 function TopBar({
-  onMenu,
   onPalette,
   onNeedsYou,
   needsYou,
 }: {
-  onMenu: () => void;
   onPalette: () => void;
   onNeedsYou: () => void;
   needsYou: { count: number; tone: 'bad' | 'warn' | 'info' } | null;
@@ -674,23 +800,14 @@ function TopBar({
   const crumbs = breadcrumb(location.pathname);
   const tools = topBarTools(location.pathname);
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6">
-      <button
-        type="button"
-        className="y-icon-btn lg:hidden"
-        data-size="sm"
-        aria-label="Open menu"
-        onClick={onMenu}
-      >
-        <IconMenu className="size-4" />
-      </button>
-      <nav aria-label="Breadcrumb" className="min-w-0">
-        <ol className="flex items-center gap-1.5 text-[13px]">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas px-6 max-md:h-[54px] max-md:px-3.5">
+      <nav aria-label="Breadcrumb" className="mr-auto min-w-0">
+        <ol className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
           {crumbs.map((c, i) => (
             <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
-              {i > 0 && <span className="text-subtle">/</span>}
+              {i > 0 && <span className="text-muted">/</span>}
               {c.to !== undefined ? (
-                <Link to={c.to} className="text-muted hover:text-fg">
+                <Link to={c.to} className="whitespace-nowrap text-muted hover:text-fg">
                   {c.label}
                 </Link>
               ) : (
@@ -705,47 +822,33 @@ function TopBar({
           ))}
         </ol>
       </nav>
-      <div className="ml-auto flex items-center gap-2">
-        {tools.search && (
-          <div className="hidden md:block">
-            <PageSearch />
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onPalette}
-          className="y-icon-btn lg:hidden"
-          data-size="sm"
-          aria-label="Go to or search"
-        >
-          <IconSearch className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onPalette}
-          className="y-control hidden w-60 items-center gap-2 px-2.5 text-left text-subtle lg:flex"
-          aria-label="Open the command palette"
-        >
-          <IconSearch className="size-4 text-muted" />
-          <span className="flex-1 truncate">Go to or search…</span>
-          <kbd className="y-kbd">⌘K</kbd>
-        </button>
-        {tools.dates && <DateRange />}
-        <button
-          type="button"
-          onClick={onNeedsYou}
-          className="y-control hidden items-center gap-2 px-2.5 lg:flex"
-          aria-label={
-            needsYou === null ? 'Needs you: nothing' : `Needs you: ${String(needsYou.count)}`
-          }
-          title="What waits for you"
-        >
-          <IconAlert className="size-4 text-muted" />
-          <span className="text-[12.5px]">Needs you</span>
-          {needsYou !== null && <NeedsYouCount badge={needsYou} />}
-        </button>
-        <StatusPill />
-      </div>
+      {tools.search && (
+        <div className="hidden lg:block">
+          <PageSearch />
+        </div>
+      )}
+      {tools.dates && <DateRange />}
+      <button
+        type="button"
+        onClick={onPalette}
+        className="y-icon-btn md:hidden"
+        aria-label="Go to or search"
+      >
+        <IconSearch className="size-4" />
+      </button>
+      <button
+        type="button"
+        onClick={onPalette}
+        className="y-tpill y-tpill-search hidden md:inline-flex"
+        aria-label="Open the command palette"
+      >
+        <IconSearch className="size-4" />
+        <span className="flex-1 truncate text-left">Go to or search…</span>
+        <kbd className="y-kbd">⌘K</kbd>
+      </button>
+      <NeedsYouPill badge={needsYou} onOpen={onNeedsYou} />
+      <StatusPill />
+      <AccountMenu />
     </header>
   );
 }
@@ -771,7 +874,7 @@ function useAttention() {
 }
 
 function Shell() {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [needsYouOpen, setNeedsYouOpen] = useState(false);
   const needsYou = useNeedsYou();
@@ -779,59 +882,34 @@ function Shell() {
   const closeNeedsYou = useCallback(() => {
     setNeedsYouOpen(false);
   }, []);
+  const closeMore = useCallback(() => {
+    setMoreOpen(false);
+  }, []);
   const [collapsed, setCollapsed] = useCollapsed();
   const { state } = useAuth();
   const { strip, badges } = useAttention();
+  const marks: PageMarks = { counts: navCounts(needsYou), badges };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPalette((p) => !p);
-      } else if (e.key === 'Escape' && menuOpen && !isTyping(e.target)) setMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [menuOpen]);
+  }, []);
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-screen md:flex">
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 border-r border-line bg-surface transition-[width] duration-200 motion-reduce:transition-none lg:block ${collapsed ? 'w-16' : 'w-60'}`}
+        className={`sticky top-0 hidden h-screen shrink-0 border-r border-line bg-surface transition-[width] duration-200 motion-reduce:transition-none md:block ${collapsed ? 'w-[57px]' : 'w-60'}`}
       >
-        <Sidebar collapsed={collapsed} onCollapse={setCollapsed} badges={badges} />
+        <Sidebar collapsed={collapsed} onCollapse={setCollapsed} marks={marks} />
       </aside>
-      {menuOpen && (
-        <div
-          className="fixed inset-0 z-40 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu"
-        >
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="absolute inset-0 bg-black/50"
-            onClick={() => {
-              setMenuOpen(false);
-            }}
-          />
-          <div className="absolute inset-y-0 left-0 w-64 border-r border-line bg-surface shadow-xl">
-            <Sidebar
-              collapsed={false}
-              badges={badges}
-              onNavigate={() => {
-                setMenuOpen(false);
-              }}
-            />
-          </div>
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
-          onMenu={() => {
-            setMenuOpen(true);
-          }}
           onPalette={() => {
             setPalette(true);
           }}
@@ -842,19 +920,17 @@ function Shell() {
         />
         <AlertStrip items={strip} />
         <main
-          className="mx-auto w-full max-w-[1920px] p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6"
+          className="mx-auto w-full max-w-[1920px] px-6 pt-[26px] pb-12 max-md:px-3.5 max-md:pt-[18px] max-md:pb-24"
           data-session={state?.state}
         >
           <Outlet />
         </main>
       </div>
+      {moreOpen && <PhoneMenu marks={marks} onClose={closeMore} />}
       <PhoneTabBar
-        needsYou={needsYouCount}
-        onNeedsYou={() => {
-          setNeedsYouOpen(true);
-        }}
+        moreOpen={moreOpen}
         onMore={() => {
-          setMenuOpen(true);
+          setMoreOpen(!moreOpen);
         }}
       />
       {needsYouOpen && <NeedsYouDrawer items={needsYou} onClose={closeNeedsYou} />}
@@ -870,8 +946,8 @@ function Shell() {
 }
 
 /**
- * The app frame: the navigation tree, the top bar with breadcrumb, ⌘K, "Needs you" and status,
- * the alert strip and the content.
+ * The app frame: the navigation tree, the top bar with breadcrumb, ⌘K, "Needs you", her state
+ * with today's cost and the account menu, the alert strip and the content.
  */
 export function Layout() {
   return (

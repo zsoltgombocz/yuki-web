@@ -129,13 +129,11 @@ export function PaletteList({
       id="palette-list"
       role="listbox"
       aria-label="Results"
-      className="max-h-[60vh] overflow-y-auto p-1.5"
+      className="max-h-[60vh] overflow-y-auto pt-1.5 pb-2.5"
     >
       {model.sections.map((s, si) => (
         <div key={s.title} role="group" aria-label={s.title}>
-          <div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold tracking-wider text-subtle uppercase">
-            {s.title}
-          </div>
+          <div className="y-po-group">{s.title}</div>
           {s.items.map((a, ai) => {
             const i = (offsets[si] ?? 0) + ai;
             const plain = a.type === 'page' || a.type === 'search' || a.type === 'all';
@@ -145,7 +143,7 @@ export function PaletteList({
                 id={`palette-${i}`}
                 role="option"
                 aria-selected={i === active}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] ${i === active ? 'bg-brand-soft' : 'hover:bg-control-hover'}`}
+                className={`y-po ${i === active ? '' : 'hover:bg-hover'}`}
                 onMouseEnter={() => {
                   onHover(i);
                 }}
@@ -153,7 +151,7 @@ export function PaletteList({
                   onRun(i);
                 }}
               >
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-control text-muted">
+                <span className="flex size-4 shrink-0 items-center justify-center text-muted">
                   <ItemIcon type={a.type} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -166,7 +164,7 @@ export function PaletteList({
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-[11px] text-muted">{a.hint}</span>
+                <span className="y-d shrink-0">{a.hint}</span>
               </div>
             );
           })}
@@ -247,23 +245,18 @@ export function CommandPalette({
             : null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center px-3.5 pt-20"
       role="presentation"
     >
       <button
         type="button"
         aria-label="Close the command palette"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+        className="y-scrim absolute"
         onClick={onClose}
       />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-raised shadow-2xl"
-      >
-        <div className="flex items-center gap-2 border-b border-line px-4">
+      <div role="dialog" aria-modal="true" aria-label="Command palette" className="y-palette">
+        <div className="flex items-center gap-2.5 border-b border-line px-4">
           <IconSearch className="size-4 text-muted" />
           <input
             ref={input}
@@ -295,9 +288,9 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            className="h-12 flex-1 border-0 bg-transparent px-0 text-[14px] shadow-none focus:ring-0"
+            className="h-12 min-w-0 flex-1 border-0 bg-transparent px-0 text-[15px] shadow-none focus:ring-0"
           />
-          <kbd className="y-kbd">Esc</kbd>
+          <kbd className="y-kbd">esc</kbd>
         </div>
         <PaletteList
           model={model}
@@ -306,9 +299,9 @@ export function CommandPalette({
           onHover={setIndex}
           onRun={run}
         />
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-[11.5px] text-muted">
+        <div className="y-d flex items-center gap-3.5 border-t border-line px-4 py-[9px]">
           <span>
-            <kbd className="y-kbd">↑</kbd> <kbd className="y-kbd">↓</kbd> move
+            <kbd className="y-kbd">↑↓</kbd> move
           </span>
           <span>
             <kbd className="y-kbd">↵</kbd> open

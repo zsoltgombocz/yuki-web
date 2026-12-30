@@ -1,8 +1,8 @@
 /*
  * The console's navigation, as a tree: five monitors on top (what is happening, her mind, the
- * people she knows, her content, the health of the system), then two quiet sections the owner
- * opens on purpose (Settings, and Advanced with the raw lists and the system pages). Account and
- * Log out live in the user menu; search is the ⌘K palette.
+ * people she knows, her content, the health of the system), Settings under them, then a quiet
+ * section the owner opens on purpose (Advanced, with the raw lists and the system pages). Account
+ * and Log out live in the account menu; search is the ⌘K palette.
  */
 
 /** Icon names of the navigation (mapped to components by the sidebar). */
@@ -73,7 +73,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     label: 'Settings',
-    quiet: true,
+    quiet: false,
     items: [
       { to: '/settings', label: 'Config', icon: 'settings' },
       { to: '/persona', label: 'Persona', icon: 'persona' },
@@ -210,12 +210,13 @@ export function topBarTools(pathname: string): { search: boolean; dates: boolean
 }
 
 /**
- * The link tabs of the phone's bottom bar. After them come "Needs you" (opens the drawer) and
- * "More" (opens the full menu).
+ * The link tabs of the phone's bottom bar. After them comes "More" (opens the full menu); "Needs
+ * you" is in the top bar on every width.
  */
 export const PHONE_TABS: readonly NavItem[] = [
   { to: '/', label: 'Live', icon: 'live' },
   { to: '/mind', label: 'Mind', icon: 'mind' },
+  { to: '/people', label: 'People', icon: 'people' },
   { to: '/content', label: 'Content', icon: 'content' },
 ];
 
@@ -228,4 +229,35 @@ export function phoneTab(pathname: string): string {
   const first = firstSegment(pathname);
   if (first === '/productions') return '/content';
   return PHONE_TABS.some((t) => t.to === first) ? first : 'more';
+}
+
+/**
+ * Pages outside the navigation whose waiting items count on a page that is in it: costs and the
+ * system pages on Health, promises and heartbeats on Mind, productions on Content.
+ */
+const COUNTED_ON: Readonly<Record<string, string>> = {
+  '/costs': '/health',
+  '/backup': '/health',
+  '/update': '/health',
+  '/doctor': '/health',
+  '/promises': '/mind',
+  '/heartbeats': '/mind',
+  '/productions': '/content',
+};
+
+/**
+ * How many waiting items each navigation page has, from where each item is decided (its link).
+ * A page with nothing waiting is left out, so its counter is hidden.
+ */
+export function navCounts(items: readonly { to: string }[]): Record<string, number> {
+  const pages = new Set(navPages().map((p) => p.to));
+  const out: Record<string, number> = {};
+  for (const i of items) {
+    const path = i.to.split(/[?#]/)[0] ?? '';
+    const first = firstSegment(path);
+    const page = COUNTED_ON[first] ?? first;
+    if (!pages.has(page)) continue;
+    out[page] = (out[page] ?? 0) + 1;
+  }
+  return out;
 }
