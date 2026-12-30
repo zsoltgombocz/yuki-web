@@ -167,7 +167,8 @@ activity log, or search everything (people, runs, messages, memories, promises a
 grouped; the arrow keys move through every hit and Enter opens it); "All results" opens the
 Search page. `/` focuses a page's search box. The console is dark first. On a phone a bottom bar
 holds Live, Mind, Content and More (every other page, People and Health first, as cards); Needs
-you stays in the top bar. While a drawer shows one item, the breadcrumb ends with its name. A part
+you stays in the top bar. While a drawer shows one item, the breadcrumb ends with its name; Esc
+closes the top drawer only (Needs you over a page's drawer closes first). A part
 of a page that is loading shows grey bars; one that did not load says what, why, and **Try
 again**; an empty one says what it means and what to do.
 
@@ -177,36 +178,36 @@ config apply and rollback, voicelab run) looks the same: a clear button, a step-
 the server…" → "Applied ✓", or "Refused: …" with the reason). Promise, memory revert, merge,
 backup and doctor requests, which need no code, show the same status line.
 
-| Page             | What it shows                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Live             | Needs you by page; right now with her last thought; what just happened; conversations; budget, plans, senses     |
-| Health           | Today's spend vs the cap, 7 / 30 day spend, model error rates, tiles for backup, update, failed jobs, doctor     |
-| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run      |
-| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL   |
-| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                   |
-| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs |
-| Mind             | Now, Commitments, Curiosities & results, Capabilities, Decisions and Explore (the live graph, list, replay)      |
-| Content          | Her posts, threads and replies for X: waiting for you, ready to post, out there; versions, checks, approve, post |
-| Productions      | Her video productions (opened from a video item on Content); new video; script, sources, fact check; approve     |
-| Logs             | History or live tail; minimum level, module, lane, run and event filters; a jump to the run on each line         |
-| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model           |
-| Jobs & reminders | Background jobs with their last run, outcome and state; reminders by status with person and run                  |
-| Promises         | Open promises grouped as cards with the run that made them; close or drop; recently kept or dropped              |
-| People           | Everyone she knows, grouped; her page about a person, their threads, promises, curiosities, facts, nodes, runs   |
-| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert              |
-| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts               |
-| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export             |
-| Persona          | Live persona card; edit with preview, review the diff, apply with a code; history with rollback; clean start     |
-| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                  |
-| Update           | Installed and available versions, release notes, update with live steps and the rollback outcome                 |
-| Settings         | The config as a form from its schema (meaning, default, bounds) or YAML; diff, apply with a code; history        |
-| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                           |
-| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                      |
+| Page             | What it shows                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Live             | Needs you by page; right now with her last thought; what just happened; conversations; budget, plans, senses                  |
+| Health           | Needs you (backup, update, jobs, doctor, budget); model errors, her loop, jobs, doctor; budget, spend per day, system         |
+| Activity         | The activity log as a feed by day: category chips with counts, search, lane, person; an entry opens its run                   |
+| Runs             | Every run in a table with the total and cost of the filters; the row opens the run in a drawer; filters in URL                |
+| Run detail       | Summary, the conversation, why it ran, steps, checks, then the details (context, prompts, raw)                                |
+| Heartbeats       | Today hour by hour (or 7 days) coloured by kind with outreach markers, balance, decisions with her reasons, runs              |
+| Mind             | Now, Commitments, Curiosities & results, Capabilities, Decisions and Explore (the live graph, list, replay)                   |
+| Content          | Her posts, threads and replies for X: waiting for you, ready to post, out there; versions, checks, approve, post              |
+| Productions      | Her video productions (opened from a video item on Content); new video; script, sources, fact check; approve                  |
+| Logs             | Log lines (time, level, part, message), Follow new lines; level, part, lane, run and event filters; a jump to the run         |
+| Costs            | Today vs budget, inner life vs its cap, the daily spend by role or by origin, top runs, cost per model                        |
+| Jobs & reminders | What is worth a look; background jobs with their last run (a job opens in a drawer with its state); reminders                 |
+| Promises         | Open promises in sections (needs your decision first) with the run that made them; close or drop; recently done               |
+| People           | Everyone she knows as cards, grouped; a person in a drawer: now, her words, what is open, memories, mind, runs                |
+| Memory           | What she remembers, searchable and filtered; a memory's full text and history with diffs and revert                           |
+| Search           | Everything matching a text, grouped (people, runs, messages, memories, promises, mind) with counts                            |
+| Export           | A day or up to 31 days as one gzip JSON download with its progress, traces optional; the mind export                          |
+| Persona          | Not live yet; editor beside the live persona; review in a drawer, apply with a code; history with rollback; clean start       |
+| Backup           | Am I safe (one answer), a card per target (snapshot, check, restore test), back up now, history                               |
+| Update           | Releases ready to install with their notes, the installed versions, update with live steps and the rollback outcome           |
+| Settings         | The config as setting rows from its schema (meaning, default, bounds) or YAML; review in a drawer, apply with a code; history |
+| Voicelab         | Replay a day of your DM with other model variants, rate the replies blind, see results                                        |
+| Account          | Password, authenticator and recovery codes; sessions (end one or all); login audit; log out                                   |
 
 Every filter lives in the URL, so a filtered view can be bookmarked; the date range in the top bar
 applies to Activity, Runs, Heartbeats and Logs (Costs has its own 7 / 30 day switch). Deep links: `/runs/<run id>` (the run page),
 `/runs?run=<run id>` and `/activity?run=<run id>` (the list with the run open in the drawer; back,
-forward and Esc close it), `/people?person=<id>` and `/people/<id>`, `/memory?memory=<id>`,
+forward and Esc close it), `/people?person=<id>` and `/people/<id>`, `/memory?memory=<id>`, `/jobs?job=<name>`,
 `/search?q=<text>`, `/mind?node=<id>` (the node selected) and `/messages/<Discord message id>`
 (opens the run that wrote or answered the message). The trace's rationale is the model's own explanation and is labelled as
 unverified.
@@ -787,11 +788,11 @@ GitHub) and runs the installer; yuki-web only files requests and shows root's fi
   was last fetched, with the error of the last fetch if it failed. Root refreshes the list hourly;
   **Check for updates** files a `refresh_releases` request (no authenticator code: it changes
   nothing; at most one per 30 seconds) and reloads the list when root is done.
-- **Available releases** lists the releases newer than the installed one: version, date, the
+- **Ready to install** lists the releases newer than the installed one: version, date, the
   yuki-web version each pins, whether it is installable (tarball and checksum published), and its
   release notes (Markdown rendered safely: raw HTML is shown as text, images as their alt text,
   links only to `http(s)` URLs, opened in a new tab without a referrer).
-- **Update to vX.Y.Z** opens the confirm dialog with your authenticator code (or a recovery code).
+- **Install X.Y.Z** on a release opens the confirm dialog with your authenticator code (or a recovery code).
   yuki-web checks the tag against the current list (`unknown_tag`, `not_installable`,
   `not_newer`) and refuses while another update is waiting or running (`busy`), then writes an
   `update` request with just `{ "tag" }`. Root checks it again against a freshly fetched list.

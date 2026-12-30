@@ -7,6 +7,23 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+### Changed
+
+- **The rest of the admin design**: People, Health, Costs, Config, Persona, Access, Account, logging in and the first setup, and every Advanced page (Runs & traces, Activity, Logs, Memory & merges, Jobs, Analysis, Backup, Update, Doctor, Export) now follow it in the dark and the light theme, as do Search, Voicelab, Productions, Promises and Heartbeats. Each page has the same head, sections with their counts and rows in cards; a part that loads shows grey bars, one that did not load says what and why with **Try again**, an empty one says what it means. Tables become small labelled blocks on a phone. Every request and move is the same as before.
+- **People**: everyone as cards in their groups (you, talked this week, earlier, never in a DM); a person opens in a full-height drawer over the page with Now, her words about them, what is open between them, what she remembers, her mind and recent conversations, and a link to all their memories.
+- **Health** starts with **Needs you** (backup, update, failed jobs, doctor problems and the budget near its cap, each with a button to its page, or "Everything works"), then model errors, her loop, jobs and the doctor beside today's budget, the spend per day and the system. **Costs** shows today's budget with a meter, the spend per day with its key, and by model beside the most expensive things she did.
+- **Config**: settings as rows with their control on the right, tinted when changed, and a bar at the bottom while changes are not applied (**Undo all**, **Review and apply**). The review opens in a drawer with every change as − and + lines and what happens when you apply. YAML and History are tabs. The authenticator dialog asks for the code in six boxes, with the action first and Cancel beside it.
+- **Persona**: **Not live yet** with the steps to apply; the editor with the files, the text and the live persona beside it; the review and a version of the history open in a drawer; the clean start lists what she keeps and what goes into the archive, with a red **Start clean…**.
+- **Access**: requests to talk as rows (**Let in**, **Turn down**, **Block** as a filled red button), who may talk to her as a table, and who is always allowed. **Account**: the ways to sign in as one card (password, authenticator, recovery codes in two columns), where you are signed in and the recent sign-ins. Logging in and the first setup are one card each; the setup shows its four steps.
+- **Runs & traces**: a run opens in a full-height drawer with the conversation, what woke her, what she did, the checks and the details, and **Open the whole run** in its foot. **Activity** reads as a feed by day, **Logs** as lines (time, level, part, message) with a **Follow new lines** switch, and **Memory & merges** shows the waiting merges side by side with the differing words marked; a memory opens in a drawer with its history.
+- **Jobs** lists what is worth a look first; a job opens in a drawer (`?job=`) with its last run and its kept state. **Doctor** sorts the checks into **Fix this** and a folded **Passed**. **Backup** shows four numbers and a row per off-site copy; **Update** lists the releases ready to install, each with **Install**, and the steps of a running update as lines; **Analysis** starts with what is worth your attention; **Export** reads top to bottom (days, what to include, the download, her mind, the AI analysis export).
+- **Productions** opens an item in a full-height drawer with its moves in a sticky foot; rejecting asks in one line with **Reject for good** or **Keep it**. **Promises** reads as sections (needs your decision first); dropping one asks first.
+
+### Fixed
+
+- Esc closes only the top drawer: with **Needs you** open over a page's drawer, the page's drawer stays open.
+- The breadcrumb no longer runs into a page's search box and date range in the top bar.
+
 ## [0.26.0] - 2026-12-30
 
 yuki-core contract `^2.35.0` (unchanged).
