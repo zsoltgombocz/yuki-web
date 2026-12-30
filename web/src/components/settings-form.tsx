@@ -30,8 +30,9 @@ import {
   type RuleProblem,
 } from '../lib/settings';
 import { IconChevron, IconLock, IconPlus } from './icons';
-import { SearchBox, Segmented, Select } from './kit/controls';
-import { Badge, EmptyState } from './ui';
+import { SearchBox, Select } from './kit/controls';
+import { EmptyCard } from './kit/states';
+import { Badge } from './ui';
 
 const FILTERS = [
   { value: 'all', label: 'All keys' },
@@ -251,14 +252,12 @@ export function FieldRow({
         : '';
   return (
     <div
-      className={`grid gap-x-6 gap-y-2 border-l-2 py-3 pr-1 pl-3 ${
-        field.kind === 'objects' ? '' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]'
-      } ${changed ? 'border-brand bg-brand/5' : 'border-transparent'}`}
+      className={`y-set ${field.kind === 'objects' ? 'md:grid-cols-1' : ''}`}
       data-changed={changed ? 'true' : undefined}
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={id} className="font-mono text-[12.5px] font-semibold break-all">
+          <label htmlFor={id} className="font-mono text-[13px] font-semibold break-all">
             {parent !== '' && <span className="font-normal text-muted">{parent}.</span>}
             {field.name}
           </label>
@@ -269,17 +268,17 @@ export function FieldRow({
             </Badge>
           )}
           {field.readOnly && (
-            <span className="inline-flex items-center gap-1 text-[11.5px] text-muted">
+            <span className="inline-flex items-center gap-1 text-[12px] text-muted">
               <IconLock className="size-3" /> change on the server
             </span>
           )}
         </div>
         {field.description !== undefined && (
-          <p id={descId} className="mt-0.5 text-[12.5px] text-muted">
+          <p id={descId} className="y-m mt-0.5">
             {field.description}
           </p>
         )}
-        <p className="mt-0.5 text-[11.5px] text-subtle">
+        <p className="y-setkey mt-1">
           {field.hasDefault ? `default: ${defaultText(field.defaultValue)}` : 'no default'}
           {bounds !== '' ? ` · ${bounds}` : ''}
           {field.kind === 'enum' && field.options !== undefined
@@ -287,7 +286,7 @@ export function FieldRow({
             : ''}
         </p>
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1 md:items-stretch">
         {field.kind === 'objects' ? (
           <ObjectListEditor
             field={field}
@@ -302,13 +301,10 @@ export function FieldRow({
           />
         ) : field.kind === 'json' ? (
           <>
-            <pre
-              id={id}
-              className="max-h-40 overflow-auto rounded-lg border border-line bg-sunken px-2.5 py-2 font-mono text-[11.5px] break-all whitespace-pre-wrap"
-            >
+            <pre id={id} className="y-code max-h-40 overflow-auto">
               {current === undefined ? '(not set)' : JSON.stringify(current)}
             </pre>
-            <p className="text-[11.5px] text-muted">Edit these in the YAML tab.</p>
+            <p className="y-d">Edit these in the YAML tab.</p>
             {nested.map((e) => (
               <span key={e.key} className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
                 <span className="font-mono text-muted">{e.key.slice(field.key.length)}</span>
@@ -340,16 +336,16 @@ export function FieldRow({
             }}
           />
         )}
-        {cron !== null && <p className="text-[11.5px] text-muted">{cron}</p>}
+        {cron !== null && <p className="y-d">{cron}</p>}
         {problem !== null && (
-          <p className="text-[11.5px] text-bad-fg" role="alert">
+          <p className="y-err text-[12px]" role="alert">
             {problem}
           </p>
         )}
         {entry !== undefined && (
           <button
             type="button"
-            className="y-link self-start text-[11.5px]"
+            className="y-link self-start text-[12px]"
             onClick={() => {
               onRevert(field.key);
             }}
@@ -434,7 +430,7 @@ function ObjectListEditor({
           <details
             key={item.origin !== null ? `entry-${String(item.origin)}` : `new-${String(pos)}`}
             open={item.origin === null || mine.length > 0}
-            className="group/entry rounded-lg border border-line"
+            className="group/entry rounded-lg border border-line bg-surface"
             data-entry={pos}
           >
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 select-none [&::-webkit-details-marker]:hidden">
@@ -470,7 +466,7 @@ function ObjectListEditor({
                 ))}
               </ul>
             )}
-            <div className="flex flex-col divide-y divide-line border-t border-line px-2">
+            <div className="flex flex-col border-t border-line">
               {fields.map((f) => (
                 <FieldRow
                   key={f.key}
@@ -575,33 +571,54 @@ export function SettingsForm({
   const sections = groupSections(shown, view.descriptions);
   const narrowed = query !== '' || filter !== 'all';
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox
-          label="Search keys"
-          placeholder="Search keys and meanings (budget, quiet…)"
+          label="Find a setting"
+          placeholder="Find a setting (budget, quiet…)"
           value={query}
           onChange={setQuery}
           className="min-w-[16rem] flex-1"
         />
-        <Segmented
-          label="Show"
-          value={filter}
-          options={FILTERS}
-          onChange={(v) => {
-            setFilter(v);
-          }}
-        />
-        <span className="text-[12px] text-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              className="y-chipbtn"
+              aria-pressed={filter === f.value}
+              onClick={() => {
+                setFilter(f.value);
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="y-d tabular-nums">
           {shown.length} of {fields.length} keys
         </span>
       </div>
       {sections.length === 0 ? (
-        <EmptyState>
+        <EmptyCard
+          title={filter === 'changed' && query === '' ? 'No edits yet' : 'No setting matches'}
+          action={
+            <button
+              type="button"
+              className="y-btn"
+              onClick={() => {
+                setQuery('');
+                setFilter('all');
+              }}
+            >
+              Show all settings
+            </button>
+          }
+        >
           {filter === 'changed' && query === ''
-            ? 'No edits yet.'
-            : 'No key matches. Try another word, or show all keys.'}
-        </EmptyState>
+            ? 'What you change shows up here before you apply it.'
+            : 'Try a shorter word, or look through all settings.'}
+        </EmptyCard>
       ) : (
         sections.map((s) => {
           const edited = s.fields.filter((f) => isFieldChanged(f, draft, config)).length;
@@ -610,22 +627,21 @@ export function SettingsForm({
               // Remount when the search or filter starts or ends, so matches open by themselves.
               key={`${s.id}-${narrowed ? 'open' : 'closed'}`}
               open={narrowed || s.id === 'general'}
-              className="group y-card"
+              className="y-card y-fold"
             >
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 select-none [&::-webkit-details-marker]:hidden">
-                <IconChevron className="size-3.5 text-muted transition-transform group-open:rotate-90" />
-                <h2 className="y-card-title font-mono">{s.title}</h2>
+              <summary>
+                <h2 className="font-mono">{s.title}</h2>
+                <span className="y-h2-n text-[13px]">{s.fields.length}</span>
                 {s.description !== undefined && (
-                  <span className="hidden truncate text-[12px] text-muted md:inline">
-                    {s.description}
+                  <span className="y-d hidden truncate font-normal md:inline">{s.description}</span>
+                )}
+                {edited > 0 && (
+                  <span className="ml-auto">
+                    <Badge tone="info">{edited} edited</Badge>
                   </span>
                 )}
-                <span className="ml-auto flex shrink-0 items-center gap-2 text-[12px] text-muted">
-                  {edited > 0 && <Badge tone="info">{edited} edited</Badge>}
-                  {s.fields.length} {s.fields.length === 1 ? 'key' : 'keys'}
-                </span>
               </summary>
-              <div className="flex flex-col divide-y divide-line border-t border-line px-3 pb-1">
+              <div className="border-t border-line">
                 {s.fields.map((f) => (
                   <FieldRow
                     key={f.key}

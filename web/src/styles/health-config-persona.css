@@ -1,4 +1,13 @@
 /* Page styles for this group of pages (merged into theme.css later). */
 
 @layer components {
+  /* A card that warns (old keys, a file changed under the edits). */
+  .hcp-warn {
+    border-color: var(--y-warn-line);
+  }
+  /* Tabs that are ARIA tabs (Config): the selected one looks like the current page's tab. */
+  .y-tab[aria-selected='true'] {
+    @apply text-fg;
+    border-color: var(--y-accent);
+  }
 }

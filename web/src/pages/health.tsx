@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Bars, Meter } from '../components/kit/charts';
 import { Segmented } from '../components/kit/controls';
 import { StatusBadge } from '../components/kit/status-badge';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { IconCheck } from '../components/icons';
 import { AnalysisExportPanel } from '../components/analysis-export';
 import { HealthActivitySection } from '../components/health-activity';
 import { getJson } from '../lib/api';
@@ -35,68 +37,50 @@ import { useBackupStatus, useNow, useReleaseList } from '../lib/shell-data';
 import { dayBefore } from '../lib/costs';
 import { daysAgoStartIso } from '../lib/time';
 
-function Card({
-  title,
-  sub,
-  action,
-  children,
-}: {
-  title: string;
-  sub?: ReactNode;
-  action?: { to: string; label: string };
-  children: ReactNode;
-}) {
-  return (
-    <section className="y-card p-4" aria-label={title}>
-      <header className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="y-card-title">{title}</h2>
-          {sub !== undefined && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
-        </div>
-        {action !== undefined && (
-          <Link to={action.to} className="y-link shrink-0 text-[12.5px]">
-            {action.label} →
-          </Link>
-        )}
-      </header>
-      {children}
-    </section>
-  );
-}
-
 const TONE_LABEL: Record<SystemTile['tone'], string> = {
-  ok: 'fine',
+  ok: 'working',
   warn: 'look',
-  bad: 'failing',
+  bad: 'not working',
   quiet: 'unknown',
 };
 
-/** One system tile, linking to its page under Advanced › System (or Jobs). */
+/** One part of the system as a row: its state, what it says, and a link to its page. */
 export function SystemTileView({ tile }: { tile: SystemTile }) {
   return (
-    <Link
-      to={tile.to}
-      className="y-card block min-w-0 p-4 transition-colors hover:border-line-strong"
-      aria-label={`${tile.label}: ${tile.value}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-muted">{tile.label}</span>
+    <li className="y-row" data-tight="true">
+      <div className="y-rt">
+        <div className="y-line">
+          <span className="y-state-dot" data-tone={tile.tone} aria-hidden="true" />
+          <Link to={tile.to} className="y-t" aria-label={`${tile.label}: ${tile.value}`}>
+            {tile.label}
+          </Link>
+        </div>
         <StatusBadge tone={tile.tone} label={TONE_LABEL[tile.tone]} />
       </div>
-      <div className="mt-1.5 truncate text-[20px] leading-tight font-semibold tracking-tight">
-        {tile.value}
-      </div>
-      <div className="mt-1.5 line-clamp-2 text-[12px] break-words text-muted">{tile.detail}</div>
-    </Link>
+      <p className="y-m">
+        {tile.value !== '—' && `${tile.value} · `}
+        {tile.detail}
+      </p>
+    </li>
   );
 }
+
+/** The page each system part links to, for the button of a problem in Needs you. */
+const OPEN_LABEL: Record<SystemTile['key'], string> = {
+  backup: 'Open Backup',
+  update: 'Look at the update',
+  jobs: 'Open Jobs',
+  doctor: 'Open Doctor',
+};
 
 type Span = '7' | '30';
 
 /**
- * Health: is the system well. Today's spend against the cap and the spend of the last 7 or 30
- * days, how often the models failed, and one tile per system part linking to its page. A monitor
- * only: what changes something (a backup, an update, a doctor run) stays on its own page.
+ * Health: is everything working, and what does it cost. What needs you first (a failed backup or
+ * job, an update, a failed doctor check, the budget near its cap), then the models' failures, her
+ * loop per hour, the jobs and the doctor, and beside them the budget, the spend per day and one
+ * row per system part linking to its page. A monitor only: what changes something (a backup, an
+ * update, a doctor run) stays on its own page.
  */
 export function HealthPage() {
   const now = useNow(60_000);
@@ -171,138 +155,256 @@ export function HealthPage() {
     now,
   });
 
+  const problems = tiles.filter((t) => t.tone === 'bad' || t.tone === 'warn');
+  const budgetProblem = cap !== null && cap.tone !== 'ok';
+  const needsCount = problems.length + (budgetProblem ? 1 : 0);
+
   return (
-    <div className="flex max-w-6xl flex-col gap-5">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Health</h1>
-        <p className="mt-0.5 text-[13px] text-muted">
-          What it costs, how often the models fail, and how the system parts are. Everything that
-          changes something stays on its own page.
-        </p>
+    <div className="y-page">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">Health</h1>
+          <p className="y-sub">Is everything working, and what does it cost.</p>
+        </div>
+        <div className="y-tools">
+          <Segmented<Span>
+            label="Days shown"
+            value={span}
+            options={[
+              { value: '7', label: 'Last 7 days' },
+              { value: '30', label: 'Last 30 days' },
+            ]}
+            onChange={setSpan}
+          />
+        </div>
       </div>
 
-      <section aria-label="System" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <SystemTileView key={t.key} tile={t} />
-        ))}
+      <section className="y-sec" aria-label="Needs you">
+        <h2 className="y-h2">
+          Needs you <span className="y-h2-n">{needsCount}</span>
+        </h2>
+        {needsCount === 0 ? (
+          <EmptyCard title="Everything works" icon={<IconCheck className="size-6" />}>
+            Problems with the backup, the update, the jobs, the doctor or the budget show up here
+            first.
+          </EmptyCard>
+        ) : (
+          <div className="y-card">
+            {budgetProblem && (
+              <article className="y-row">
+                <div className="y-rt">
+                  <span className="y-t">
+                    {cap.tone === 'bad'
+                      ? 'The daily budget is used up'
+                      : 'The budget is nearly used'}
+                  </span>
+                  <StatusBadge
+                    tone={cap.tone}
+                    label={cap.tone === 'bad' ? 'over the cap' : 'near the cap'}
+                  />
+                </div>
+                <p className="y-m">{capLine(cap)}</p>
+                <div className="y-acts">
+                  <Link to="/costs" className="y-btn" data-variant="primary">
+                    See where the money goes
+                  </Link>
+                  <Link to="/settings" className="y-btn">
+                    Change the limits
+                  </Link>
+                </div>
+              </article>
+            )}
+            {problems.map((t) => (
+              <article key={t.key} className="y-row">
+                <div className="y-rt">
+                  <span className="y-t">
+                    {t.label}: {t.value}
+                  </span>
+                  <StatusBadge tone={t.tone} label={TONE_LABEL[t.tone]} />
+                </div>
+                <p className="y-m">{t.detail}</p>
+                <div className="y-acts">
+                  <Link to={t.to} className="y-btn" data-variant="primary">
+                    {OPEN_LABEL[t.key]}
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <Card
-          title="Spend"
-          sub={cap !== null ? capLine(cap) : status.isError ? 'The status could not be read.' : ''}
-          action={{ to: '/costs', label: 'Costs in detail' }}
-        >
-          {cap !== null && (
-            <div className="flex flex-col gap-1.5">
-              <Meter
-                fill={cap.capUsd > 0 ? cap.spentUsd / cap.capUsd : cap.spentUsd > 0 ? 1 : 0}
-                tone={cap.tone}
-                label="Today's spend of the daily cap"
+      <div className="y-two">
+        <div className="y-col">
+          <section className="y-sec" aria-label="Model errors">
+            <h2 className="y-h2">
+              Model errors <span className="y-h2-n">{errors7.models.length}</span>
+            </h2>
+            {costs.data !== undefined && (
+              <p className="y-m">
+                {formatRate(errors7.total.rate)} of {formatInt(errors7.total.calls)} calls failed in
+                7 days · today {formatRate(errorsToday.total.rate)}
+              </p>
+            )}
+            {th !== null && (
+              <p className="y-m">
+                Last 24 hours: {formatInt(th.turns)} turns · {formatInt(th.failed)} failed ·{' '}
+                {formatInt(th.fallbacks)} answered by a fallback model
+                {turns.data?.nextCursor !== null
+                  ? ' (more than one page: counts are lower bounds)'
+                  : ''}
+              </p>
+            )}
+            {costs.isPending ? (
+              <SkeletonRows rows={3} lines={1} tight label="Loading the model calls" />
+            ) : costs.isError ? (
+              <LoadFailed
+                what="The costs"
+                error={costs.error}
+                onRetry={() => void costs.refetch()}
               />
-              {inner !== null && (
-                <>
-                  <div className="mt-2 text-[12px] text-muted">
-                    Inner life: {formatUsd(inner.spentUsd)} of {formatUsd(inner.capUsd)}
-                    {inner.percent !== null ? ` · ${String(inner.percent)} %` : ''}
-                  </div>
-                  <Meter fill={inner.fill} tone={inner.tone} label="Inner-life spend of its cap" />
-                </>
-              )}
-            </div>
-          )}
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <span className="text-[12px] text-muted">
-              {costs.data !== undefined
-                ? `${formatUsd(total)} in ${span} days · avg ${formatUsd(total / Number(span))} / day`
-                : costs.isError
-                  ? 'The costs could not be read.'
-                  : 'Loading…'}
-            </span>
-            <Segmented<Span>
-              label="Days shown"
-              value={span}
-              options={[
-                { value: '7', label: '7 days' },
-                { value: '30', label: '30 days' },
-              ]}
-              onChange={setSpan}
-            />
-          </div>
-          <div className="mt-2">
-            <Bars
-              label={`Spend per day, last ${span} days`}
-              data={days.map((d) => ({
-                key: d.day,
-                value: d.usd,
-                label: d.label,
-                title: `${d.day}: ${formatUsd(d.usd)}`,
-                current: d.today,
-              }))}
-            />
-          </div>
-        </Card>
-
-        <Card
-          title="Model errors"
-          sub={
-            costs.data !== undefined
-              ? `${formatRate(errors7.total.rate)} of ${formatInt(errors7.total.calls)} calls failed in 7 days · today ${formatRate(errorsToday.total.rate)}`
-              : undefined
-          }
-          action={{ to: '/runs', label: 'Runs' }}
-        >
-          {th !== null && (
-            <p className="mb-3 text-[13px]">
-              Last 24 hours: {formatInt(th.turns)} turns · {formatInt(th.failed)} failed ·{' '}
-              {formatInt(th.fallbacks)} answered by a fallback model
-              {turns.data?.nextCursor !== null
-                ? ' (more than one page: counts are lower bounds)'
-                : ''}
-            </p>
-          )}
-          {errors7.models.length === 0 ? (
-            <p className="text-[13px] text-muted">
-              {costs.isError ? 'The costs could not be read.' : 'No model calls in 7 days.'}
-            </p>
-          ) : (
-            <div className="overflow-hidden rounded-lg border border-line">
-              <table className="y-table" data-density="dense">
-                <thead>
-                  <tr>
-                    <th scope="col">Model</th>
-                    <th scope="col" className="text-right">
-                      Calls
-                    </th>
-                    <th scope="col" className="text-right">
-                      Failed
-                    </th>
-                    <th scope="col" className="text-right">
-                      Rate
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {errors7.models.slice(0, 8).map((m) => (
-                    <tr key={m.model}>
-                      <td className="font-mono text-[12px] break-all">{m.model}</td>
-                      <td className="text-right tabular-nums">{formatInt(m.calls)}</td>
-                      <td className="text-right tabular-nums">{formatInt(m.failed)}</td>
-                      <td
-                        className={`text-right tabular-nums ${m.rate >= 0.05 ? 'text-bad-fg' : ''}`}
-                      >
-                        {formatRate(m.rate)}
-                      </td>
+            ) : errors7.models.length === 0 ? (
+              <EmptyCard title="No model calls in 7 days">
+                Every call to a model is counted here, with the ones that failed.
+              </EmptyCard>
+            ) : (
+              <div className="y-card">
+                <table className="y-tbl" data-stack="true">
+                  <thead>
+                    <tr>
+                      <th scope="col">Model</th>
+                      <th scope="col" className="y-num-c">
+                        Calls
+                      </th>
+                      <th scope="col" className="y-num-c">
+                        Failed
+                      </th>
+                      <th scope="col" className="y-num-c">
+                        Rate
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {errors7.models.slice(0, 8).map((m) => (
+                      <tr key={m.model}>
+                        <th scope="row" className="font-mono text-[12.5px] break-all">
+                          {m.model}
+                        </th>
+                        <td className="y-num-c" data-l="Calls">
+                          {formatInt(m.calls)}
+                        </td>
+                        <td className="y-num-c" data-l="Failed">
+                          {formatInt(m.failed)}
+                        </td>
+                        <td
+                          className={`y-num-c ${m.rate >= 0.05 ? 'text-bad-fg' : ''}`}
+                          data-l="Rate"
+                        >
+                          {formatRate(m.rate)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <HealthActivitySection now={now} />
+          <AnalysisExportPanel now={now} />
+        </div>
+
+        <div className="y-col">
+          <section className="y-sec" aria-label="Budget">
+            <h2 className="y-h2">Budget</h2>
+            {cap !== null ? (
+              <div className="y-card">
+                <div className="y-pad flex flex-col gap-2">
+                  <p>
+                    <b className="y-big">{formatUsd(cap.spentUsd)}</b>{' '}
+                    <span className="y-m">of {formatUsd(cap.capUsd)} today</span>
+                  </p>
+                  <Meter
+                    fill={cap.capUsd > 0 ? cap.spentUsd / cap.capUsd : cap.spentUsd > 0 ? 1 : 0}
+                    tone={cap.tone}
+                    label="Today's spend of the daily cap"
+                  />
+                  {cap.percent !== null && (
+                    <p className="y-d">{cap.percent} % of the daily budget used</p>
+                  )}
+                </div>
+                {inner !== null && (
+                  <div className="y-pad flex flex-col gap-2 border-t border-line">
+                    <p>
+                      <b className="y-big">{formatUsd(inner.spentUsd)}</b>{' '}
+                      <span className="y-m">of {formatUsd(inner.capUsd)} for her inner life</span>
+                    </p>
+                    <Meter
+                      fill={inner.fill}
+                      tone={inner.tone}
+                      label="Inner-life spend of its cap"
+                    />
+                    <p className="y-d">
+                      Thinking, research and heartbeats
+                      {inner.percent !== null ? ` · ${String(inner.percent)} %` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : status.isError ? (
+              <LoadFailed what="The status" error={status.error} />
+            ) : (
+              <SkeletonRows rows={1} lines={2} label="Loading the budget" />
+            )}
+            <div className="y-line">
+              <Link to="/settings" className="y-btn">
+                Change the limits
+              </Link>
+              <Link to="/costs" className="y-link text-[13px]">
+                See where the money goes
+              </Link>
             </div>
-          )}
-        </Card>
+          </section>
+
+          <section className="y-sec" aria-label="Spend per day">
+            <h2 className="y-h2">
+              Spend per day <span className="y-h2-n">{span} days</span>
+            </h2>
+            <div className="y-card y-pad flex flex-col gap-2">
+              <p className="y-m">
+                {costs.data !== undefined
+                  ? `${formatUsd(total)} in ${span} days · avg ${formatUsd(total / Number(span))} / day`
+                  : costs.isError
+                    ? 'The costs could not be read.'
+                    : 'Loading…'}
+              </p>
+              <Bars
+                label={`Spend per day, last ${span} days`}
+                data={days.map((d) => ({
+                  key: d.day,
+                  value: d.usd,
+                  label: d.label,
+                  title: `${d.day}: ${formatUsd(d.usd)}`,
+                  current: d.today,
+                }))}
+              />
+            </div>
+          </section>
+
+          <section className="y-sec" aria-label="System">
+            <h2 className="y-h2">
+              System <span className="y-h2-n">{tiles.length}</span>
+            </h2>
+            <ul className="y-card">
+              {tiles.map((t) => (
+                <SystemTileView key={t.key} tile={t} />
+              ))}
+            </ul>
+            <Link to="/jobs" className="y-link text-[13px]">
+              All jobs
+            </Link>
+          </section>
+        </div>
       </div>
-      <HealthActivitySection now={now} />
-      <AnalysisExportPanel now={now} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { ConfigVersion, ConfigView } from '../lib/settings';
 import { useConfigHistory, useConfigVersion } from '../lib/settings-queries';
 import { actionLabel, shortId } from './admin-requests';
 import { FileDiffView } from './diff-view';
-import { Card, EmptyState, ErrorState, Spinner } from './ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
 
 /** One saved version compared with the live file (red: live now, green: the version). */
 export function ConfigVersionDiff({
@@ -15,13 +15,14 @@ export function ConfigVersionDiff({
   live: Pick<ConfigView, 'file' | 'text'>;
 }) {
   const q = useConfigVersion(id);
-  if (q.isPending) return <Spinner />;
-  if (q.isError) return <ErrorState error={q.error} />;
+  if (q.isPending)
+    return <SkeletonRows rows={2} lines={2} card={false} label="Loading the version" />;
+  if (q.isError) return <LoadFailed what="The version" error={q.error} />;
   if (q.data.text === live.text)
-    return <EmptyState>This version is identical to the live file.</EmptyState>;
+    return <p className="y-m">This version is identical to the live file.</p>;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted">
+      <p className="y-m">
         What a rollback to this version would change (red: live now, green: the version).
       </p>
       <FileDiffView
@@ -52,91 +53,76 @@ export function SettingsHistory({
   const history = useConfigHistory();
   const [compare, setCompare] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-4">
-      <p className="max-w-3xl text-muted">
+    <section className="y-sec" aria-label="Saved versions">
+      <p className="y-m">
         Every change saves the file as it was before, so it can be restored. A rollback restores a
         version exactly, comments included. The file before the rollback is saved too, so a rollback
         can be undone.
       </p>
       {history.isPending ? (
-        <Spinner />
+        <SkeletonRows rows={3} lines={2} tight label="Loading the saved versions" />
       ) : history.isError ? (
-        <ErrorState error={history.error} onRetry={() => void history.refetch()} />
+        <LoadFailed
+          what="The saved versions"
+          error={history.error}
+          onRetry={() => void history.refetch()}
+        />
       ) : history.data.versions.length === 0 ? (
-        <EmptyState>No saved versions yet. The first change saves one.</EmptyState>
+        <EmptyCard title="No saved versions yet">The first change you apply saves one.</EmptyCard>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Saved</th>
-                <th scope="col">Before</th>
-                <th scope="col">Request</th>
-                <th scope="col">Changed keys</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.data.versions.map((v) => (
-                <tr key={v.id}>
-                  <td className="whitespace-nowrap">
-                    <div>{formatDateTime(v.createdAt)}</div>
-                    <div className="font-mono text-xs text-muted">{v.id}</div>
-                  </td>
-                  <td>{actionLabel(v.action)}</td>
-                  <td className="font-mono text-xs" title={v.requestId}>
-                    {shortId(v.requestId)}
-                  </td>
-                  <td className="max-w-xs">
-                    <div
-                      className="truncate font-mono text-xs"
-                      title={v.paths.length > 0 ? v.paths.join(', ') : undefined}
-                    >
-                      {v.paths.length > 0 ? v.paths.join(', ') : '—'}
-                    </div>
-                    {v.note !== undefined && (
-                      <div className="truncate text-xs text-muted" title={v.note}>
-                        {v.note}
-                      </div>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        aria-expanded={compare === v.id}
-                        onClick={() => {
-                          setCompare(compare === v.id ? null : v.id);
-                        }}
-                      >
-                        {compare === v.id ? 'Hide comparison' : 'Compare with live'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={busy}
-                        onClick={() => {
-                          onRollback(v);
-                        }}
-                      >
-                        Roll back…
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="y-card" aria-label="Versions">
+          {history.data.versions.map((v) => (
+            <li key={v.id} className="y-row" data-tight="true">
+              <div className="y-rt">
+                <span className="y-t">
+                  Before: {actionLabel(v.action)}
+                  {v.paths.length > 0 && (
+                    <span className="font-mono text-[12.5px] font-normal text-muted">
+                      {' '}
+                      · {v.paths.join(', ')}
+                    </span>
+                  )}
+                </span>
+                <span className="y-d whitespace-nowrap">{formatDateTime(v.createdAt)}</span>
+              </div>
+              {v.note !== undefined && <p className="y-m">{v.note}</p>}
+              <p className="y-d y-dots flex flex-wrap gap-x-2">
+                <span className="font-mono">{v.id}</span>
+                <span className="font-mono" title={v.requestId}>
+                  request {shortId(v.requestId)}
+                </span>
+              </p>
+              <div className="y-acts">
+                <button
+                  type="button"
+                  className="y-btn"
+                  aria-expanded={compare === v.id}
+                  onClick={() => {
+                    setCompare(compare === v.id ? null : v.id);
+                  }}
+                >
+                  {compare === v.id ? 'Hide comparison' : 'Compare with live'}
+                </button>
+                <button
+                  type="button"
+                  className="y-btn"
+                  disabled={busy}
+                  onClick={() => {
+                    onRollback(v);
+                  }}
+                >
+                  Go back to before this…
+                </button>
+              </div>
+              {compare === v.id && (
+                <div className="mt-2">
+                  <ConfigVersionDiff id={v.id} live={live} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-      {compare !== null && (
-        <Card title={`Version ${compare} compared with the live file`}>
-          <ConfigVersionDiff id={compare} live={live} />
-        </Card>
-      )}
-    </div>
+    </section>
   );
 }

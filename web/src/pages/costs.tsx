@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Meter, Ring, Sparkline } from '../components/kit/charts';
+import { Meter, Sparkline } from '../components/kit/charts';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { Segmented } from '../components/kit/controls';
 import { Cost, costText } from '../components/kit/cost';
 import { DataTable, TableMessage, type Column } from '../components/kit/data-table';
@@ -9,7 +9,6 @@ import { FilterBar, type FilterField } from '../components/kit/filter-bar';
 import { KindIcon } from '../components/kit/kind-icon';
 import { StatTile } from '../components/kit/stat-tile';
 import { RunDrawer } from '../components/run-drawer';
-import { ErrorState } from '../components/ui';
 import { getJson } from '../lib/api';
 import {
   axisMax,
@@ -59,33 +58,6 @@ const RUN_LISTS: readonly (string | undefined)[] = [
   'mind',
 ];
 
-function Section({
-  title,
-  sub,
-  aside,
-  children,
-  className,
-}: {
-  title: string;
-  sub?: ReactNode;
-  aside?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={`y-card p-4 ${className ?? ''}`} aria-label={title}>
-      <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="y-card-title">{title}</h2>
-          {sub !== undefined && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
-        </div>
-        {aside}
-      </header>
-      {children}
-    </section>
-  );
-}
-
 /** Spend per day stacked by role (or by origin), with the daily budget as a dashed line. */
 export function StackedDays({
   days,
@@ -107,15 +79,15 @@ export function StackedDays({
   const every = n > 14 ? 5 : 1;
   return (
     <div>
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
         {series.map((s) => (
-          <li key={s.role} className="flex items-center gap-1.5">
+          <li key={s.role} className="y-key">
             <span
               className={`size-2.5 rounded-[3px] y-cost-swatch-${s.layer}`}
               aria-hidden="true"
             />
-            {s.role}
-            <span className="text-muted tabular-nums">{s.percent} %</span>
+            <span className="text-fg">{s.role}</span>
+            <span className="tabular-nums">{s.percent} %</span>
           </li>
         ))}
       </ul>
@@ -178,7 +150,7 @@ export function StackedDays({
               </line>
             )}
           </svg>
-          <div className="mt-1 flex text-[10.5px] text-muted">
+          <div className="mt-1 flex text-[12px] text-subtle tabular-nums">
             {days.map((d, i) => (
               <span key={d.day} className="flex-1 text-center whitespace-nowrap">
                 {d.today ? 'today' : (n - 1 - i) % every === 0 ? d.label : ''}
@@ -188,7 +160,7 @@ export function StackedDays({
         </div>
       </div>
       {budget !== null && budget > 0 && (
-        <p className="mt-2 text-[11.5px] text-muted">
+        <p className="y-d mt-2">
           <span className="mr-1.5 inline-block w-4 border-t border-dashed border-bad align-middle" />
           daily budget {formatUsd(budget)}
         </p>
@@ -234,23 +206,25 @@ export function ModelTable({
   fallbackBy: ReadonlyMap<string, number>;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="y-table">
+    <div className="y-card overflow-x-auto">
+      <table className="y-tbl" data-stack="true">
         <caption className="sr-only">Cost by model</caption>
         <thead>
           <tr>
             <th scope="col">Model</th>
-            <th scope="col" className="text-right">
+            <th scope="col" className="y-num-c">
               Calls
             </th>
-            <th scope="col" className="text-right">
+            <th scope="col" className="y-num-c">
               Tokens
             </th>
-            <th scope="col" className="text-right">
+            <th scope="col" className="y-num-c">
               Cost
             </th>
-            <th scope="col">Share</th>
-            <th scope="col" className="text-right">
+            <th scope="col" className="max-2xl:hidden">
+              Share
+            </th>
+            <th scope="col" className="y-num-c">
               Fallbacks
             </th>
           </tr>
@@ -258,8 +232,10 @@ export function ModelTable({
         <tbody>
           {models.map((m) => (
             <tr key={m.model}>
-              <td className="font-mono text-[12px] break-all">{m.model}</td>
-              <td className="text-right tabular-nums">
+              <th scope="row" className="font-mono text-[12.5px] [overflow-wrap:anywhere]">
+                {m.model}
+              </th>
+              <td className="y-num-c" data-l="Calls">
                 {formatInt(m.calls)}
                 {m.failed > 0 && (
                   <span className="text-bad-fg" title="Failed calls">
@@ -268,9 +244,13 @@ export function ModelTable({
                   </span>
                 )}
               </td>
-              <td className="text-right whitespace-nowrap tabular-nums">{tokensText(m.tokens)}</td>
-              <td className="text-right tabular-nums">{costText(m.usd)}</td>
-              <td className="w-24">
+              <td className="y-num-c whitespace-nowrap" data-l="Tokens">
+                {tokensText(m.tokens)}
+              </td>
+              <td className="y-num-c" data-l="Cost">
+                {costText(m.usd)}
+              </td>
+              <td className="w-24 max-2xl:hidden">
                 <svg
                   viewBox="0 0 100 6"
                   preserveAspectRatio="none"
@@ -289,7 +269,9 @@ export function ModelTable({
                   />
                 </svg>
               </td>
-              <td className="text-right tabular-nums">{fallbackBy.get(m.model) ?? 0}</td>
+              <td className="y-num-c" data-l="Fallbacks">
+                {fallbackBy.get(m.model) ?? 0}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -443,21 +425,40 @@ export function CostsPage() {
   if (filters.role !== '' && !filterFields[0]?.options?.some((o) => o.value === filters.role))
     filterFields[0] = { key: 'role', label: 'Role', placeholder: 'chat, background…' };
 
+  const stackSwitch =
+    origins !== null ? (
+      <Segmented<StackBy>
+        label="Stack by"
+        value={by}
+        options={[
+          { value: 'role', label: 'By role' },
+          { value: 'origin', label: 'By origin' },
+        ]}
+        onChange={(v) => {
+          setParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              if (v === 'role') next.delete('by');
+              else next.set('by', v);
+              return next;
+            },
+            { replace: true },
+          );
+        }}
+      />
+    ) : null;
+
   return (
     <div
       className={`grid gap-5 ${drawer.openId !== null ? 'xl:grid-cols-[minmax(0,1fr)_minmax(420px,540px)]' : ''}`}
     >
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="y-page min-w-0">
+        <div className="y-head">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight">Costs</h1>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {budget !== undefined
-                ? `${formatUsd(budget.spentUsd)} today of ${formatUsd(budget.dailyUsd)} · ${formatUsd(week)} this week`
-                : 'Spend per day, role and model'}
-            </p>
+            <h1 className="y-h1">Costs</h1>
+            <p className="y-sub">Where the money goes.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="y-tools">
             <FilterBar
               fields={filterFields}
               values={filters}
@@ -469,8 +470,8 @@ export function CostsPage() {
               label="Range"
               value={span}
               options={[
-                { value: '7', label: '7 days' },
-                { value: '30', label: '30 days' },
+                { value: '7', label: 'Last 7 days' },
+                { value: '30', label: 'Last 30 days' },
               ]}
               onChange={(v) => {
                 setParams(
@@ -487,27 +488,35 @@ export function CostsPage() {
           </div>
         </div>
 
+        {budget !== undefined ? (
+          <div className="y-card y-pad flex flex-col gap-2" aria-label="Today vs budget">
+            <p>
+              <b className="y-big">{formatUsd(budget.spentUsd)}</b>{' '}
+              <span className="y-m">
+                spent today, {Math.round(ratio * 100)} % of the daily budget of{' '}
+                {formatUsd(budget.dailyUsd)}
+                {budget.level !== 'ok' ? ` (${budget.level})` : ''}.
+              </span>
+            </p>
+            <Meter
+              fill={ratio}
+              tone={ratio >= 1 ? 'bad' : ratio >= 0.8 ? 'warn' : 'ok'}
+              label="Today's spend against the budget"
+            />
+            <div className="y-axis">
+              <span>$0</span>
+              <span>{formatUsd(budget.dailyUsd)}</span>
+            </div>
+          </div>
+        ) : status.isError ? (
+          <LoadFailed what="Today's budget" error={status.error} />
+        ) : (
+          <SkeletonRows rows={1} lines={2} label="Loading today's budget" />
+        )}
+
         <div
-          className={`grid grid-cols-2 gap-3 ${innerLife !== null ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'}`}
+          className={`grid grid-cols-2 gap-3 ${innerLife !== null ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}
         >
-          <StatTile
-            label="Today vs budget"
-            value={budget !== undefined ? formatUsd(budget.spentUsd) : '—'}
-            sub={
-              budget !== undefined
-                ? `of ${formatUsd(budget.dailyUsd)} · ${Math.round(ratio * 100)} % · ${budget.level}`
-                : undefined
-            }
-            visual={
-              budget !== undefined ? (
-                <Ring
-                  value={budget.spentUsd}
-                  max={budget.dailyUsd}
-                  label="Today's spend against the budget"
-                />
-              ) : undefined
-            }
-          />
           <StatTile
             label="This week"
             value={costs.data !== undefined ? formatUsd(week) : '—'}
@@ -536,66 +545,67 @@ export function CostsPage() {
           />
         </div>
 
-        <Section
-          title="Daily spend"
-          sub={
-            by === 'origin'
-              ? `${days} days · stacked by origin (every role and model) · today highlighted`
-              : `${days} days · stacked by role · today highlighted${costs.data?.complete === false ? ' · more rows than shown' : ''}`
-          }
-          aside={
-            origins !== null ? (
-              <Segmented<StackBy>
-                label="Stack by"
-                value={by}
-                options={[
-                  { value: 'role', label: 'By role' },
-                  { value: 'origin', label: 'By origin' },
-                ]}
-                onChange={(v) => {
-                  setParams(
-                    (prev) => {
-                      const next = new URLSearchParams(prev);
-                      if (v === 'role') next.delete('by');
-                      else next.set('by', v);
-                      return next;
-                    },
-                    { replace: true },
-                  );
-                }}
-              />
-            ) : undefined
-          }
-        >
+        <section className="y-sec" aria-label="Daily spend">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="y-h2">
+              Spent per day{' '}
+              <span className="y-h2-n">
+                {costs.data !== undefined ? `${formatUsd(rangeTotal)} in ${days} days` : ''}
+              </span>
+            </h2>
+            {stackSwitch}
+          </div>
           {costs.isPending ? (
-            <div className="y-skeleton h-64 w-full" aria-label="Loading the costs" />
+            <SkeletonRows rows={3} lines={1} label="Loading the costs" />
           ) : costs.isError ? (
-            <ErrorState error={costs.error} onRetry={() => void costs.refetch()} />
+            <LoadFailed what="The costs" error={costs.error} onRetry={() => void costs.refetch()} />
           ) : (by === 'origin' ? originInRange : inRange).length === 0 ? (
-            <TableMessage icon="empty" title="No spend in this range" />
-          ) : by === 'origin' ? (
-            <StackedDays
-              days={oStacks}
-              series={oSeries}
-              budget={budget?.dailyUsd ?? null}
-              by="origin"
-            />
+            <EmptyCard title="Nothing spent in this range">
+              The first costs show up after she talks or thinks.
+            </EmptyCard>
           ) : (
-            <StackedDays days={stacks} series={series} budget={budget?.dailyUsd ?? null} />
+            <div className="y-card y-pad">
+              {by === 'origin' ? (
+                <StackedDays
+                  days={oStacks}
+                  series={oSeries}
+                  budget={budget?.dailyUsd ?? null}
+                  by="origin"
+                />
+              ) : (
+                <StackedDays days={stacks} series={series} budget={budget?.dailyUsd ?? null} />
+              )}
+            </div>
           )}
-        </Section>
+          <p className="y-d">
+            {by === 'origin'
+              ? `Stacked by origin (every role and model) · today highlighted`
+              : `Stacked by role · today highlighted${costs.data?.complete === false ? ' · more rows than shown' : ''}`}
+          </p>
+        </section>
 
-        <div className="grid items-start gap-4 2xl:grid-cols-2">
-          <Section
-            title="Top runs by cost"
-            sub={`Last ${days} days${runsMore ? ' · of the latest 1 000 runs per kind' : ''}`}
-            aside={
-              <Link to="/runs" className="y-link text-[12.5px]">
-                All in Runs →
+        <div className="y-cols">
+          <section className="y-sec" aria-label="Cost by model">
+            <h2 className="y-h2">
+              By model <span className="y-h2-n">{days} days</span>
+            </h2>
+            {costs.isPending ? (
+              <SkeletonRows rows={3} lines={1} tight label="Loading the models" />
+            ) : models.length === 0 ? (
+              <EmptyCard title="No model calls in this range" />
+            ) : (
+              <ModelTable models={models} fallbackBy={fb.byModel} />
+            )}
+            <p className="y-d">Fallbacks: runs that switched to this model.</p>
+          </section>
+          <section className="y-sec" aria-label="Top runs by cost">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="y-h2">Most expensive things she did</h2>
+              <Link to="/runs" className="y-link text-[13px]">
+                All runs
               </Link>
-            }
-          >
-            <div className="overflow-hidden rounded-lg border border-line">
+            </div>
+            <div className="y-card">
               <DataTable
                 rows={topRuns(runs, 8)}
                 columns={topColumns(now, people)}
@@ -616,17 +626,10 @@ export function CostsPage() {
                 caption="Top runs by cost"
               />
             </div>
-          </Section>
-          <Section
-            title="Cost by model"
-            sub={`Last ${days} days · fallbacks = runs that switched to this model`}
-          >
-            {models.length === 0 ? (
-              <p className="text-[13px] text-muted">No model calls in this range.</p>
-            ) : (
-              <ModelTable models={models} fallbackBy={fb.byModel} />
-            )}
-          </Section>
+            <p className="y-d">
+              Last {days} days{runsMore ? ' · of the latest 1 000 runs per kind' : ''}
+            </p>
+          </section>
         </div>
       </div>
       {drawer.openId !== null && (

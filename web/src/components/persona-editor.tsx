@@ -20,9 +20,10 @@ import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { FileDiffView } from './diff-view';
 import { PersonaFilesEditor } from './persona-files-editor';
 import { StepUpDialog } from './step-up-dialog';
-import { IconCheck, IconEye } from './icons';
+import { IconCheck } from './icons';
+import { DetailDrawer } from './kit/drawer';
 import { SendingBanner } from './request-status';
-import { Badge, EmptyState } from './ui';
+import { Badge } from './ui';
 import { usePersonaName } from '../lib/persona-name';
 
 const SKIP_REASON: Record<string, string> = {
@@ -35,10 +36,7 @@ const SKIP_REASON: Record<string, string> = {
 /** The four steps of applying a change, with the current one marked. */
 export function ApplySteps({ stage }: { stage: number }) {
   return (
-    <ol
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]"
-      aria-label="Apply steps"
-    >
+    <ol className="y-steps items-center" aria-label="Apply steps">
       {APPLY_STEPS.map((label, i) => (
         <li key={label} className="flex items-center gap-2">
           {i > 0 && <span className="h-px w-6 bg-line-strong" aria-hidden="true" />}
@@ -69,17 +67,17 @@ export function ApplySteps({ stage }: { stage: number }) {
 /** The stale-preview notice: reload the live files and keep the draft for comparison. */
 function StaleNotice({ onReload, busy }: { onReload: () => void; busy: boolean }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-fg"
-    >
-      <span>
-        The live persona changed since you started editing. Reload the live files: your draft is
-        kept, and the review then compares it with the new live files.
-      </span>
-      <button type="button" className="y-btn" data-size="sm" onClick={onReload} disabled={busy}>
-        Reload live files
-      </button>
+    <div role="alert" className="y-card hcp-warn y-row">
+      <p className="y-t">The live persona changed since you started editing</p>
+      <p className="y-m">
+        Reload the live files: your draft is kept, and the review then compares it with the new live
+        files.
+      </p>
+      <div className="y-acts">
+        <button type="button" className="y-btn" onClick={onReload} disabled={busy}>
+          Reload live files
+        </button>
+      </div>
     </div>
   );
 }
@@ -195,16 +193,26 @@ export function PersonaEditor({
 
   const pending = outcome?.status === 'pending' || apply.isPending;
 
+  const discard = (): void => {
+    if (window.confirm('Discard every unsaved change?')) {
+      personaDraft.clear();
+      setMode('edit');
+    }
+  };
+  const stage = applyStage({
+    changes: changes.length,
+    reviewing: view === 'review',
+    dialogOpen,
+    request: outcome,
+    filed: requestId !== null,
+  });
+  const changedNames = changes.map((c) => c.name).join(', ');
+  const reviewTitle = `Review ${String(changes.length)} ${changes.length === 1 ? 'change' : 'changes'}`;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-7">
       {(stale || refusedStale || (dirty && liveChanged)) && (
         <StaleNotice onReload={() => void reload()} busy={reloading} />
-      )}
-      {live.skipped.length > 0 && (
-        <p className="text-xs text-muted">
-          Not editable here:{' '}
-          {live.skipped.map((s) => `${s.name} (${SKIP_REASON[s.reason] ?? s.reason})`).join(', ')}.
-        </p>
       )}
       {requestId !== null && (
         <div className="flex flex-col gap-2">
@@ -213,7 +221,6 @@ export function PersonaEditor({
             <button
               type="button"
               className="y-btn self-start"
-              data-size="sm"
               data-variant="ghost"
               onClick={() => {
                 setRequestId(null);
@@ -225,110 +232,65 @@ export function PersonaEditor({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <ApplySteps
-          stage={applyStage({
-            changes: changes.length,
-            reviewing: view === 'review',
-            dialogOpen,
-            request: outcome,
-            filed: requestId !== null,
-          })}
-        />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] text-muted">
-            {changes.length === 0
-              ? 'No unsaved changes'
-              : `${changes.length} ${changes.length === 1 ? 'file' : 'files'} edited, not live yet`}
-          </span>
-          {dirty && (
-            <button
-              type="button"
-              className="y-btn"
-              data-variant="ghost"
-              onClick={() => {
-                if (window.confirm('Discard every unsaved change?')) {
-                  personaDraft.clear();
-                  setMode('edit');
-                }
-              }}
-            >
-              Discard edits
-            </button>
-          )}
-          {view === 'review' ? (
-            <>
-              <button
-                type="button"
-                className="y-btn"
-                onClick={() => {
-                  setMode('edit');
-                }}
-              >
-                Back to editing
-              </button>
-              <button
-                type="button"
-                className="y-btn"
-                data-variant="primary"
-                disabled={changes.length === 0 || problems.length > 0 || pending}
-                onClick={() => {
-                  setDialogError(null);
-                  setDialogOpen(true);
-                }}
-              >
-                <IconCheck className="size-4" />
-                Apply…
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="y-btn"
-              data-variant="primary"
-              disabled={changes.length === 0 || pending}
-              onClick={() => {
-                setMode('review');
-              }}
-            >
-              <IconEye className="size-4" />
-              Review &amp; apply
-            </button>
-          )}
+      {changes.length > 0 && (
+        <section className="y-sec" aria-label="Not live yet">
+          <h2 className="y-h2">
+            Not live yet <span className="y-h2-n">{changes.length}</span>
+          </h2>
+          <div className="y-card">
+            <article className="y-row">
+              <div className="y-rt">
+                <span className="y-t">
+                  {changes.length === 1
+                    ? 'One edited file is not live yet'
+                    : `${String(changes.length)} edited files are not live yet`}
+                </span>
+                <span className="y-badge" data-tone="warn">
+                  not applied
+                </span>
+              </div>
+              <p className="y-m">
+                <span className="font-mono text-[12.5px]">{changedNames}</span>. {name} still uses
+                the live version.
+              </p>
+              <ApplySteps stage={stage} />
+              <div className="y-acts">
+                <button
+                  type="button"
+                  className="y-btn"
+                  data-variant="primary"
+                  disabled={pending}
+                  onClick={() => {
+                    setMode('review');
+                  }}
+                >
+                  Review and apply
+                </button>
+                <button type="button" className="y-btn" data-variant="ghost" onClick={discard}>
+                  Undo the edits
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
+      {changes.length === 0 && dirty && (
+        <div className="y-line">
+          <span className="y-m">No unsaved changes left.</span>
+          <button type="button" className="y-btn" data-variant="ghost" onClick={discard}>
+            Discard edits
+          </button>
         </div>
-      </div>
-      {problems.length > 0 ? (
-        <ul role="alert" className="flex flex-col gap-1.5">
-          {problems.map((p) => (
-            <li key={p} className="y-request" data-tone="bad">
-              <span className="y-request-dot" aria-hidden="true" />
-              <span className="text-fg">{p}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        changes.length > 0 && (
-          <p className="text-[12px] text-ok-fg">
-            ✓ Within the size limits · {changes.length} of at most {PERSONA_MAX_FILES} files · the
-            server checks the files again before installing them
-          </p>
-        )
       )}
 
-      {view === 'review' ? (
-        <section aria-labelledby={`${editorId}-review`} className="flex flex-col gap-3">
-          <h2 id={`${editorId}-review`} className="y-card-title">
-            Changes against the live persona
-          </h2>
-          {changes.length === 0 ? (
-            <EmptyState>No changes.</EmptyState>
-          ) : (
-            changes.map((c) => (
-              <FileDiffView key={c.name} name={c.name} before={c.before} after={c.after} />
-            ))
-          )}
-        </section>
-      ) : (
+      <section className="y-sec" aria-label="Files">
+        {live.skipped.length > 0 && (
+          <p className="y-d">
+            Not editable here:{' '}
+            {live.skipped.map((s) => `${s.name} (${SKIP_REASON[s.reason] ?? s.reason})`).join(', ')}
+            .
+          </p>
+        )}
         <PersonaFilesEditor
           names={names}
           current={current}
@@ -349,6 +311,112 @@ export function PersonaEditor({
             setMode('edit');
           }}
         />
+      </section>
+
+      {view === 'review' && (
+        <DetailDrawer
+          overlay
+          copyLink={false}
+          label={reviewTitle}
+          crumb={reviewTitle}
+          onClose={() => {
+            setMode('edit');
+          }}
+        >
+          <header className="y-dh">
+            <div>
+              <h2 className="y-h1">{reviewTitle}</h2>
+              <div className="y-line">
+                <span className="y-badge" data-tone="warn">
+                  not live yet
+                </span>
+                <span className="y-d font-mono">{changedNames}</span>
+              </div>
+            </div>
+          </header>
+          <div className="y-db">
+            <section className="y-sec" aria-labelledby={`${editorId}-review`}>
+              <h3 id={`${editorId}-review`} className="y-h2">
+                What changes
+              </h3>
+              {changes.map((c) => (
+                <FileDiffView
+                  key={c.name}
+                  name={c.name}
+                  before={c.before}
+                  after={c.after}
+                  defaultLayout="inline"
+                />
+              ))}
+            </section>
+            <section className="y-sec" aria-label="What happens when you apply">
+              <h3 className="y-h2">What happens when you apply</h3>
+              <p className="y-m">
+                The server checks the files again, saves the current persona as a version you can go
+                back to, installs the change and restarts {name}.
+              </p>
+            </section>
+            <section className="y-sec" aria-label="Checks">
+              <h3 className="y-h2">Checks</h3>
+              {problems.length > 0 ? (
+                <ul role="alert" className="y-card">
+                  {problems.map((p) => (
+                    <li key={p} className="y-row" data-tight="true">
+                      <div className="y-rt">
+                        <span className="y-t">{p}</span>
+                        <span className="y-badge" data-tone="bad">
+                          failed
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="y-card">
+                  <li className="y-row" data-tight="true">
+                    <div className="y-rt">
+                      <span className="y-t">
+                        Within the size limits · {changes.length} of at most {PERSONA_MAX_FILES}{' '}
+                        files
+                      </span>
+                      <span className="y-badge" data-tone="ok">
+                        passed
+                      </span>
+                    </div>
+                    <p className="y-d">The server checks the files again before installing them.</p>
+                  </li>
+                </ul>
+              )}
+            </section>
+          </div>
+          <footer className="y-df" data-sticky="true">
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={changes.length === 0 || problems.length > 0 || pending}
+              onClick={() => {
+                setDialogError(null);
+                setDialogOpen(true);
+              }}
+            >
+              <IconCheck className="size-4" />
+              {changes.length === 1 ? 'Apply this change…' : 'Apply these changes…'}
+            </button>
+            <button
+              type="button"
+              className="y-btn"
+              onClick={() => {
+                setMode('edit');
+              }}
+            >
+              Keep editing
+            </button>
+            <button type="button" className="y-btn" data-variant="ghost" onClick={discard}>
+              Undo the edits
+            </button>
+          </footer>
+        </DetailDrawer>
       )}
 
       {dialogOpen && (
@@ -367,7 +435,7 @@ export function PersonaEditor({
           }}
         >
           <ChangeSummary changes={changes} />
-          <p className="mt-3 text-muted">
+          <p className="mt-3">
             The server checks the files again, saves the current persona as a version you can roll
             back to, installs the change and restarts {name}.
           </p>

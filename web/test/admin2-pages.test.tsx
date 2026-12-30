@@ -23,6 +23,9 @@ describe('the monitor pages', () => {
     const health = render(<HealthPage />);
     expect(health).toContain('Model errors');
     expect(health).toContain('href="/costs"');
+    expect(health).toContain('Needs you');
+    expect(health).toContain('href="/settings"');
+    expect(health).toContain('Change the limits');
     expect(health).not.toMatch(/<button[^>]*>(Back up|Update|Run)/);
   });
 });

@@ -9,7 +9,7 @@ import {
 } from '../lib/persona';
 import { Segmented } from './kit/controls';
 import { Markdown } from './markdown';
-import { Badge, EmptyState } from './ui';
+import { Badge } from './ui';
 
 /**
  * The persona file list with a plain text editor and a "new file" form. It holds no draft of
@@ -71,8 +71,11 @@ export function PersonaFilesEditor({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-      <div className="flex flex-col gap-3">
+    <div className="y-card grid lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="flex flex-col gap-3 border-line p-4 max-lg:border-b lg:border-r">
+        <h2 className="y-h2">
+          Files <span className="y-h2-n">{names.length}</span>
+        </h2>
         <nav aria-label={label}>
           <ul className="flex flex-col gap-0.5">
             {names.map((name) => {
@@ -86,12 +89,14 @@ export function PersonaFilesEditor({
                     onClick={() => {
                       onSelect(name);
                     }}
-                    className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left ${
-                      name === current ? 'bg-brand-soft text-fg' : 'hover:bg-control-hover'
+                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-left text-[13px] ${
+                      name === current
+                        ? 'bg-selected text-fg'
+                        : 'text-muted hover:bg-hover hover:text-fg'
                     }`}
                   >
-                    <span className="truncate font-mono text-xs">{name}</span>
-                    <span className="ml-auto shrink-0 text-[11px]">
+                    <span className="truncate">{name}</span>
+                    <span className="ml-auto shrink-0 text-[12px]">
                       {utf8Bytes(contentOf(name)) > PERSONA_MAX_FILE_BYTES ? (
                         <span className="text-bad-fg">too large</span>
                       ) : isNew ? (
@@ -111,7 +116,7 @@ export function PersonaFilesEditor({
           </ul>
         </nav>
         <form onSubmit={addFile} className="flex flex-col gap-1" noValidate>
-          <label htmlFor={newNameId} className="label">
+          <label htmlFor={newNameId} className="text-[13px] font-medium">
             New file
           </label>
           <div className="flex gap-2">
@@ -126,29 +131,32 @@ export function PersonaFilesEditor({
                 setNewName(e.target.value);
                 setNewNameError(null);
               }}
-              className="min-w-0 flex-1 font-mono text-xs"
+              className="y-control min-w-0 flex-1 px-2.5 font-mono text-[12.5px]"
             />
             <button type="submit" className="y-btn">
               Add
             </button>
           </div>
           {newNameError !== null && (
-            <p id={`${newNameId}-error`} className="text-xs text-bad-fg">
+            <p id={`${newNameId}-error`} className="y-err text-[12px]">
               {newNameError}
             </p>
           )}
         </form>
       </div>
       {current === null ? (
-        <EmptyState>No persona files yet. Add one.</EmptyState>
+        <div className="y-empty">
+          <p className="y-t">No files yet</p>
+          <p className="y-m">Add the first file on the left.</p>
+        </div>
       ) : (
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={editorId} className="font-mono text-xs font-semibold">
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+            <label htmlFor={editorId} className="y-t">
               {current}
             </label>
             <span
-              className={`text-xs ${utf8Bytes(contentOf(current)) > PERSONA_MAX_FILE_BYTES ? 'text-bad-fg' : 'text-muted'}`}
+              className={`text-[12px] ${utf8Bytes(contentOf(current)) > PERSONA_MAX_FILE_BYTES ? 'text-bad-fg' : 'text-subtle'}`}
             >
               {formatBytes(utf8Bytes(contentOf(current)))} of {formatBytes(PERSONA_MAX_FILE_BYTES)}
             </span>
@@ -179,11 +187,11 @@ export function PersonaFilesEditor({
             )}
           </div>
           {personaFileHint(current) !== null && (
-            <p className="text-xs text-muted">{personaFileHint(current)}</p>
+            <p className="y-m border-b border-line px-4 py-2.5">{personaFileHint(current)}</p>
           )}
           {view === 'preview' && current.endsWith('.md') ? (
             <div
-              className={`${editorClassName} w-full overflow-y-auto rounded-lg border border-line bg-raised p-4 text-[13.5px] leading-relaxed`}
+              className={`${editorClassName} w-full overflow-y-auto px-4 py-3 text-[13.5px] leading-relaxed`}
               aria-label={`Preview of ${current}`}
             >
               <Markdown source={contentOf(current)} />
@@ -196,7 +204,7 @@ export function PersonaFilesEditor({
               onChange={(e) => {
                 onChange(current, e.target.value);
               }}
-              className={`${editorClassName} w-full resize-y font-mono text-xs leading-relaxed`}
+              className={`${editorClassName} block w-full resize-y rounded-none rounded-b-xl border-0 bg-transparent px-4 py-3 font-mono text-[13px] leading-[1.75] focus:ring-0`}
             />
           )}
         </div>

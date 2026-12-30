@@ -530,6 +530,10 @@ describe('rendering', () => {
       />,
     );
     expect(html).toContain('&quot;&lt;b&gt;UTC&lt;/b&gt;&quot;');
+    // Each key shows what is live now (−) and what the edit makes it (+).
+    expect(html).toContain('data-op="del"');
+    expect(html).toContain('data-op="add"');
+    expect(html.indexOf('Europe/Berlin')).toBeLessThan(html.indexOf('UTC'));
   });
 });
 

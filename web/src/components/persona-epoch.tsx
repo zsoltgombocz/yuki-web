@@ -9,7 +9,8 @@ import { STATUS_KEY, useStatus } from '../lib/persona-name';
 import { personaKeys } from '../lib/persona-queries';
 import { RequestOutcome, useAdminRequest } from './admin-requests';
 import { StepUpDialog } from './step-up-dialog';
-import { Card, ErrorState, Spinner } from './ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
+import { SendingBanner } from './request-status';
 
 /** What a clean start does, in plain words (shown before and in the confirm dialog). */
 export function CleanStartExplanation({ name }: { name: string }) {
@@ -37,30 +38,42 @@ export function CleanStartExplanation({ name }: { name: string }) {
 /** What a clean start archives and what it keeps, side by side. */
 export function CleanStartColumns({ name }: { name: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-lg border border-warn/30 bg-warn/5 p-3">
-        <h3 className="y-section-label text-warn-fg">Archived (can be brought back)</h3>
-        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-          <li>
-            {name}&apos;s own memories: what she learned about herself, her journal, lessons, notes,
-            lore, day log and her own curiosities
-          </li>
-          <li>Unused items in her share pool</li>
-          <li>Her notes folder</li>
-        </ul>
+    <div className="flex flex-col gap-2">
+      <div className="y-cols">
+        <section className="y-sec" aria-label="She keeps">
+          <h2 className="y-h2">She keeps</h2>
+          <ul className="y-card">
+            <li className="y-row" data-tight="true">
+              What she knows about people: person facts, threads and shared history
+            </li>
+            <li className="y-row" data-tight="true">
+              Promises
+            </li>
+            <li className="y-row" data-tight="true">
+              The persona files themselves
+            </li>
+            <li className="y-row" data-tight="true">
+              Earlier messages, which reach the model only as summaries from then on
+            </li>
+          </ul>
+        </section>
+        <section className="y-sec" aria-label="She puts into the archive">
+          <h2 className="y-h2">She puts into the archive</h2>
+          <ul className="y-card">
+            <li className="y-row" data-tight="true">
+              {name}&apos;s own memories: what she learned about herself, her journal, lessons,
+              notes, lore, day log and her own curiosities
+            </li>
+            <li className="y-row" data-tight="true">
+              Unused items in her share pool
+            </li>
+            <li className="y-row" data-tight="true">
+              Her notes folder
+            </li>
+          </ul>
+        </section>
       </div>
-      <div className="rounded-lg border border-ok/30 bg-ok/5 p-3">
-        <h3 className="y-section-label text-ok-fg">Kept</h3>
-        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-          <li>What she knows about people: person facts, threads and shared history</li>
-          <li>Promises</li>
-          <li>The persona files themselves</li>
-          <li>Earlier messages, which reach the model only as summaries from then on</li>
-        </ul>
-      </div>
-      <p className="text-[12px] text-muted sm:col-span-2">
-        Nothing is deleted: a revert brings back everything archived.
-      </p>
+      <p className="y-m">Nothing is deleted: a revert brings back everything archived.</p>
     </div>
   );
 }
@@ -131,16 +144,22 @@ export function PersonaEpochPanel() {
     },
   });
 
-  if (status.isPending) return <Spinner />;
+  if (status.isPending) return <SkeletonRows rows={3} lines={2} label="Loading the clean start" />;
   if (status.isError)
-    return <ErrorState error={status.error} onRetry={() => void status.refetch()} />;
+    return (
+      <LoadFailed
+        what="The clean start"
+        error={status.error}
+        onRetry={() => void status.refetch()}
+      />
+    );
   const a = epochAvailability(status.data);
   if (a.kind === 'unsupported')
     return (
-      <p className="max-w-3xl text-muted">
+      <EmptyCard title="Clean starts need a newer yuki-core">
         This core does not report the persona&apos;s name or clean starts. Update yuki-core to a
         release with contract 2.9.0 or later to use them.
-      </p>
+      </EmptyCard>
     );
 
   const open = (d: NonNullable<Dialog>): void => {
@@ -150,97 +169,112 @@ export function PersonaEpochPanel() {
   };
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <Card title="Clean start">
-        <div className="flex flex-col gap-3">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-muted">Persona</dt>
-            <dd className="font-medium">{a.name}</dd>
-            <dt className="text-muted">Clean start</dt>
-            <dd>
-              {a.epoch === null ? (
-                'None'
-              ) : (
-                <>
-                  Active since {formatDateTime(a.epoch.startedAt)}{' '}
-                  <span className="font-mono text-xs text-muted">{a.epoch.id}</span>
-                </>
-              )}
-            </dd>
-          </dl>
-          <div className="text-fg">
-            <CleanStartColumns name={a.name} />
-          </div>
-          {a.kind === 'bad_name' && (
-            <p className="text-warn-fg">
-              The persona&apos;s name must be 1 to {PERSONA_NAME_MAX} characters to confirm a clean
-              start. Change the title of character.md first.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={a.kind !== 'ready' || waiting}
-              onClick={() => {
-                open({ kind: 'new', name: a.name });
-              }}
-            >
-              Start a clean start for {a.name}…
-            </button>
-          </div>
-        </div>
-      </Card>
-
-      {a.epoch !== null && (
-        <Card title="Revert the clean start">
-          <div className="flex flex-col gap-3">
-            <div className="text-fg">
-              <RevertExplanation />
-            </div>
-            <div>
-              <button
-                type="button"
-                className="btn"
-                disabled={waiting}
-                onClick={() => {
-                  if (a.epoch !== null) open({ kind: 'revert', epoch: a.epoch });
-                }}
-              >
-                Revert…
-              </button>
-            </div>
-          </div>
-        </Card>
-      )}
+    <div className="flex flex-col gap-7">
+      <div>
+        <h2 className="y-big">Clean start</h2>
+        <p className="y-m">
+          {a.name} begins again with the same character. What she lived through goes into an
+          archive, and you can bring it back.
+        </p>
+      </div>
+      <CleanStartColumns name={a.name} />
 
       {requestId !== null && (
-        <Card
-          title="Clean start request"
-          actions={
-            outcome !== undefined && outcome.status !== 'pending' ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setRequestId(null);
-                }}
-              >
-                Dismiss
-              </button>
-            ) : undefined
-          }
-        >
+        <div className="flex flex-col gap-2" aria-label="Clean start request">
           {request.isError ? (
-            <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+            <LoadFailed
+              what="The request"
+              error={request.error}
+              onRetry={() => void request.refetch()}
+            />
           ) : outcome === undefined ? (
-            <p className="text-muted">Sending…</p>
+            <SendingBanner />
           ) : (
             <RequestOutcome request={outcome} />
           )}
-        </Card>
+          {outcome !== undefined && outcome.status !== 'pending' && (
+            <button
+              type="button"
+              className="y-btn self-start"
+              data-variant="ghost"
+              onClick={() => {
+                setRequestId(null);
+              }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
       )}
 
+      <div className="y-card y-pad flex flex-col gap-3">
+        <dl className="y-kv">
+          <dt>Persona</dt>
+          <dd className="font-medium">{a.name}</dd>
+          <dt>Clean start</dt>
+          <dd>
+            {a.epoch === null ? (
+              'None yet'
+            ) : (
+              <>
+                Active since {formatDateTime(a.epoch.startedAt)}{' '}
+                <span className="font-mono text-xs text-muted">{a.epoch.id}</span>
+              </>
+            )}
+          </dd>
+        </dl>
+        {a.kind === 'bad_name' && (
+          <p className="y-lw text-[13px]">
+            The persona&apos;s name must be 1 to {PERSONA_NAME_MAX} characters to confirm a clean
+            start. Change the title of character.md first.
+          </p>
+        )}
+        <p className="y-d">
+          You type her name and the code from your authenticator in the next step.
+        </p>
+        <div className="y-line">
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="danger-fill"
+            disabled={a.kind !== 'ready' || waiting}
+            onClick={() => {
+              open({ kind: 'new', name: a.name });
+            }}
+          >
+            Start clean…
+          </button>
+        </div>
+      </div>
+
+      {a.epoch !== null && (
+        <section className="y-sec" aria-label="The active clean start">
+          <h2 className="y-h2">The active clean start</h2>
+          <div className="y-card">
+            <article className="y-row" data-tight="true">
+              <div className="y-rt">
+                <span className="y-t">Since {formatDateTime(a.epoch.startedAt)}</span>
+                <span className="y-d font-mono">{a.epoch.id}</span>
+              </div>
+              <div className="y-m">
+                <RevertExplanation />
+              </div>
+              <div className="y-acts">
+                <button
+                  type="button"
+                  className="y-btn"
+                  disabled={waiting}
+                  onClick={() => {
+                    if (a.epoch !== null) open({ kind: 'revert', epoch: a.epoch });
+                  }}
+                >
+                  Bring it back…
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
       {dialog?.kind === 'new' && (
         <StepUpDialog
           title={`Clean start for ${dialog.name}`}
@@ -259,7 +293,7 @@ export function PersonaEpochPanel() {
           <div className="flex flex-col gap-3">
             <CleanStartExplanation name={dialog.name} />
             <div className="flex flex-col gap-1">
-              <label htmlFor={nameId} className="label">
+              <label htmlFor={nameId} className="text-[13px] font-medium text-fg">
                 Type the persona&apos;s name to confirm
               </label>
               <input
@@ -273,8 +307,9 @@ export function PersonaEpochPanel() {
                 onChange={(e) => {
                   setTyped(e.target.value);
                 }}
+                className="y-control px-3"
               />
-              <span id={nameHelpId} className="text-xs text-muted">
+              <span id={nameHelpId} className="y-d">
                 Exactly <span className="font-medium">{dialog.name}</span>, as shown above.
               </span>
             </div>

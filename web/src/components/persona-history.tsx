@@ -14,7 +14,9 @@ import { actionLabel, RequestOutcome, shortId, useAdminRequest } from './admin-r
 import { FileDiffView } from './diff-view';
 import { ChangeSummary } from './persona-editor';
 import { StepUpDialog } from './step-up-dialog';
-import { Card, EmptyState, ErrorState, Spinner } from './ui';
+import { DetailDrawer } from './kit/drawer';
+import { EmptyCard, LoadFailed, SkeletonRows } from './kit/states';
+import { SendingBanner } from './request-status';
 import { usePersonaName } from '../lib/persona-name';
 
 /** What restoring `version` would change in the live set: before = live, after = version. */
@@ -34,18 +36,24 @@ export function rollbackChanges(
 /** One version compared with the live files. */
 function VersionDiff({ id, live }: { id: string; live: LivePersona }) {
   const q = usePersonaVersion(id);
-  if (q.isPending) return <Spinner />;
-  if (q.isError) return <ErrorState error={q.error} />;
+  if (q.isPending) return <SkeletonRows rows={2} lines={2} label="Loading the version" />;
+  if (q.isError) return <LoadFailed what="The version" error={q.error} />;
   const changes = rollbackChanges(live.files, q.data.files);
   if (changes.length === 0)
-    return <EmptyState>This version is identical to the live files.</EmptyState>;
+    return <p className="y-m">This version is identical to the live files.</p>;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted">
-        What a rollback to this version would change (red: live now, green: the version).
+      <p className="y-d">
+        What going back to this version would change (red: live now, green: the version).
       </p>
       {changes.map((c) => (
-        <FileDiffView key={c.name} name={c.name} before={c.before} after={c.after} />
+        <FileDiffView
+          key={c.name}
+          name={c.name}
+          before={c.before}
+          after={c.after}
+          defaultLayout="inline"
+        />
       ))}
     </div>
   );
@@ -100,114 +108,142 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
     },
   });
 
+  const open = compare === null ? undefined : history.data?.versions.find((v) => v.id === compare);
+  const openTitle = open !== undefined ? `Version of ${formatDateTime(open.createdAt)}` : 'Version';
+
   return (
-    <div className="flex flex-col gap-4">
-      <p className="max-w-3xl text-muted">
-        Every change saves the persona as it was before, so it can be restored. A rollback restores
-        a version <strong>exactly</strong>: files that are not in it are removed. The set before the
-        rollback is saved as a version too, so a rollback can be undone.
+    <section className="y-sec" aria-label="Saved versions">
+      <p className="y-m">
+        Every change saves the persona as it was before, so it can be restored. Going back restores
+        a version <strong>exactly</strong>: files that are not in it are removed. The set before
+        that is saved as a version too, so going back can be undone.
       </p>
       {requestId !== null && (
-        <Card
-          title="Rollback request"
-          actions={
-            outcome !== undefined && outcome.status !== 'pending' ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setRequestId(null);
-                }}
-              >
-                Dismiss
-              </button>
-            ) : undefined
-          }
-        >
-          {outcome === undefined ? (
-            <p className="text-muted">Sending…</p>
-          ) : (
-            <RequestOutcome request={outcome} />
+        <div className="flex flex-col gap-2" aria-label="Rollback request">
+          {outcome === undefined ? <SendingBanner /> : <RequestOutcome request={outcome} />}
+          {outcome !== undefined && outcome.status !== 'pending' && (
+            <button
+              type="button"
+              className="y-btn self-start"
+              data-variant="ghost"
+              onClick={() => {
+                setRequestId(null);
+              }}
+            >
+              Dismiss
+            </button>
           )}
-        </Card>
-      )}
-      {history.isPending ? (
-        <Spinner />
-      ) : history.isError ? (
-        <ErrorState error={history.error} onRetry={() => void history.refetch()} />
-      ) : history.data.versions.length === 0 ? (
-        <EmptyState>No saved versions yet. The first change saves one.</EmptyState>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Saved</th>
-                <th scope="col">Before</th>
-                <th scope="col">Request</th>
-                <th scope="col">Files</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.data.versions.map((v) => (
-                <tr key={v.id}>
-                  <td className="whitespace-nowrap">
-                    <div>{formatDateTime(v.createdAt)}</div>
-                    <div className="font-mono text-xs text-muted">{v.id}</div>
-                  </td>
-                  <td>{actionLabel(v.action)}</td>
-                  <td className="font-mono text-xs" title={v.requestId}>
-                    {shortId(v.requestId)}
-                  </td>
-                  <td className="max-w-xs">
-                    <div className="text-xs">
-                      {v.files.length} {v.files.length === 1 ? 'file' : 'files'}
-                    </div>
-                    <div
-                      className="truncate font-mono text-xs text-muted"
-                      title={v.files.map((f) => f.name).join(', ')}
-                    >
-                      {v.files.map((f) => f.name).join(', ')}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        aria-expanded={compare === v.id}
-                        onClick={() => {
-                          setCompare(compare === v.id ? null : v.id);
-                        }}
-                      >
-                        {compare === v.id ? 'Hide comparison' : 'Compare with live'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={outcome?.status === 'pending'}
-                        onClick={() => {
-                          setDialogError(null);
-                          setTarget(v);
-                        }}
-                      >
-                        Roll back…
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       )}
-      {compare !== null && (
-        <Card title={`Version ${compare} compared with the live files`}>
-          <VersionDiff id={compare} live={live} />
-        </Card>
+      {history.isPending ? (
+        <SkeletonRows rows={4} lines={2} tight label="Loading the saved versions" />
+      ) : history.isError ? (
+        <LoadFailed
+          what="The saved versions"
+          error={history.error}
+          onRetry={() => void history.refetch()}
+        />
+      ) : history.data.versions.length === 0 ? (
+        <EmptyCard title="No saved versions yet">The first change you apply saves one.</EmptyCard>
+      ) : (
+        <ul className="y-card" aria-label="Versions">
+          {history.data.versions.map((v) => (
+            <li
+              key={v.id}
+              className="y-row"
+              data-tight="true"
+              aria-current={compare === v.id ? 'true' : undefined}
+            >
+              <div className="y-rt">
+                <button
+                  type="button"
+                  className="y-t"
+                  aria-expanded={compare === v.id}
+                  onClick={() => {
+                    setCompare(v.id);
+                  }}
+                >
+                  Before: {actionLabel(v.action)}
+                </button>
+                <span className="y-d whitespace-nowrap">{formatDateTime(v.createdAt)}</span>
+              </div>
+              <p className="y-m">
+                {v.files.length} {v.files.length === 1 ? 'file' : 'files'}:{' '}
+                <span className="font-mono text-[12.5px]">
+                  {v.files.map((f) => f.name).join(', ')}
+                </span>
+              </p>
+              <p className="y-d y-dots flex flex-wrap gap-x-2">
+                <span className="font-mono">{v.id}</span>
+                <span className="font-mono" title={v.requestId}>
+                  request {shortId(v.requestId)}
+                </span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open !== undefined && (
+        <DetailDrawer
+          overlay
+          copyLink={false}
+          label={openTitle}
+          crumb={openTitle}
+          onClose={() => {
+            setCompare(null);
+          }}
+        >
+          <header className="y-dh">
+            <div>
+              <h2 className="y-h1">{openTitle}</h2>
+              <div className="y-line">
+                <span className="y-d">saved before: {actionLabel(open.action)}</span>
+              </div>
+            </div>
+          </header>
+          <div className="y-db">
+            <section className="y-sec" aria-label="Compared with the live files">
+              <h3 className="y-h2">Compared with the live files</h3>
+              <VersionDiff id={open.id} live={live} />
+            </section>
+            <details className="y-fold">
+              <summary>Details</summary>
+              <dl className="y-kv mt-2">
+                <dt>Version</dt>
+                <dd className="font-mono text-[12.5px]">{open.id}</dd>
+                <dt>Request</dt>
+                <dd className="font-mono text-[12.5px]">{open.requestId}</dd>
+                <dt>Files</dt>
+                <dd className="font-mono text-[12.5px]">
+                  {open.files.map((f) => f.name).join(', ')}
+                </dd>
+              </dl>
+            </details>
+          </div>
+          <footer className="y-df" data-sticky="true">
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={outcome?.status === 'pending'}
+              onClick={() => {
+                setDialogError(null);
+                setTarget(open);
+              }}
+            >
+              Go back to this version…
+            </button>
+            <button
+              type="button"
+              className="y-btn"
+              onClick={() => {
+                setCompare(null);
+              }}
+            >
+              Close
+            </button>
+          </footer>
+        </DetailDrawer>
       )}
       {target !== null && (
         <StepUpDialog
@@ -228,18 +264,18 @@ export function PersonaHistory({ live }: { live: LivePersona }) {
             {formatDateTime(target.createdAt)}) exactly:
           </p>
           {targetFiles.isPending ? (
-            <Spinner />
+            <SkeletonRows rows={1} lines={2} card={false} label="Loading the version" />
           ) : targetFiles.isError ? (
-            <ErrorState error={targetFiles.error} />
+            <LoadFailed what="The version" error={targetFiles.error} />
           ) : (
             <ChangeSummary changes={rollbackChanges(live.files, targetFiles.data.files)} />
           )}
-          <p className="mt-3 text-muted">
+          <p className="mt-3">
             The current persona is saved as a version first, so this can be undone. {name} restarts
             afterwards.
           </p>
         </StepUpDialog>
       )}
-    </div>
+    </section>
   );
 }

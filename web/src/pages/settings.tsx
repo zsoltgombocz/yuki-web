@@ -3,13 +3,14 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useSearchParams } from 'react-router';
 import { RequestOutcome, RequestsPanel, useAdminRequest } from '../components/admin-requests';
 import { FileDiffView } from '../components/diff-view';
-import { IconCheck, IconEye } from '../components/icons';
+import { IconCheck } from '../components/icons';
 import { Collapsible } from '../components/kit/details-block';
 import { SendingBanner } from '../components/request-status';
 import { SettingsForm } from '../components/settings-form';
 import { SettingsHistory } from '../components/settings-history';
 import { StepUpDialog } from '../components/step-up-dialog';
-import { EmptyState, ErrorState } from '../components/ui';
+import { DetailDrawer } from '../components/kit/drawer';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { ApiError, errorMessage, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
@@ -32,7 +33,7 @@ import {
 import { useConfigView } from '../lib/settings-queries';
 
 const TABS = [
-  { id: 'form', label: 'Form' },
+  { id: 'form', label: 'Settings' },
   { id: 'yaml', label: 'YAML' },
   { id: 'history', label: 'History' },
 ] as const;
@@ -45,23 +46,20 @@ type Pending = { kind: 'form' } | { kind: 'yaml' } | { kind: 'rollback'; version
 export function ConfigUnavailable({ error }: { error: unknown }) {
   const noFile = error instanceof ApiError && error.status === 503;
   return (
-    <section className="y-card p-4">
-      <h2 className="y-card-title">Not available</h2>
-      <p className="mt-1 text-[13px] text-muted">
-        {noFile ? (
-          <>
-            yuki-core was not started with its config file, so it cannot show it. Edit the config on
-            the server instead.
-          </>
-        ) : (
-          <>
-            This core cannot show its config. Update yuki-core to a release with contract 2.17.0 or
-            later to edit the config here; until then edit{' '}
-            <code className="font-mono text-xs">/etc/yuki/config.yaml</code> on the server.
-          </>
-        )}
-      </p>
-    </section>
+    <EmptyCard title="Not available">
+      {noFile ? (
+        <>
+          yuki-core was not started with its config file, so it cannot show it. Edit the config on
+          the server instead.
+        </>
+      ) : (
+        <>
+          This core cannot show its config. Update yuki-core to a release with contract 2.17.0 or
+          later to edit the config here; until then edit{' '}
+          <code className="font-mono text-xs">/etc/yuki/config.yaml</code> on the server.
+        </>
+      )}
+    </EmptyCard>
   );
 }
 
@@ -70,22 +68,20 @@ export function ConfigProblems({ view }: { view: Pick<ConfigView, 'problems' | '
   return (
     <>
       {view.problems.length > 0 && (
-        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/10 px-4 py-3 text-fg">
-          <p className="font-medium">The live file does not load:</p>
-          <ul className="mt-1 list-disc pl-5 font-mono text-xs">
+        <div role="alert" className="y-card y-fail">
+          <p className="y-t">The live file does not load:</p>
+          <ul className="list-disc pl-5 font-mono text-[12.5px]">
             {view.problems.map((p, i) => (
               <li key={i}>{p}</li>
             ))}
           </ul>
-          <p className="mt-1 text-[12.5px] text-muted">
-            The form needs a file that loads: fix it in the YAML tab.
-          </p>
+          <p className="y-m">The form needs a file that loads: fix it in the YAML tab.</p>
         </div>
       )}
       {view.deprecations.length > 0 && (
-        <div className="rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-fg">
-          <p className="font-medium">Old keys still in use:</p>
-          <ul className="mt-1 list-disc pl-5 font-mono text-xs">
+        <div className="y-card hcp-warn flex flex-col gap-1.5 px-4 py-3.5">
+          <p className="y-t">Old keys still in use:</p>
+          <ul className="list-disc pl-5 font-mono text-[12.5px]">
             {view.deprecations.map((d, i) => (
               <li key={i}>{d}</li>
             ))}
@@ -99,61 +95,50 @@ export function ConfigProblems({ view }: { view: Pick<ConfigView, 'problems' | '
 /** The review of the form's edits: key, old value → new value; invalid inputs marked. */
 export function ReviewTable({ lines }: { lines: readonly ReviewLine[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="y-table" data-density="dense">
-        <caption className="sr-only">Changes against the live config</caption>
-        <thead>
-          <tr>
-            <th scope="col">Key</th>
-            <th scope="col">Live</th>
-            <th scope="col">New</th>
-          </tr>
-        </thead>
-        <tbody>
-          {/* A removed list entry and a new one can share an index: the position keeps keys apart. */}
-          {lines.map((l, i) => (
-            <tr key={`${String(i)}-${l.key}`}>
-              <td className="font-mono text-xs break-all">{l.key}</td>
-              <td className="font-mono text-xs break-all text-bad-fg">{l.before}</td>
-              <td className="font-mono text-xs break-all text-ok-fg">
+    <ul className="y-card" aria-label="Changes against the live config">
+      {/* A removed list entry and a new one can share an index: the position keeps keys apart. */}
+      {lines.map((l, i) => (
+        <li key={`${String(i)}-${l.key}`} className="y-row">
+          <p className="y-t font-mono text-[13px] break-all">{l.key}</p>
+          <div className="y-diff" data-mono="true">
+            <div data-op="del">
+              <span aria-hidden="true">−</span>
+              <span>
+                <span className="sr-only">live: </span>
+                {l.before}
+              </span>
+            </div>
+            <div data-op="add">
+              <span aria-hidden="true">+</span>
+              <span>
+                <span className="sr-only">new: </span>
                 {l.after}
-                {l.problem !== null && (
-                  <span className="block font-sans text-bad-fg">{l.problem}</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              </span>
+            </div>
+          </div>
+          {l.problem !== null && <p className="y-err text-[12.5px]">{l.problem}</p>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /** The notice when the live file changed under the edits: reload, keeping or discarding them. */
 function StaleNotice({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-fg"
-    >
-      <span>
-        The config file changed on the server since you started editing. Reload it: keep your edits
-        and review them against the new file, or discard them.
-      </span>
-      <span className="flex gap-2">
-        <button type="button" className="y-btn" data-size="sm" onClick={onKeep}>
+    <div role="alert" className="y-card hcp-warn y-row">
+      <p className="y-t">The config file changed on the server since you started editing</p>
+      <p className="y-m">
+        Reload it: keep your edits and review them against the new file, or discard them.
+      </p>
+      <div className="y-acts">
+        <button type="button" className="y-btn" data-variant="primary" onClick={onKeep}>
           Reload, keep my edits
         </button>
-        <button
-          type="button"
-          className="y-btn"
-          data-size="sm"
-          data-variant="ghost"
-          onClick={onDiscard}
-        >
+        <button type="button" className="y-btn" data-variant="ghost" onClick={onDiscard}>
           Reload, discard
         </button>
-      </span>
+      </div>
     </div>
   );
 }
@@ -309,10 +294,8 @@ export function SettingsPage() {
   const tooMany = review.changes.length > CONFIG_MAX_CHANGES;
 
   const noteField = (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={noteId} className="text-[12px] font-medium text-muted">
-        Note (optional)
-      </label>
+    <div className="y-lab">
+      <label htmlFor={noteId}>Note (optional)</label>
       <input
         id={noteId}
         type="text"
@@ -322,35 +305,65 @@ export function SettingsPage() {
           setNote(e.target.value);
         }}
         placeholder="What changed and why"
-        className="y-control max-w-xl px-3"
+        className="y-control px-3 font-normal"
       />
     </div>
   );
 
+  const discardForm = (): void => {
+    if (window.confirm('Discard every edit of the form?')) {
+      setDraft({});
+      setReviewing(false);
+    }
+  };
+  const discardYaml = (): void => {
+    setYaml(null);
+    setReviewing(false);
+  };
+  /** What the review drawer shows: the form's edits, the edited file, or nothing. */
+  const reviewKind: 'form' | 'yaml' | null = !reviewing
+    ? null
+    : tab === 'form' && formCount > 0
+      ? 'form'
+      : tab === 'yaml' && yamlDirty
+        ? 'yaml'
+        : null;
+  const formBlocked =
+    review.changes.length === 0 || review.problems.length > 0 || tooMany || open || send.isPending;
+  const reviewTitle =
+    reviewKind === 'form'
+      ? `Review ${String(formCount)} ${formCount === 1 ? 'change' : 'changes'}`
+      : 'Review the edited file';
+
   return (
-    <div className="flex max-w-6xl flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Settings</h1>
-        <p className="mt-0.5 text-[13px] text-muted">
-          {live !== undefined && <code className="font-mono text-xs">{live.file}</code>}
-          {live !== undefined && ' · '}every apply restarts {name}
-          {dirty ? ' · edits that are not live yet' : ''}
-        </p>
+    <div className="y-page">
+      <div className="y-head">
+        <div>
+          <h1 className="y-h1">Config</h1>
+          <p className="y-sub">
+            How {name} runs. Nothing changes until you review and apply it; every apply restarts{' '}
+            {name}.
+          </p>
+          {live !== undefined && <p className="y-setkey mt-1">{live.file}</p>}
+        </div>
       </div>
 
       {view.isPending ? (
-        <div className="y-skeleton h-64 w-full" aria-label="Loading the config" />
+        <section className="y-sec">
+          <SkeletonRows rows={4} lines={2} label="Loading the config" />
+        </section>
       ) : unsupported ? (
         <ConfigUnavailable error={view.error} />
       ) : live === undefined || basis === undefined ? (
-        <ErrorState error={view.error} onRetry={() => void view.refetch()} />
+        <LoadFailed what="The settings" error={view.error} onRetry={() => void view.refetch()} />
       ) : (
         <>
           {view.isError && (
-            <ErrorState
+            <LoadFailed
+              what="The config"
               error={
                 new Error(
-                  `The config could not be re-read (${errorMessage(view.error)}); ${name} may be restarting. Showing the last loaded file.`,
+                  `It could not be re-read (${errorMessage(view.error)}); ${name} may be restarting. Showing the last loaded file.`,
                 )
               }
               onRetry={() => void view.refetch()}
@@ -363,7 +376,11 @@ export function SettingsPage() {
           {requestId !== null && (
             <div className="flex flex-col gap-2">
               {request.isError ? (
-                <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+                <LoadFailed
+                  what="The request"
+                  error={request.error}
+                  onRetry={() => void request.refetch()}
+                />
               ) : outcome === undefined ? (
                 <SendingBanner />
               ) : (
@@ -373,7 +390,6 @@ export function SettingsPage() {
                 <button
                   type="button"
                   className="y-btn self-start"
-                  data-size="sm"
                   data-variant="ghost"
                   onClick={() => {
                     setRequestId(null);
@@ -385,12 +401,7 @@ export function SettingsPage() {
             </div>
           )}
 
-          <div
-            role="tablist"
-            aria-label="Settings"
-            onKeyDown={onKey}
-            className="flex gap-1 border-b border-line"
-          >
+          <div role="tablist" aria-label="Config" onKeyDown={onKey} className="y-tabs">
             {TABS.map((t, i) => (
               <button
                 key={t.id}
@@ -406,13 +417,10 @@ export function SettingsPage() {
                 onClick={() => {
                   select(t.id);
                 }}
-                className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${
-                  tab === t.id
-                    ? 'border-brand text-fg'
-                    : 'border-transparent text-muted hover:text-fg'
-                }`}
+                className="y-tab"
               >
                 {t.label}
+                {t.id === 'form' && formCount > 0 && <i>{formCount}</i>}
               </button>
             ))}
           </div>
@@ -421,7 +429,7 @@ export function SettingsPage() {
             role="tabpanel"
             id={`settings-panel-${tab}`}
             aria-labelledby={`settings-tab-${tab}`}
-            className="min-w-0"
+            className="flex min-w-0 flex-col gap-4"
           >
             {tab === 'history' ? (
               <SettingsHistory
@@ -433,86 +441,72 @@ export function SettingsPage() {
                 }}
               />
             ) : tab === 'yaml' ? (
-              <div className="flex flex-col gap-3">
+              <>
                 {yamlDirty && Object.keys(draft).length > 0 && (
-                  <p className="text-[12.5px] text-warn-fg">
+                  <p className="y-lw text-[13px]">
                     The form has edits too. Applying the YAML sends the whole file as it is here;
                     the form&apos;s edits are not in it.
                   </p>
                 )}
-                <label htmlFor="settings-yaml" className="sr-only">
-                  The config file
-                </label>
-                <textarea
-                  id="settings-yaml"
-                  value={yaml ?? basis.text}
-                  spellCheck={false}
-                  disabled={open}
-                  onChange={(e) => {
-                    startEdit();
-                    setYaml(e.target.value);
-                  }}
-                  className="min-h-[60vh] w-full resize-y font-mono text-xs leading-relaxed"
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12.5px] text-muted">
-                    {yamlDirty ? 'The file is edited, not live yet' : 'No changes to the file'}
-                  </span>
-                  <span className="ml-auto flex gap-2">
-                    {yamlDirty && (
-                      <button
-                        type="button"
-                        className="y-btn"
-                        data-variant="ghost"
-                        onClick={() => {
-                          setYaml(null);
-                          setReviewing(false);
-                        }}
-                      >
-                        Discard
-                      </button>
-                    )}
+                <div className="y-card">
+                  <div className="y-pad y-rt border-b border-line">
+                    <label htmlFor="settings-yaml" className="y-t font-mono text-[13px]">
+                      {basis.file}
+                    </label>
+                    <span className="y-d">
+                      {yamlDirty ? 'edited, not applied yet' : 'no changes'}
+                    </span>
+                  </div>
+                  <textarea
+                    id="settings-yaml"
+                    value={yaml ?? basis.text}
+                    spellCheck={false}
+                    disabled={open}
+                    onChange={(e) => {
+                      startEdit();
+                      setYaml(e.target.value);
+                    }}
+                    className="block min-h-[60vh] w-full resize-y rounded-none border-0 bg-transparent px-4 py-3 font-mono text-[13px] leading-[1.75] focus:ring-0"
+                  />
+                </div>
+                <p className="y-m">
+                  Passwords and keys are not in this file: they live in the server&apos;s
+                  environment.
+                </p>
+                {yamlDirty && (
+                  <div className="y-stick">
+                    <span>
+                      <b>The file is edited</b> <span className="y-m">not applied yet</span>
+                    </span>
                     <button
                       type="button"
                       className="y-btn"
-                      disabled={!yamlDirty}
-                      aria-expanded={reviewing}
-                      onClick={() => {
-                        setReviewing(!reviewing);
-                      }}
+                      data-variant="ghost"
+                      onClick={discardYaml}
                     >
-                      <IconEye className="size-4" />
-                      {reviewing ? 'Hide diff' : 'Review diff'}
+                      Undo all
                     </button>
-                  </span>
-                </div>
-                {reviewing && yamlDirty && (
-                  <section className="flex flex-col gap-3" aria-label="Review">
-                    <FileDiffView name={basis.file} before={basis.text} after={yaml} />
-                    {noteField}
                     <button
                       type="button"
-                      className="y-btn self-start"
+                      className="y-btn"
                       data-variant="primary"
-                      disabled={open || send.isPending}
+                      aria-expanded={reviewing}
                       onClick={() => {
-                        setDialogError(null);
-                        setPending({ kind: 'yaml' });
+                        setReviewing(true);
                       }}
                     >
-                      <IconCheck className="size-4" />
-                      Apply…
+                      Review and apply
                     </button>
-                  </section>
+                  </div>
                 )}
-              </div>
+              </>
             ) : basis.config === null ? (
-              <EmptyState>
+              <EmptyCard title="The form cannot show the values">
                 The live file does not load, so the form cannot show its values. Fix it in the YAML
                 tab.
-              </EmptyState>
+              </EmptyCard>
             ) : (
-              <div className="flex flex-col gap-3">
+              <>
                 <SettingsForm
                   view={basis}
                   config={basis.config}
@@ -522,94 +516,42 @@ export function SettingsPage() {
                   onRevert={onRevert}
                   locked={open}
                 />
-                {(formCount > 0 || reviewing) && (
-                  <div className="sticky bottom-0 z-10 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 shadow-lg">
-                    {reviewing && formCount > 0 && (
-                      <section className="flex flex-col gap-3" aria-label="Review">
-                        <ReviewTable lines={review.lines} />
-                        {review.rules.length > 0 && (
-                          <ul
-                            role="alert"
-                            className="list-disc pl-5 text-[12.5px] text-bad-fg"
-                            aria-label="Rules the edits break"
-                          >
-                            {review.rules.map((r) => (
-                              <li key={r.key}>
-                                <span className="font-mono text-xs">{r.key}</span>: {r.problem}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {tooMany && (
-                          <p className="text-[12.5px] text-bad-fg" role="alert">
-                            At most {CONFIG_MAX_CHANGES} keys per change.
-                          </p>
-                        )}
-                        {noteField}
-                      </section>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] font-medium tabular-nums">
+                {formCount > 0 && (
+                  <div className="y-stick">
+                    <span>
+                      <b className="tabular-nums">
                         {formCount} {formCount === 1 ? 'change' : 'changes'}
-                      </span>
+                      </b>{' '}
+                      <span className="y-m">not applied yet</span>
                       {review.problems.length > 0 && (
-                        <span className="text-[12.5px] text-bad-fg">
-                          {review.problems.length} not valid
+                        <span className="y-err text-[13px]">
+                          {' '}
+                          · {review.problems.length} not valid
                         </span>
                       )}
-                      <span className="ml-auto flex gap-2">
-                        <button
-                          type="button"
-                          className="y-btn"
-                          data-variant="ghost"
-                          onClick={() => {
-                            if (window.confirm('Discard every edit of the form?')) {
-                              setDraft({});
-                              setReviewing(false);
-                            }
-                          }}
-                        >
-                          Discard
-                        </button>
-                        {reviewing ? (
-                          <button
-                            type="button"
-                            className="y-btn"
-                            data-variant="primary"
-                            disabled={
-                              review.changes.length === 0 ||
-                              review.problems.length > 0 ||
-                              tooMany ||
-                              open ||
-                              send.isPending
-                            }
-                            onClick={() => {
-                              setDialogError(null);
-                              setPending({ kind: 'form' });
-                            }}
-                          >
-                            <IconCheck className="size-4" />
-                            Apply…
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="y-btn"
-                            data-variant="primary"
-                            disabled={formCount === 0}
-                            onClick={() => {
-                              setReviewing(true);
-                            }}
-                          >
-                            <IconEye className="size-4" />
-                            Review
-                          </button>
-                        )}
-                      </span>
-                    </div>
+                    </span>
+                    <button
+                      type="button"
+                      className="y-btn"
+                      data-variant="ghost"
+                      onClick={discardForm}
+                    >
+                      Undo all
+                    </button>
+                    <button
+                      type="button"
+                      className="y-btn"
+                      data-variant="primary"
+                      aria-expanded={reviewing}
+                      onClick={() => {
+                        setReviewing(true);
+                      }}
+                    >
+                      Review and apply
+                    </button>
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         </>
@@ -619,6 +561,108 @@ export function SettingsPage() {
         <Collapsible title="Config requests" note="what this page asked the server">
           <RequestsPanel actions={CONFIG_ACTIONS} />
         </Collapsible>
+      )}
+
+      {reviewKind !== null && basis !== undefined && (
+        <DetailDrawer
+          overlay
+          copyLink={false}
+          label={reviewTitle}
+          crumb={reviewTitle}
+          onClose={() => {
+            setReviewing(false);
+          }}
+        >
+          <header className="y-dh">
+            <div>
+              <h2 className="y-h1">{reviewTitle}</h2>
+              <div className="y-line">
+                <span className="y-badge" data-tone="warn">
+                  not applied yet
+                </span>
+                <span className="y-d">nothing has changed yet</span>
+              </div>
+            </div>
+          </header>
+          <div className="y-db">
+            <section className="y-sec" aria-label="What changes">
+              <h3 className="y-h2">What changes</h3>
+              {reviewKind === 'form' ? (
+                <>
+                  <ReviewTable lines={review.lines} />
+                  {review.rules.length > 0 && (
+                    <ul
+                      role="alert"
+                      className="y-err list-disc pl-5 text-[13px]"
+                      aria-label="Rules the edits break"
+                    >
+                      {review.rules.map((r) => (
+                        <li key={r.key}>
+                          <span className="font-mono text-xs">{r.key}</span>: {r.problem}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {tooMany && (
+                    <p className="y-err text-[13px]" role="alert">
+                      At most {CONFIG_MAX_CHANGES} keys per change.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <FileDiffView
+                  name={basis.file}
+                  before={basis.text}
+                  after={yaml}
+                  defaultLayout="inline"
+                />
+              )}
+            </section>
+            <section className="y-sec" aria-label="What happens when you apply">
+              <h3 className="y-h2">What happens when you apply</h3>
+              <p className="y-m">
+                The server checks the config with the daemon&apos;s own loader, saves the current
+                file, installs the new one and restarts {name}. If {name} does not come back within
+                a minute, the previous config is restored automatically.
+              </p>
+            </section>
+            {noteField}
+          </div>
+          <footer className="y-df" data-sticky="true">
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="primary"
+              disabled={reviewKind === 'form' ? formBlocked : open || send.isPending}
+              onClick={() => {
+                setDialogError(null);
+                setPending({ kind: reviewKind });
+              }}
+            >
+              <IconCheck className="size-4" />
+              {reviewKind === 'form'
+                ? `Apply ${String(formCount)} ${formCount === 1 ? 'change' : 'changes'}…`
+                : 'Apply the file…'}
+            </button>
+            <button
+              type="button"
+              className="y-btn"
+              onClick={() => {
+                setReviewing(false);
+              }}
+            >
+              Keep editing
+            </button>
+            <button
+              type="button"
+              className="y-btn"
+              data-variant="ghost"
+              onClick={reviewKind === 'form' ? discardForm : discardYaml}
+            >
+              Undo all
+            </button>
+          </footer>
+        </DetailDrawer>
       )}
 
       {pending !== null && live !== undefined && (
@@ -652,10 +696,9 @@ export function SettingsPage() {
               ))}
             </ul>
           )}
-          <p className="mt-3 text-muted">
-            The server checks the config with the daemon&apos;s own loader, saves the current file,
-            installs the new one and restarts {name}. If {name} does not come back within a minute,
-            the previous config is restored automatically.
+          <p className="mt-3">
+            {name} restarts with the new config; if she does not come back within a minute, the
+            previous config is restored.
           </p>
         </StepUpDialog>
       )}
