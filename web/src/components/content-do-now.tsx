@@ -13,7 +13,7 @@ import {
   inTheWorks,
   kindLabel,
   lengthFails,
-  STATE_HINTS,
+  stateHint,
   versionMax,
   type ContentList,
   type ContentSummary,
@@ -21,6 +21,8 @@ import {
 import {
   ContentRequestStatus,
   ContentStatusBadge,
+  FollowDecision,
+  FollowLink,
   PlannedMark,
   PostOnX,
   PostsView,
@@ -190,10 +192,18 @@ function DoNowRow({
         </button>
         <PlannedMark item={item} now={now} />
         <span className="text-[12px] text-muted">{kindLabel(item.kind)}</span>
-        <ContentStatusBadge status={item.status} />
+        <ContentStatusBadge status={item.status} kind={item.kind} />
       </div>
-      <p className="text-[12px] text-muted">{STATE_HINTS[item.status] ?? ''}</p>
-      {action === 'approve' ? (
+      <p className="text-[12px] text-muted">{stateHint(item)}</p>
+      {action === 'follow' ? (
+        <div className="flex flex-col gap-2">
+          {item.pitch !== '' && (
+            <p className="text-[12.5px] break-words whitespace-pre-wrap">{item.pitch}</p>
+          )}
+          <FollowLink url={item.targetUrl} />
+          <FollowDecision id={item.id} allowed={['accept', 'defer', 'reject']} />
+        </div>
+      ) : action === 'approve' ? (
         <ApproveNow id={item.id} onOpen={open} />
       ) : action === 'record' ? (
         <RecordNow id={item.id} />

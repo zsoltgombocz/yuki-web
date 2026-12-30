@@ -26,7 +26,7 @@ describe('proxy allowlist', () => {
       .parse(
         JSON.parse(readFileSync(new URL('../../contracts/openapi.json', import.meta.url), 'utf8')),
       );
-    expect(openapi.info.version).toBe('2.38.0');
+    expect(openapi.info.version).toBe('2.39.0');
     // The /api/v1/talk/ routes take only the talk app's own token, never the owner's.
     const gets = Object.entries(openapi.paths)
       .filter(([p, ops]) => 'get' in ops && !p.startsWith('/api/v1/talk/'))

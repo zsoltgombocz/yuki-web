@@ -33,6 +33,7 @@ import {
   draftFrom,
   editBody,
   editProblem,
+  isFollow,
   isStale,
   kindLabel,
   lengthFails,
@@ -89,9 +90,86 @@ function LocalTime({ iso }: { iso: string }) {
   );
 }
 
-/** A status as a badge. */
-export function ContentStatusBadge({ status }: { status: string }) {
-  return <StatusBadge tone={statusTone(status)} label={statusLabel(status)} />;
+/** A status as a badge (a follow candidate's in its own words). */
+export function ContentStatusBadge({ status, kind }: { status: string; kind?: string }) {
+  return <StatusBadge tone={statusTone(status)} label={statusLabel(status, kind)} />;
+}
+
+/** A follow candidate's profile: the link that opens it on X, to follow it there. */
+export function FollowLink({ url }: { url: string | null | undefined }) {
+  const href = url === null || url === undefined ? null : safeLink(url);
+  if (href === null)
+    return <p className="text-[12.5px] text-muted">No profile link came with it.</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-[12.5px]">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="y-btn"
+        data-size="sm"
+        data-variant="primary"
+      >
+        Open on X
+      </a>
+      <span className="font-mono text-[11.5px] break-all text-muted">{href}</span>
+    </p>
+  );
+}
+
+/** The owner's answer to a follow candidate: followed, later or not. */
+export function FollowDecision({ id, allowed }: { id: string; allowed: readonly string[] }) {
+  const req = useContentRequest();
+  const can = (m: string): boolean => allowed.includes(m);
+  if (!['accept', 'defer', 'reject'].some(can)) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {can('accept') && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            disabled={req.busy}
+            onClick={() => {
+              req.send(CONTENT_PATHS.decide, decideBody(id, 'accept'));
+            }}
+          >
+            I followed it
+          </button>
+        )}
+        {can('defer') && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            data-variant="ghost"
+            disabled={req.busy}
+            onClick={() => {
+              req.send(CONTENT_PATHS.decide, decideBody(id, 'defer'));
+            }}
+          >
+            Later
+          </button>
+        )}
+        {can('reject') && (
+          <button
+            type="button"
+            className="y-btn"
+            data-size="sm"
+            data-variant="ghost"
+            disabled={req.busy}
+            onClick={() => {
+              req.send(CONTENT_PATHS.decide, decideBody(id, 'reject'));
+            }}
+          >
+            Not for me
+          </button>
+        )}
+      </div>
+      <ContentRequestStatus req={req} />
+    </div>
+  );
 }
 
 /** A URL: an external link when it is http(s), text otherwise. */
@@ -1260,7 +1338,7 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
           <h2 className="min-w-0 flex-1 text-[17px] font-semibold break-words">
             {item.title === '' ? '(untitled)' : item.title}
           </h2>
-          <ContentStatusBadge status={item.status} />
+          <ContentStatusBadge status={item.status} kind={item.kind} />
         </div>
         {item.pitch !== '' && (
           <p className="text-[13.5px] break-words whitespace-pre-wrap">{item.pitch}</p>
@@ -1301,7 +1379,14 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
         )}
       </header>
 
-      {item.status === 'approved' && (
+      {isFollow(item) && (
+        <section className="flex flex-col gap-3" aria-label="Account to follow">
+          <FollowLink url={item.targetUrl} />
+          <FollowDecision id={item.id} allowed={detail.allowed} />
+        </section>
+      )}
+
+      {!isFollow(item) && item.status === 'approved' && (
         <section className="flex flex-col gap-2 rounded-lg border border-ok/40 p-3">
           <h3 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
             Ready to post <PlannedMark item={item} now={now} />
@@ -1310,36 +1395,39 @@ export function ContentItemView({ detail }: { detail: ContentDetail }) {
         </section>
       )}
 
-      {(detail.allowed.includes('plan') ||
-        detail.allowed.includes('image') ||
-        (item.plannedFor ?? null) !== null ||
-        (item.image ?? null) !== null) && (
-        <section className="flex flex-col gap-3" aria-label="Posting">
-          <h3 className="text-[13px] font-semibold">Posting</h3>
-          <PlanForm
-            key={`plan-${item.plannedFor ?? ''}`}
-            item={item}
-            canPlan={detail.allowed.includes('plan')}
-          />
-          <ItemPicture item={item} canAttach={detail.allowed.includes('image')} />
+      {!isFollow(item) &&
+        (detail.allowed.includes('plan') ||
+          detail.allowed.includes('image') ||
+          (item.plannedFor ?? null) !== null ||
+          (item.image ?? null) !== null) && (
+          <section className="flex flex-col gap-3" aria-label="Posting">
+            <h3 className="text-[13px] font-semibold">Posting</h3>
+            <PlanForm
+              key={`plan-${item.plannedFor ?? ''}`}
+              item={item}
+              canPlan={detail.allowed.includes('plan')}
+            />
+            <ItemPicture item={item} canAttach={detail.allowed.includes('image')} />
+          </section>
+        )}
+
+      {!isFollow(item) && <Publications items={item.publications} />}
+
+      {!isFollow(item) && (
+        <section className="flex flex-col gap-2" aria-label="Text">
+          <h3 className="text-[13px] font-semibold">
+            Text
+            {displayed !== null && current !== null && displayed.id !== current.id && (
+              <span className="ml-2 font-normal text-muted">
+                v{String(displayed.n)}, not the current
+              </span>
+            )}
+          </h3>
+          <VersionText displayed={displayed} />
         </section>
       )}
 
-      <Publications items={item.publications} />
-
-      <section className="flex flex-col gap-2" aria-label="Text">
-        <h3 className="text-[13px] font-semibold">
-          Text
-          {displayed !== null && current !== null && displayed.id !== current.id && (
-            <span className="ml-2 font-normal text-muted">
-              v{String(displayed.n)}, not the current
-            </span>
-          )}
-        </h3>
-        <VersionText displayed={displayed} />
-      </section>
-
-      <ContentActions key={item.id} detail={detail} displayed={displayed} />
+      {!isFollow(item) && <ContentActions key={item.id} detail={detail} displayed={displayed} />}
 
       <section className="border-t border-line" aria-label="Details">
         <Collapsible

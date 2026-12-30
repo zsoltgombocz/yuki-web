@@ -86,7 +86,7 @@ export function ContentCard({
           <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
             {item.title === '' ? '(untitled)' : item.title}
           </span>
-          <ContentStatusBadge status={item.status} />
+          <ContentStatusBadge status={item.status} kind={item.kind} />
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted">
           <span>{kindLabel(item.kind)}</span>

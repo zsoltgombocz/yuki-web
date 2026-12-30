@@ -86,10 +86,10 @@ import {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe('monitor contract mirror (2.38.0)', () => {
+describe('monitor contract mirror (2.39.0)', () => {
   const item = (doc: string, key = 'items') => prop(load(doc), key).items ?? {};
   it('reads every key of the generated monitor documents', () => {
-    expect(load('mind-node-list.schema.json')['x-contract-version']).toBe('2.38.0');
+    expect(load('mind-node-list.schema.json')['x-contract-version']).toBe('2.39.0');
     expect(keysOf(load('mind-node-list.schema.json'))).toEqual(zodKeys(mindNodeListSchema));
     expect(keysOf(item('mind-node-list.schema.json'))).toEqual(zodKeys(mindNodeItemSchema));
     expect(keysOf(load('mind-state.schema.json'))).toEqual(zodKeys(mindStateSchema));

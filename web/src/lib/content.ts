@@ -127,6 +127,11 @@ export const contentSummarySchema = z.object({
   costUsd: z.number(),
   productionId: z.string().nullable(),
   publications: z.array(publicationSchema),
+  /**
+   * The link the item is about (contract 2.39.0; absent from an older core): a follow candidate's
+   * X profile, or the post a reply answers.
+   */
+  targetUrl: z.string().nullable().optional(),
   /** The local day the owner plans to post it (contract 2.38.0; absent from an older core). */
   plannedFor: z.string().nullable().optional(),
   /** The picture the owner attached (contract 2.38.0; absent from an older core). */
@@ -247,8 +252,23 @@ export function contentDetailQuery(id: string) {
   });
 }
 
-/** A readable name for a status. */
-export function statusLabel(status: string): string {
+/**
+ * A follow candidate (contract 2.39.0): an X account she suggests following. It has no text: the
+ * owner opens the profile, follows it on X and marks it followed (accept), later (defer) or not
+ * (reject). Followed is recorded as `published`.
+ */
+export function isFollow(item: { kind: string }): boolean {
+  return item.kind === 'follow';
+}
+
+/** A readable name for a status; a follow candidate's own words where they differ. */
+export function statusLabel(status: string, kind?: string): string {
+  if (kind === 'follow') {
+    if (status === 'idea') return 'follow?';
+    if (status === 'published') return 'followed';
+    if (status === 'deferred') return 'later';
+    if (status === 'rejected') return 'not followed';
+  }
   switch (status) {
     case 'review':
       return 'waiting for you';
@@ -274,6 +294,7 @@ export function statusTone(status: string): 'ok' | 'warn' | 'bad' | 'run' | 'qui
 
 /** A readable name for a kind. */
 export function kindLabel(kind: string): string {
+  if (kind === 'follow') return 'account to follow';
   return kind === 'short_video'
     ? 'short video'
     : kind === 'long_video'
@@ -769,15 +790,16 @@ export function safeLink(url: string): string | null {
 }
 
 /** What the owner does about an item now, or null when nothing waits for him. */
-export type DoNowAction = 'approve' | 'record' | 'decide' | 'open';
+export type DoNowAction = 'approve' | 'record' | 'decide' | 'follow' | 'open';
 
 /**
  * The one thing to do about an item: approve the text in review, record the link of an approved
  * one, decide an idea that waits for him, open a failed one that asks for a look.
  */
 export function doNowAction(
-  item: Pick<ContentSummary, 'status' | 'attention'>,
+  item: Pick<ContentSummary, 'status' | 'attention'> & { kind?: string },
 ): DoNowAction | null {
+  if (item.kind === 'follow') return item.status === 'idea' ? 'follow' : null;
   if (item.status === 'review') return 'approve';
   if (item.status === 'approved') return 'record';
   if (item.status === 'idea' && item.attention) return 'decide';
@@ -785,7 +807,13 @@ export function doNowAction(
   return null;
 }
 
-const DO_NOW_ORDER: Record<DoNowAction, number> = { approve: 0, record: 1, decide: 2, open: 3 };
+const DO_NOW_ORDER: Record<DoNowAction, number> = {
+  approve: 0,
+  record: 1,
+  decide: 2,
+  follow: 3,
+  open: 4,
+};
 
 /** The items that need the owner now, in the order to do them (the newest first within each). */
 export function doNowItems(items: readonly ContentSummary[]): ContentSummary[] {
@@ -801,6 +829,19 @@ export function doNowItems(items: readonly ContentSummary[]): ContentSummary[] {
         Date.parse(y.i.updatedAt) - Date.parse(x.i.updatedAt),
     )
     .map((x) => x.i);
+}
+
+/** What a follow candidate's status means for the owner, in one short line. */
+export const FOLLOW_HINTS: Readonly<Record<string, string>> = {
+  idea: 'an account she thinks you would like: open it on X, then say whether you followed it',
+  published: 'you followed it',
+  deferred: 'set aside for later',
+  rejected: 'you did not follow it',
+};
+
+/** The hint of an item's status (a follow candidate has its own). */
+export function stateHint(item: { status: string; kind: string }): string {
+  return (isFollow(item) ? FOLLOW_HINTS[item.status] : STATE_HINTS[item.status]) ?? '';
 }
 
 /** What a status means for the owner, in one short line. */

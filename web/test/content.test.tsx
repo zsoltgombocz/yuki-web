@@ -15,6 +15,7 @@ import {
   byPlannedDay,
   CONTENT_GROUPS,
   countText,
+  doNowAction,
   doNowItems,
   imageBody,
   imageTypeProblem,
@@ -500,6 +501,49 @@ describe('content rendering', () => {
       />,
     );
     expect(notAllowed).not.toContain('approving makes this text public');
+  });
+
+  it('shows a follow candidate as a profile to open and three answers, without text or approval', () => {
+    const follow = detail(
+      {
+        kind: 'follow',
+        title: '@tidewatcher',
+        pitch: 'Tide charts with jokes',
+        status: 'idea',
+        currentVersion: 0,
+        targetUrl: 'https://x.com/tidewatcher',
+      },
+      { versions: [], allowed: ['accept', 'defer', 'reject'] },
+    );
+    const html = renderStatic(<ContentItemView detail={follow} />);
+    expect(html).toContain('href="https://x.com/tidewatcher"');
+    expect(html).toContain('Open on X');
+    expect(html).toContain('I followed it');
+    expect(html).toContain('Later');
+    expect(html).toContain('Not for me');
+    expect(html).toContain('account to follow');
+    expect(html).toContain('follow?');
+    expect(html).not.toContain('Accept: draft it');
+    expect(html).not.toContain('She has not written a version yet');
+    const followed = renderStatic(
+      <ContentItemView
+        detail={{ ...follow, item: { ...follow.item, status: 'published' }, allowed: [] }}
+      />,
+    );
+    expect(followed).toContain('followed');
+    expect(followed).not.toContain('I followed it');
+    // A link that is not http(s) is never a link.
+    const odd = renderStatic(
+      <ContentItemView
+        detail={{ ...follow, item: { ...follow.item, targetUrl: 'javascript:alert(1)' } }}
+      />,
+    );
+    expect(odd).not.toContain('javascript:');
+    expect(doNowAction({ kind: 'follow', status: 'idea', attention: true })).toBe('follow');
+    expect(doNowAction({ kind: 'follow', status: 'published', attention: false })).toBeNull();
+    expect(
+      contentListSchema.parse({ items: [follow.item], counts: { idea: 1 } }).items[0]?.targetUrl,
+    ).toBe('https://x.com/tidewatcher');
   });
 
   it('links a video item to its production', () => {

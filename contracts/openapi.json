@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "yuki-core observability API",
-    "version": "2.38.0",
+    "version": "2.39.0",
     "description": "Owner-only API of the yuki-core daemon: read-only, except two talk page routes. Bound to the Tailscale interface; every request needs `Authorization: Bearer <token>`: the owner token, except the `/api/v1/talk/` routes, which take only the talk app token (and a session in `x-talk-session`, except the Discord login). JSON bodies use camelCase; query parameters use snake_case. Lists are newest first and paged by an opaque `cursor`."
   },
   "servers": [
@@ -15704,9 +15704,10 @@
             "name": "kind",
             "in": "query",
             "required": false,
+            "description": "`follow` (since 2.39.0): an X account she suggests the owner follow; `targetUrl` is its profile link, the pitch says why. It has no versions; `content_decide` accept records that the owner followed it (status `published`), defer sets it aside, reject turns it down.",
             "schema": {
               "type": "string",
-              "enum": ["post", "thread", "reply", "short_video"]
+              "enum": ["post", "thread", "reply", "short_video", "follow"]
             }
           },
           {
@@ -15739,7 +15740,8 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["post", "thread", "reply", "short_video"]
+                            "enum": ["post", "thread", "reply", "short_video", "follow"],
+                            "description": "`follow` (since 2.39.0): an X account she suggests the owner follow; `targetUrl` is its profile link, the pitch says why. It has no versions; `content_decide` accept records that the owner followed it (status `published`), defer sets it aside, reject turns it down."
                           },
                           "platforms": {
                             "type": "array",
@@ -15918,6 +15920,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "targetUrl": {
+                            "description": "The link the item is about, since 2.39.0: a follow candidate's X profile, or the post a reply answers; null: none.",
+                            "type": ["string", "null"]
+                          },
                           "plannedFor": {
                             "anyOf": [
                               {
@@ -15989,6 +15995,7 @@
                           "costUsd",
                           "productionId",
                           "publications",
+                          "targetUrl",
                           "plannedFor",
                           "image",
                           "createdAt",
@@ -16406,7 +16413,8 @@
                         },
                         "kind": {
                           "type": "string",
-                          "enum": ["post", "thread", "reply", "short_video"]
+                          "enum": ["post", "thread", "reply", "short_video", "follow"],
+                          "description": "`follow` (since 2.39.0): an X account she suggests the owner follow; `targetUrl` is its profile link, the pitch says why. It has no versions; `content_decide` accept records that the owner followed it (status `published`), defer sets it aside, reject turns it down."
                         },
                         "platforms": {
                           "type": "array",
@@ -16585,6 +16593,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "targetUrl": {
+                          "description": "The link the item is about, since 2.39.0: a follow candidate's X profile, or the post a reply answers; null: none.",
+                          "type": ["string", "null"]
+                        },
                         "plannedFor": {
                           "anyOf": [
                             {
@@ -16680,6 +16692,7 @@
                         "costUsd",
                         "productionId",
                         "publications",
+                        "targetUrl",
                         "plannedFor",
                         "image",
                         "createdAt",
@@ -42260,7 +42273,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "The hourly web slot: at most one web-using run (research or roam) per clock hour, a daily cap, none in quiet hours. Null without the mind loop."
+                          "description": "The hourly web slot: at most mind.research.web_slots_per_hour web-using runs (research or roam) per clock hour, a daily cap, none in quiet hours. Null without the mind loop."
                         },
                         "facing": {
                           "type": "object",
