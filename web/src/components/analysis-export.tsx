@@ -33,20 +33,20 @@ export function AnalysisExportPanel({ now = browserClock.now() }: { now?: number
     reset();
   }, [from, to, anonymize, reset]);
   return (
-    <section className="y-card flex flex-col gap-3 p-4" aria-label="AI analysis export">
-      <header>
-        <h2 className="y-card-title">AI analysis export</h2>
-        <p className="mt-0.5 text-[12.5px] text-muted">
+    <section className="y-card y-pad flex flex-col gap-3.5" aria-label="AI analysis export">
+      <header className="flex flex-col gap-0.5">
+        <h2 className="y-h2">AI analysis export</h2>
+        <p className="y-m">
           One file for an AI to read: settings, her mind at the start and the end, every step, the
           State blocks as sent, conversations, commitments, capabilities, asks, costs and KPIs.
         </p>
       </header>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-[12px] text-muted">
+        <label className="y-lab">
           First day
           <input
             type="date"
-            className="y-control"
+            className="y-control px-2"
             value={from}
             max={today}
             onChange={(e) => {
@@ -54,11 +54,11 @@ export function AnalysisExportPanel({ now = browserClock.now() }: { now?: number
             }}
           />
         </label>
-        <label className="flex flex-col gap-1 text-[12px] text-muted">
+        <label className="y-lab">
           Last day
           <input
             type="date"
-            className="y-control"
+            className="y-control px-2"
             value={to}
             max={today}
             onChange={(e) => {
@@ -67,34 +67,34 @@ export function AnalysisExportPanel({ now = browserClock.now() }: { now?: number
           />
         </label>
       </div>
-      <div className="flex items-start gap-2">
+      <label className="y-opt" htmlFor={anonId}>
         <input
           id={anonId}
           type="checkbox"
-          className="mt-0.5"
           checked={anonymize}
           aria-describedby={noteId}
           onChange={(e) => {
             setAnonymize(e.target.checked);
           }}
         />
-        <div>
-          <label htmlFor={anonId} className="text-[13px] font-medium">
-            Anonymize
-          </label>
-          <p id={noteId} className="text-[12px] text-muted">
-            For sharing outside: person ids, names and Discord ids become stable placeholders. Turn
-            it off only for a file you keep to yourself; messages and private content are in it
-            either way.
-          </p>
-        </div>
-      </div>
-      {problem !== null && <p className="text-[12px] text-bad-fg">{problem}</p>}
-      <div>
+        <span className="text-[13px] font-medium">Anonymize</span>
+        <span id={noteId} className="y-d">
+          For sharing outside: person ids, names and Discord ids become stable placeholders. Turn it
+          off only for a file you keep to yourself; messages and private content are in it either
+          way.
+        </span>
+      </label>
+      {problem !== null && (
+        <p role="alert" className="y-err text-[12.5px]">
+          {problem}
+        </p>
+      )}
+      <div className="y-acts">
         <button
           type="button"
           className="y-btn"
           data-variant="primary"
+          aria-busy={busy ? 'true' : undefined}
           disabled={busy || problem !== null}
           onClick={() => {
             start(

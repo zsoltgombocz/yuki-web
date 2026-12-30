@@ -1,8 +1,10 @@
+import { useNow } from '../lib/shell-data';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AnalysisView } from '../components/analysis-view';
 import { Segmented } from '../components/kit/controls';
-import { EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { PageHeader } from '../components/ui';
 import {
   analysisErrorMessage,
   analysisKeys,
@@ -25,7 +27,7 @@ import { useStatus } from '../lib/persona-name';
  * promises. An older core without the analysis gets a note to update.
  */
 export function AnalysisPage() {
-  const now = browserClock.now();
+  const now = useNow();
   const today = localDay(new Date(now));
   const epochStart = useStatus().data?.persona?.epoch?.startedAt ?? null;
   const [preset, setPreset] = useState<AnalysisPreset>('7d');
@@ -48,63 +50,81 @@ export function AnalysisPage() {
   const days = problem === null ? inclusiveDays(from, to) : 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="y-page">
       <PageHeader
         title="Analysis"
         description="Is her inner life healthy? The core reads what she thought, researched and spent over a range of days, and says what stands out. Read only."
+        actions={
+          <>
+            <span className="y-seg-scroll">
+              <Segmented<AnalysisPreset>
+                label="Days to analyse"
+                value={preset}
+                options={analysisPresets(epochStart)}
+                onChange={(v) => {
+                  setPreset(v);
+                  if (v !== 'custom') setRange(mindExportRange(v, browserClock.now(), epochStart));
+                }}
+              />
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                aria-label="First day"
+                className="y-control px-2"
+                value={from}
+                max={today}
+                onChange={(e) => {
+                  setPreset('custom');
+                  setRange((r) => ({ ...r, from: e.target.value }));
+                }}
+              />
+              <span className="text-subtle">–</span>
+              <input
+                type="date"
+                aria-label="Last day"
+                className="y-control px-2"
+                value={to}
+                max={today}
+                onChange={(e) => {
+                  setPreset('custom');
+                  setRange((r) => ({ ...r, to: e.target.value }));
+                }}
+              />
+              {problem === null && (
+                <span className="y-d tabular-nums">{days === 1 ? '1 day' : `${days} days`}</span>
+              )}
+            </span>
+          </>
+        }
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <Segmented<AnalysisPreset>
-          label="Days to analyse"
-          value={preset}
-          options={analysisPresets(epochStart)}
-          onChange={(v) => {
-            setPreset(v);
-            if (v !== 'custom') setRange(mindExportRange(v, browserClock.now(), epochStart));
-          }}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="First day"
-            className="y-control px-2"
-            value={from}
-            max={today}
-            onChange={(e) => {
-              setPreset('custom');
-              setRange((r) => ({ ...r, from: e.target.value }));
-            }}
-          />
-          <span className="text-subtle">–</span>
-          <input
-            type="date"
-            aria-label="Last day"
-            className="y-control px-2"
-            value={to}
-            max={today}
-            onChange={(e) => {
-              setPreset('custom');
-              setRange((r) => ({ ...r, to: e.target.value }));
-            }}
-          />
-          {problem === null ? (
-            <span className="text-[12.5px] text-muted tabular-nums">
-              {days === 1 ? '1 day' : `${days} days`}
-            </span>
-          ) : (
-            <span role="alert" className="text-[12.5px] text-bad-fg">
-              {problem}
-            </span>
-          )}
-        </div>
-      </div>
-      {problem !== null ? null : query.isPending ? (
-        <Spinner label="Analysing" />
+      {problem !== null ? (
+        <p role="alert" className="y-request" data-tone="bad">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span>{problem}</span>
+        </p>
+      ) : query.isPending ? (
+        <>
+          <section className="y-sec" aria-label="Worth your attention">
+            <h2 className="y-h2">Worth your attention</h2>
+            <SkeletonRows rows={2} label="Analysing" />
+          </section>
+          <section className="y-sec" aria-label="Overview">
+            <h2 className="y-h2">Overview</h2>
+            <SkeletonRows rows={4} lines={1} tight label="Loading the numbers" />
+          </section>
+        </>
       ) : query.isError ? (
         isAnalysisUnsupported(query.error) ? (
-          <EmptyState>{analysisErrorMessage(query.error)}</EmptyState>
+          <EmptyCard title="Not available on this core">
+            {analysisErrorMessage(query.error)}
+          </EmptyCard>
         ) : (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+          <LoadFailed
+            what="The analysis"
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          />
         )
       ) : (
         <AnalysisView analysis={query.data} />

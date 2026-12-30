@@ -1,3 +1,4 @@
+import { useNow } from '../lib/shell-data';
 import { useEffect, useId, useState } from 'react';
 import { IconCheck, IconExport, IconShield } from '../components/icons';
 import { Segmented } from '../components/kit/controls';
@@ -15,6 +16,7 @@ import {
 } from '../lib/export';
 import { localDay } from '../lib/format';
 import { useStatus } from '../lib/persona-name';
+import { PageHeader } from '../components/ui';
 import { ExportStatus, useDownload } from '../components/download';
 import { MindExportPanel } from '../components/mind-export-panel';
 import { AnalysisExportPanel } from '../components/analysis-export';
@@ -25,7 +27,7 @@ import { AnalysisExportPanel } from '../components/analysis-export';
  * its progress and can be cancelled; earlier downloads are not tracked here.
  */
 export function ExportPage() {
-  const now = browserClock.now();
+  const now = useNow();
   const today = localDay(new Date(now));
   const [range, setRange] = useState(() => exportPresetRange('today', now));
   const [custom, setCustom] = useState(false);
@@ -50,24 +52,16 @@ export function ExportPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Export</h1>
-        <p className="mt-0.5 text-[13px] text-muted">
-          A day or a range of local days as one gzip JSON file: activity log, runs, logs, outreach
-          decisions, messages, memories and costs.
-        </p>
-      </div>
+    <div className="y-page">
+      <PageHeader
+        title="Export"
+        description="Download what she knows and did: a day or a range of local days as one gzip JSON file."
+      />
 
-      <div className="grid max-w-3xl gap-4">
-        <section className="y-card flex flex-col gap-3 p-4" aria-label="Days">
-          <header>
-            <h2 className="y-card-title">Days</h2>
-            <p className="mt-0.5 text-[12px] text-muted">
-              Local days, both included · at most {EXPORT_MAX_DAYS} per export
-            </p>
-          </header>
-          <div className="overflow-x-auto">
+      <section className="y-sec" aria-label="Days">
+        <h2 className="y-h2">Days</h2>
+        <div className="y-card y-pad flex flex-col gap-3">
+          <div className="y-seg-scroll">
             <Segmented<ExportPreset>
               label="Days to export"
               value={preset}
@@ -109,24 +103,30 @@ export function ExportPage() {
               }}
             />
             {problem === null ? (
-              <span className="text-[12.5px] text-muted tabular-nums">
-                {days === 1 ? '1 day' : `${days} days`}
-              </span>
+              <span className="y-d tabular-nums">{days === 1 ? '1 day' : `${days} days`}</span>
             ) : (
-              <span role="alert" className="text-[12.5px] text-bad-fg">
+              <span role="alert" className="y-err text-[12.5px]">
                 {problem}
               </span>
             )}
           </div>
-        </section>
+          <p className="y-d">Local days, both included · at most {EXPORT_MAX_DAYS} per export</p>
+        </div>
+      </section>
 
-        <section className="y-card flex flex-col gap-3 p-4" aria-label="What to include">
-          <div className="flex items-start gap-3">
+      <section className="y-sec" aria-label="What to include">
+        <h2 className="y-h2">What to include</h2>
+        <div className="y-card">
+          <div className="y-row" data-tight="true">
+            <span className="text-[13px] font-medium">Always</span>
+            <span className="y-d">
+              Activity log, runs, logs, outreach decisions, messages, memories and costs
+            </span>
+          </div>
+          <label className="y-row y-opt" htmlFor={tracesId}>
             <input
               id={tracesId}
               type="checkbox"
-              role="switch"
-              className="y-switch mt-0.5"
               checked={traces}
               disabled={busy}
               aria-describedby={tracesNoteId}
@@ -134,71 +134,64 @@ export function ExportPage() {
                 setTraces(e.target.checked);
               }}
             />
-            <div className="min-w-0">
-              <label htmlFor={tracesId} className="text-[13.5px] font-medium">
-                Include run traces
-              </label>
-              <p id={tracesNoteId} className="mt-0.5 text-[12.5px] text-muted">
-                Traces hold the full prompts and replies, private DMs included, and make the file
-                much larger.
-              </p>
-            </div>
-          </div>
-          {traces && (
-            <p className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px]">
-              <IconShield className="mt-0.5 size-3.5 shrink-0 text-warn-fg" />
-              Keep this file private: anyone who has it can read every conversation in it.
-            </p>
-          )}
-        </section>
-
-        <section className="y-card flex flex-col gap-3 p-4" aria-label="Download">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 text-[13px] text-muted">
-              {problem === null ? (
-                <>
-                  <span className="font-mono text-[12px] break-all text-fg">
-                    {exportFileName(from, to, traces)}
-                  </span>
-                  {` · ${days === 1 ? '1 day' : `${days} days`}${traces ? ', with traces' : ''}`}
-                </>
-              ) : (
-                'Pick the days to export.'
-              )}
-            </p>
-            <button
-              type="button"
-              className="y-btn"
-              data-variant="primary"
-              disabled={busy || problem !== null}
-              onClick={download}
-            >
-              {state.kind === 'done' ? (
+            <span className="text-[13px] font-medium">Include run traces</span>
+            <span id={tracesNoteId} className="y-d">
+              Traces hold the full prompts and replies, private DMs included, and make the file much
+              larger.
+            </span>
+          </label>
+        </div>
+        <p className="y-nt">
+          <IconShield aria-hidden="true" className={traces ? 'text-warn-fg' : ''} />
+          <span>
+            {traces
+              ? 'Keep this file private: anyone who has it can read every conversation in it.'
+              : 'The file holds private messages from other people. Keep it somewhere safe.'}
+          </span>
+        </p>
+        <div className="y-line">
+          <button
+            type="button"
+            className="y-btn"
+            data-variant="primary"
+            aria-busy={busy ? 'true' : undefined}
+            disabled={busy || problem !== null}
+            onClick={download}
+          >
+            {!busy &&
+              (state.kind === 'done' ? (
                 <IconCheck className="size-4" />
               ) : (
                 <IconExport className="size-4" />
-              )}
-              {busy ? 'Downloading…' : state.kind === 'done' ? 'Download again' : 'Download'}
-            </button>
-          </div>
-          <ExportStatus state={state} onCancel={cancel} />
-          <p className="text-[12px] text-subtle">
-            Earlier downloads are not listed here: they are in your browser’s downloads.
-          </p>
-        </section>
+              ))}
+            {busy ? 'Downloading…' : state.kind === 'done' ? 'Download again' : 'Download'}
+          </button>
+          <span className="y-d min-w-0">
+            {problem === null ? (
+              <>
+                <span className="font-mono break-all">{exportFileName(from, to, traces)}</span>
+                {` · ${days === 1 ? '1 day' : `${days} days`}${traces ? ', with traces' : ''}`}
+              </>
+            ) : (
+              'Pick the days to export.'
+            )}
+          </span>
+        </div>
+        <ExportStatus state={state} onCancel={cancel} />
+        <p className="y-d">
+          Earlier downloads are not listed here: they are in your browser’s downloads.
+        </p>
+      </section>
 
-        <section className="y-card flex flex-col gap-3 p-4" aria-label="Mind">
-          <header>
-            <h2 className="y-card-title">Mind</h2>
-            <p className="mt-0.5 text-[12px] text-muted">
-              What her mind did between two days, as its own file
-            </p>
-          </header>
+      <section className="y-sec" aria-label="Her mind">
+        <h2 className="y-h2">Her mind</h2>
+        <p className="y-m">What her mind did between two days, as its own file.</p>
+        <div className="y-card y-pad">
           <MindExportPanel epochStart={epochStart} />
-        </section>
+        </div>
+      </section>
 
-        <AnalysisExportPanel now={now} />
-      </div>
+      <AnalysisExportPanel now={now} />
     </div>
   );
 }

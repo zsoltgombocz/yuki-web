@@ -42,41 +42,45 @@ function Label({ kind }: { kind: string }) {
   return <StatusBadge tone="quiet" label={kind} />;
 }
 
-/** The warnings as cards, or one calm card when nothing stands out. */
+/** The warnings as rows of one card ("Worth your attention"), or one calm card. */
 export function AnalysisWarnings({ warnings }: { warnings: Analysis['warnings'] }) {
   if (warnings.length === 0)
     return (
-      <section className="y-attention items-center p-4" data-tone="ok" aria-label="Warnings">
-        <span
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-ok/15 text-ok-fg"
-          aria-hidden="true"
-        >
-          <IconCheck className="size-5" />
+      <section className="y-card y-empty" aria-label="Warnings">
+        <span className="text-ok-fg" aria-hidden="true">
+          <IconCheck className="size-6" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold">Nothing stands out</h2>
-          <p className="mt-0.5 text-[13px] text-muted">
-            No warning for this range: the numbers below are within the limits the core checks.
-          </p>
-        </div>
+        <h2 className="y-t">Nothing stands out</h2>
+        <p className="y-m">
+          No warning for this range: the numbers below are within the limits the core checks.
+        </p>
       </section>
     );
   return (
-    <section aria-label="Warnings" className="grid gap-3 md:grid-cols-2">
-      {warnings.map((w, i) => (
-        <article key={i} className="y-attention p-4" data-tone={warningTone(w.code)}>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] font-semibold">{warningTitle(w.code)}</h2>
-            <p className="mt-1 text-[13px]">{w.text}</p>
-            {w.days.length > 0 && (
-              <p className="mt-1 text-[12px] text-muted">
-                {w.days.length === 1 ? 'Day' : 'Days'}: {w.days.join(', ')}
-              </p>
-            )}
-            <p className="mt-1 font-mono text-[11.5px] text-subtle">{warningNumbers(w.numbers)}</p>
-          </div>
-        </article>
-      ))}
+    <section aria-label="Warnings" className="y-sec">
+      <h2 className="y-h2">
+        Worth your attention <span className="y-h2-n">{warnings.length}</span>
+      </h2>
+      <div className="y-card">
+        {warnings.map((w, i) => {
+          const tone = warningTone(w.code);
+          return (
+            <article key={i} className="y-row">
+              <div className="y-rt">
+                <h3 className="y-t">{warningTitle(w.code)}</h3>
+                <StatusBadge tone={tone} label={tone === 'bad' ? 'problem' : 'warning'} />
+              </div>
+              <p className="y-m">{w.text}</p>
+              {w.days.length > 0 && (
+                <p className="y-d">
+                  {w.days.length === 1 ? 'Day' : 'Days'}: {w.days.join(', ')}
+                </p>
+              )}
+              <p className="y-setkey">{warningNumbers(w.numbers)}</p>
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -92,10 +96,12 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="y-card p-4" aria-label={title}>
-      <h2 className="y-card-title">{title}</h2>
-      {note !== undefined && <p className="mt-0.5 text-[12px] text-muted">{note}</p>}
-      <div className="mt-3">{children}</div>
+    <section className="y-card" aria-label={title}>
+      <header className="border-b border-line px-4 py-3">
+        <h3 className="y-h2">{title}</h3>
+        {note !== undefined && <p className="y-d mt-0.5">{note}</p>}
+      </header>
+      <div className="y-pad">{children}</div>
     </section>
   );
 }
@@ -341,7 +347,7 @@ export function MindInReplies({ impact: m }: { impact: MindImpact }) {
   );
 }
 
-/** A big section heading with its definition. */
+/** A part of the analysis: its heading and definition, then its cards. */
 function Part({
   title,
   definition,
@@ -352,10 +358,10 @@ function Part({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
+    <section aria-label={title} className="y-sec gap-3">
       <div>
-        <h2 className="text-[16px] font-semibold">{title}</h2>
-        <p className="mt-0.5 text-[12.5px] text-muted">{definition}</p>
+        <h2 className="y-h2">{title}</h2>
+        <p className="y-m mt-0.5">{definition}</p>
       </div>
       {children}
     </section>
@@ -364,7 +370,7 @@ function Part({
 
 /** What a section says on a core that does not send it yet. */
 function NeedsCore() {
-  return <p className="text-[13px] text-muted">Not available: {NEEDS_INFLUENCE_CORE}.</p>;
+  return <p className="y-m">Not available: {NEEDS_INFLUENCE_CORE}.</p>;
 }
 
 /** A small per-day table from rows of cells. */
@@ -378,22 +384,22 @@ function MiniTable({
   rows: readonly { key: string; cells: readonly ReactNode[] }[];
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-[12.5px]" aria-label={label}>
+    <div className="-mx-4 overflow-x-auto">
+      <table className="y-tbl" aria-label={label}>
         <thead>
-          <tr className="text-left text-muted">
+          <tr>
             {head.map((h, i) => (
-              <th key={h} className={`py-1.5 pr-3 font-medium ${i > 0 ? 'text-right' : ''}`}>
+              <th key={h} scope="col" className={i > 0 ? 'y-num-c' : undefined}>
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
               {r.cells.map((c, i) => (
-                <td key={i} className={`py-1.5 pr-3 tabular-nums ${i > 0 ? 'text-right' : ''}`}>
+                <td key={i} className={i > 0 ? 'y-num-c' : 'tabular-nums'}>
                   {c}
                 </td>
               ))}
@@ -422,13 +428,13 @@ export function AnalysisView({ analysis: a }: { analysis: Analysis }) {
     }));
   const life = a.lifecycle;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
+      <AnalysisWarnings warnings={a.warnings} />
       <Part
         title="Overview"
-        definition="What stands out, and the range in numbers. Warnings are computed by the core from the numbers below."
+        definition="The range in numbers. The warnings above are computed by the core from these."
       >
-        <AnalysisWarnings warnings={a.warnings} />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile
             label="Thoughts"
             value={totals.thoughts}

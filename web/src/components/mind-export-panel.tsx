@@ -1,3 +1,4 @@
+import { useNow } from '../lib/shell-data';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ExportStatus, useDownload } from './download';
 import { IconCheck, IconExport } from './icons';
@@ -22,7 +23,7 @@ import {
  * the "This epoch" pick.
  */
 export function MindExportPanel({ epochStart }: { epochStart: string | null }) {
-  const now = browserClock.now();
+  const now = useNow();
   const today = localDay(new Date(now));
   const [range, setRange] = useState(() => mindExportRange('7d', now));
   const [custom, setCustom] = useState(false);

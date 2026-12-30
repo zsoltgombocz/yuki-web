@@ -15,11 +15,9 @@ import {
   type UpdateEvent,
   type UpdateProgress,
 } from '../lib/update-progress';
-import { IconCheck, IconClose } from './icons';
 import { Collapsible } from './kit/details-block';
 import { RequestStatusBanner, SendingBanner } from './request-status';
 import { RequestOutcome } from './admin-requests';
-import { ErrorState } from './ui';
 
 /** Where the tracked update request's id is kept, so a reload or a new login resumes it. */
 const TRACKED_KEY = 'yuki-web.update-request';
@@ -143,44 +141,34 @@ export function UpdateProgressView({
   return <UpdateProgressBody state={s} now={clock.now()} />;
 }
 
-function StepIcon({ state }: { state: ProgressStep['state'] }) {
-  if (state === 'done')
-    return (
-      <span className="y-step-icon border-ok/50 bg-ok/15 text-ok-fg">
-        <IconCheck className="size-3.5" />
-      </span>
-    );
-  if (state === 'failed')
-    return (
-      <span className="y-step-icon" data-tone="bad">
-        <IconClose className="size-3.5" />
-      </span>
-    );
-  if (state === 'active')
-    return (
-      <span className="y-step-icon border-brand/60 bg-brand-soft">
-        <span className="y-request-dot m-0 bg-brand" data-pulse="true" aria-hidden="true" />
-      </span>
-    );
-  return <span className="y-step-icon" aria-hidden="true" />;
-}
+/** The request-line tone of a step: done, running, still to come, failed. */
+const STEP_TONE: Record<ProgressStep['state'], string> = {
+  done: 'ok',
+  active: 'run',
+  pending: 'quiet',
+  failed: 'bad',
+};
 
-/** The update's steps as a vertical list: done, running, still to come, failed. */
+/** The update's steps as lines: done (green), running (blue, pulsing), to come, failed. */
 export function ProgressSteps({ steps }: { steps: readonly ProgressStep[] }) {
   return (
-    <ol className="y-timeline flex flex-col" aria-label="Update progress">
+    <ol className="y-prog" aria-label="Update progress">
       {steps.map((st) => (
-        <li key={st.key} className="flex gap-3 pb-4 last:pb-0">
-          <StepIcon state={st.state} />
-          <div className="min-w-0 pt-0.5">
-            <p
-              className={`text-[13px] font-medium ${st.state === 'pending' ? 'text-muted' : ''} ${st.state === 'failed' ? 'text-bad-fg' : ''}`}
+        <li key={st.key} className="y-request" data-tone={STEP_TONE[st.state]}>
+          <span
+            className="y-request-dot"
+            data-pulse={st.state === 'active' ? 'true' : undefined}
+            aria-hidden="true"
+          />
+          <span className="min-w-0">
+            <span
+              className={`font-medium ${st.state === 'pending' ? 'text-muted' : 'text-[var(--c-fg)]'}`}
             >
               {st.title}
-              <span className="sr-only"> ({st.state})</span>
-            </p>
-            {st.detail !== '' && <p className="text-[12px] break-words text-muted">{st.detail}</p>}
-          </div>
+            </span>
+            <span className="sr-only"> ({st.state})</span>
+            {st.detail !== '' && <span className="text-muted break-words"> · {st.detail}</span>}
+          </span>
         </li>
       ))}
     </ol>
@@ -221,7 +209,12 @@ export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; n
           The session ended during the restart. Log in again; the result is in the Requests list.
         </p>
       )}
-      {s.phase === 'error' && <ErrorState error={new Error(s.error ?? 'Unknown error')} />}
+      {s.phase === 'error' && (
+        <p className="y-request" data-tone="bad" role="alert">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span>{s.error ?? 'Unknown error'}</span>
+        </p>
+      )}
       <ProgressSteps steps={progressSteps(s)} />
       {s.request?.result !== null && s.request?.result !== undefined && (
         <Collapsible
@@ -232,7 +225,7 @@ export function UpdateProgressBody({ state: s, now }: { state: UpdateProgress; n
         </Collapsible>
       )}
       {s.phase === 'done' && webWasUpdated(s) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-3 py-2">
+        <div className="y-card flex flex-wrap items-center justify-between gap-3 bg-brand-soft px-4 py-3">
           <span>
             The web console was updated to {s.webNow}. Reload the page to use the new version.
           </span>

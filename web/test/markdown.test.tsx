@@ -197,7 +197,7 @@ describe('ReleaseItem', () => {
       if (t.attrs.href !== undefined) expect(t.attrs.rel).toBe('noopener noreferrer nofollow');
     }
     expect(html).toContain('&lt;b&gt;0.2.0&lt;/b&gt;');
-    expect(html).toContain('Update to v0.3.0');
+    expect(html).toContain('Install 0.3.0');
   });
 
   it('offers no update button for a release that is not installable', () => {
@@ -210,6 +210,6 @@ describe('ReleaseItem', () => {
       />,
     );
     expect(html).toContain('not installable');
-    expect(html).not.toContain('Update to');
+    expect(html).not.toContain('Install 0.3.0');
   });
 });

@@ -1,19 +1,21 @@
+import { useNow } from '../lib/shell-data';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { RequestOutcome, RequestsPanel, useAdminRequest } from '../components/admin-requests';
+import { RequestOutcome, useAdminRequest } from '../components/admin-requests';
+import { RequestsFold } from '../components/requests-fold';
+import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
+import { PageHeader } from '../components/ui';
 import { BackupStatusView } from '../components/backup-view';
-import { IconBackup } from '../components/icons';
+import { IconBackup, IconShield } from '../components/icons';
 import { RunChip } from '../components/kit/chips';
-import { Collapsible } from '../components/kit/details-block';
 import { RelTime } from '../components/kit/rel-time';
 import { StatusBadge } from '../components/kit/status-badge';
 import { SendingBanner } from '../components/request-status';
-import { ErrorState } from '../components/ui';
 import { Link } from 'react-router';
 import { usePagedList } from '../lib/paged';
 import { runPagePath } from '../lib/runs';
 import { activityEntrySchema } from '../lib/schemas';
-import { ApiError, getJson, postJson } from '../lib/api';
+import { ApiError, errorMessage, getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
   BACKUP_POLL_MS,
@@ -84,25 +86,24 @@ function WatchLine({ phase, step }: { phase: BackupWatchPhase; step: BackupStep 
 function BackupHistory({ now }: { now: number }) {
   const list = usePagedList('/api/v1/activity-log', activityEntrySchema, { category: 'backup' });
   return (
-    <section className="y-card p-4" aria-label="History">
-      <header className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="y-card-title">History</h2>
-          <p className="mt-0.5 text-[12px] text-muted">Backups, checks and restore tests</p>
-        </div>
+    <section className="y-sec" aria-label="History">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="y-h2">History</h2>
         <Link to="/activity?category=backup" className="y-link text-[12.5px]">
-          All →
+          All in Activity →
         </Link>
-      </header>
+      </div>
       {list.isPending ? (
-        <div className="y-skeleton h-24 w-full" />
+        <SkeletonRows rows={3} lines={1} tight label="Loading the backup history" />
       ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        <LoadFailed what="The history" error={list.error} onRetry={() => void list.refetch()} />
       ) : list.items.length === 0 ? (
-        <p className="text-[13px] text-muted">No backup activity yet.</p>
+        <EmptyCard title="No backup activity yet">
+          Backups, checks and restore tests are listed here once they ran.
+        </EmptyCard>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="y-table" data-density="dense">
+        <div className="y-card overflow-hidden">
+          <table className="y-tbl" data-stack="true">
             <caption className="sr-only">Backup history</caption>
             <thead>
               <tr>
@@ -115,9 +116,9 @@ function BackupHistory({ now }: { now: number }) {
             <tbody>
               {list.items.slice(0, 30).map((e) => (
                 <tr key={e.id}>
-                  <td className="whitespace-nowrap text-muted">
+                  <th scope="row" className="whitespace-nowrap font-normal text-muted">
                     <RelTime iso={e.time} now={now} />
-                  </td>
+                  </th>
                   <td className="max-w-[32rem]">
                     <span className="line-clamp-2 break-words">{e.text}</span>
                   </td>
@@ -174,7 +175,7 @@ export function BackupPage() {
         : IDLE_REFRESH_MS;
     },
   });
-  const now = browserClock.now();
+  const now = useNow(5_000);
   const phase =
     watch === null || run === null
       ? null
@@ -209,54 +210,64 @@ export function BackupPage() {
       request.data.status === 'running');
   const busy = start.isPending || requestOpen || phase === 'running';
 
+  // Check and restore test read the off-site copies: only with a restic target.
+  const stepButtons =
+    (status.data?.targets.length ?? 0) > 0 ? (
+      <div className="y-line">
+        {(['check', 'restore-test'] as const).map((step) => (
+          <button
+            key={step}
+            type="button"
+            className="y-btn"
+            aria-busy={busy && run?.step === step ? 'true' : undefined}
+            disabled={busy || status.isPending}
+            onClick={() => {
+              start.mutate(step);
+            }}
+          >
+            {busy && run?.step === step ? BACKUP_STEPS[step].running : BACKUP_STEPS[step].button}
+          </button>
+        ))}
+      </div>
+    ) : undefined;
+
   return (
-    <div className="flex max-w-6xl flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Backup</h1>
-          <p className="mt-0.5 text-[13px] text-muted">
-            The last backups, their repository checks and restore tests, and each on demand
-          </p>
-        </div>
-        {!unsupported && (
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Check and restore test read the off-site copies: only with a restic target. */}
-            {(status.data?.targets.length ?? 0) > 0 &&
-              (['check', 'restore-test'] as const).map((step) => (
-                <button
-                  key={step}
-                  type="button"
-                  className="y-btn"
-                  disabled={busy || status.isPending}
-                  onClick={() => {
-                    start.mutate(step);
-                  }}
-                >
-                  {busy && run?.step === step
-                    ? BACKUP_STEPS[step].running
-                    : BACKUP_STEPS[step].button}
-                </button>
-              ))}
+    <div className="y-page">
+      <PageHeader
+        title="Backup"
+        description="Copies of her memory and character, their checks and restore tests."
+        actions={
+          unsupported ? undefined : (
             <button
               type="button"
               className="y-btn"
               data-variant="primary"
+              aria-busy={busy && (run?.step ?? 'run') === 'run' ? 'true' : undefined}
               disabled={busy || status.isPending}
               onClick={() => {
                 start.mutate('run');
               }}
             >
-              <IconBackup className="size-4" />
+              {!(busy && (run?.step ?? 'run') === 'run') && <IconBackup className="size-4" />}
               {busy && (run?.step ?? 'run') === 'run' ? 'Backing up…' : 'Back up now'}
             </button>
-          </div>
-        )}
-      </div>
-      {start.isError && <ErrorState error={start.error} />}
+          )
+        }
+      />
+      {start.isError && (
+        <p className="y-request" data-tone="bad" role="alert">
+          <span className="y-request-dot" aria-hidden="true" />
+          <span>{errorMessage(start.error)}</span>
+        </p>
+      )}
       {run !== null && (
         <div className="flex flex-col gap-2">
           {request.isError ? (
-            <ErrorState error={request.error} onRetry={() => void request.refetch()} />
+            <LoadFailed
+              what="The request"
+              error={request.error}
+              onRetry={() => void request.refetch()}
+            />
           ) : request.data === undefined ? (
             <SendingBanner />
           ) : (
@@ -280,33 +291,45 @@ export function BackupPage() {
       )}
 
       {status.isPending ? (
-        <div className="y-skeleton h-40 w-full" aria-label="Loading the backup state" />
+        <>
+          <div className="y-tiles" role="status" aria-label="Loading the backup state">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="y-card y-tile gap-2">
+                <span className="y-sk" data-w="2" />
+                <span className="y-sk" data-w="1" />
+              </div>
+            ))}
+          </div>
+          <SkeletonRows rows={2} label="Loading the off-site copies" />
+        </>
       ) : unsupported ? (
-        <section className="y-card p-4">
-          <h2 className="y-card-title">Not available</h2>
-          <p className="mt-1 text-[13px] text-muted">
-            This core does not report its backups. Update yuki-core to a release with contract
-            2.10.0 or later to see and start backups here; until then use{' '}
-            <code className="font-mono text-xs">sudo yukictl backup status</code> on the server.
-          </p>
-        </section>
+        <EmptyCard title="Not available on this core">
+          This core does not report its backups. Update yuki-core to a release with contract 2.10.0
+          or later to see and start backups here; until then use{' '}
+          <code className="font-mono text-xs">sudo yukictl backup status</code> on the server.
+        </EmptyCard>
       ) : status.isError ? (
-        <ErrorState error={status.error} onRetry={() => void status.refetch()} />
+        <LoadFailed what="The backups" error={status.error} onRetry={() => void status.refetch()} />
       ) : (
-        <BackupStatusView status={status.data} now={now} />
+        <BackupStatusView status={status.data} now={now} actions={stepButtons} />
       )}
 
       {!unsupported && <BackupHistory now={now} />}
 
-      <p className="text-[12px] text-muted">
-        Restoring is done on the server on purpose, never from the web: it replaces the live data.
-        For the details on the server, see{' '}
-        <code className="font-mono">sudo yukictl backup status</code>.
+      <p className="y-nt">
+        <IconShield aria-hidden="true" />
+        <span>
+          Restoring is done on the server on purpose, never from the web: it replaces the live data.
+          For the details on the server, see{' '}
+          <code className="font-mono">sudo yukictl backup status</code>.
+        </span>
       </p>
 
-      <Collapsible title="Backup requests" note="what this page asked the server">
-        <RequestsPanel actions={['backup_run', 'backup_check', 'backup_restore_test']} />
-      </Collapsible>
+      <RequestsFold
+        title="Backup requests"
+        note="what this page asked the server"
+        actions={['backup_run', 'backup_check', 'backup_restore_test']}
+      />
     </div>
   );
 }

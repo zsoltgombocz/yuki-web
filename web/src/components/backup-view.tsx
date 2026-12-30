@@ -10,7 +10,6 @@ import {
   type BackupTarget,
 } from '../lib/backup';
 import { formatDateTime, formatInt } from '../lib/format';
-import { IconShield } from './icons';
 import { CopyButton } from './kit/details-block';
 import { StatusBadge } from './kit/status-badge';
 
@@ -42,10 +41,10 @@ function Step({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 py-1.5">
-      <div className="flex items-center justify-between gap-3 text-[13px]">
-        <span className="text-muted">{label}</span>
-        <span className="flex items-center gap-2 tabular-nums">
+    <>
+      <dt>{label}</dt>
+      <dd className="flex flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-2 tabular-nums">
           {step === null ? (
             <StatusBadge tone="quiet" label="never" />
           ) : (
@@ -55,9 +54,9 @@ function Step({
             </>
           )}
         </span>
-      </div>
-      {step !== null && children}
-    </div>
+        {step !== null && children}
+      </dd>
+    </>
   );
 }
 
@@ -72,9 +71,9 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
     (e): e is string => e !== undefined && e !== '',
   );
   return (
-    <section className={`y-card p-4 ${health === 'failed' ? 'border-bad/40' : ''}`}>
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-[14px] font-semibold break-all">{target.name}</h3>
+    <article className="y-row" aria-label={target.name}>
+      <div className="y-rt">
+        <h3 className="y-t break-all">{target.name}</h3>
         {health === 'never' ? (
           <StatusBadge tone="quiet" label="never" />
         ) : health === 'ok' ? (
@@ -82,11 +81,11 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
         ) : (
           <StatusBadge tone="bad" label="needs attention" />
         )}
-      </header>
-      <div className="divide-y divide-line">
+      </div>
+      <dl className="y-kv">
         <Step label="Last snapshot" step={b} now={now}>
           {b !== null && (b.snapshot !== undefined || b.files !== undefined) && (
-            <p className="text-right text-[12px] text-muted">
+            <span className="y-d">
               {b.snapshot !== undefined && (
                 <>
                   snapshot{' '}
@@ -97,28 +96,28 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
               )}
               {b.snapshot !== undefined && b.files !== undefined && ' · '}
               {b.files !== undefined && `${formatInt(b.files)} files`}
-            </p>
+            </span>
           )}
         </Step>
         <Step label="Repository check" step={target.check} now={now} />
         <Step label="Restore test" step={r} now={now}>
           {r?.snapshot !== undefined && (
-            <p className="text-right text-[12px] text-muted">
+            <span className="y-d">
               from snapshot{' '}
               <span className="font-mono" title={r.snapshot}>
                 {r.snapshot.slice(0, 8)}
               </span>
-            </p>
+            </span>
           )}
         </Step>
-      </div>
+      </dl>
       {problem !== null && (
-        <details className="mt-2 rounded-lg border border-line bg-sunken px-3 py-1.5 text-[12.5px]">
-          <summary className="cursor-pointer text-warn-fg" title={problem.message}>
+        <details className="y-fold">
+          <summary className="text-warn-fg" title={problem.message}>
             {problemLine(problem, now)}
           </summary>
-          <div className="mt-1 flex items-start gap-2">
-            <p className="min-w-0 flex-1 py-1 font-mono text-[12px] break-words text-muted">
+          <div className="mt-1.5 flex items-start gap-2">
+            <p className="y-code min-w-0 flex-1">
               {formatDateTime(problem.at)}: {problem.message}
             </p>
             <CopyButton text={problem.message} />
@@ -126,19 +125,16 @@ export function TargetCard({ target, now }: { target: BackupTarget; now: number 
         </details>
       )}
       {errors.map((e, i) => (
-        <div
-          key={i}
-          className="mt-2 flex items-start gap-2 rounded-lg border border-line bg-sunken py-1.5 pr-1.5 pl-3"
-        >
-          <p className="min-w-0 flex-1 py-1 font-mono text-[12px] break-words text-bad-fg">{e}</p>
+        <div key={i} className="flex items-start gap-2">
+          <p className="y-code y-err min-w-0 flex-1">{e}</p>
           <CopyButton text={e} />
         </div>
       ))}
-    </section>
+    </article>
   );
 }
 
-/** The big answer: am I safe? (tone, title and what it means). */
+/** The big answer: am I safe? (its state, title and what it means), as the page's first row. */
 export function BackupHeadlineView({
   status,
   now,
@@ -150,99 +146,153 @@ export function BackupHeadlineView({
 }) {
   const h = backupHeadline(status, now);
   return (
-    <section className="y-attention items-center p-4" data-tone={h.tone} aria-label="Backup state">
-      <span
-        className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl ${
-          h.tone === 'ok'
-            ? 'bg-ok/15 text-ok-fg'
-            : h.tone === 'bad'
-              ? 'bg-bad/15 text-bad-fg'
-              : h.tone === 'warn'
-                ? 'bg-warn/15 text-warn-fg'
-                : 'bg-control-hover text-muted'
-        }`}
-        aria-hidden="true"
-      >
-        <IconShield className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[16px] font-semibold">{h.title}</h2>
-        <p className="mt-0.5 text-[13px] text-muted">{h.detail}</p>
+    <section className="y-card" aria-label="Backup state">
+      <div className="y-row">
+        <div className="y-rt">
+          <h2 className="y-t">{h.title}</h2>
+          <StatusBadge
+            tone={h.tone}
+            label={
+              h.tone === 'ok'
+                ? 'safe'
+                : h.tone === 'bad'
+                  ? 'needs attention'
+                  : h.tone === 'warn'
+                    ? 'worth a look'
+                    : 'no backup yet'
+            }
+          />
+        </div>
+        <p className="y-m">{h.detail}</p>
+        {action}
       </div>
-      {action}
     </section>
   );
 }
 
+/** The newest restore test of any target, or null. */
+function lastRestoreTest(status: BackupStatus): { at: string; ok: boolean } | null {
+  let best: { at: string; ok: boolean } | null = null;
+  for (const t of status.targets) {
+    const r = t.restoreTest;
+    if (r !== null && (best === null || Date.parse(r.at) > Date.parse(best.at))) best = r;
+  }
+  return best;
+}
+
 /**
- * The backup state: the headline, a card per restic target, the local copy and the scheduled
- * jobs. Every value from the core is rendered as text.
+ * The backup state: the headline, four numbers (last backup, places, local copy, last restore
+ * test), a row per restic target and the scheduled jobs. Every value from the core is text.
  */
-export function BackupStatusView({ status, now }: { status: BackupStatus; now: number }) {
+export function BackupStatusView({
+  status,
+  now,
+  actions,
+}: {
+  status: BackupStatus;
+  now: number;
+  /** A line of moves under the numbers (check the off-site copies, test a restore). */
+  actions?: ReactNode;
+}) {
+  const restore = lastRestoreTest(status);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-7">
       <BackupHeadlineView status={status} now={now} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="y-tiles">
+        <div className="y-card y-tile">
+          <span>Last backup</span>
+          <strong>
+            <When iso={status.lastRunAt} now={now} />
+          </strong>
+        </div>
+        <div className="y-card y-tile">
+          <span>{status.targets.length === 0 ? 'Kept on' : 'This server and off-site'}</span>
+          <strong>
+            {status.targets.length === 0
+              ? 'this server'
+              : `${String(status.targets.length + 1)} places`}
+          </strong>
+        </div>
+        <div className="y-card y-tile">
+          <span>Local copy</span>
+          <strong>
+            {status.local === null
+              ? 'none yet'
+              : `${formatInt(status.local.exportFiles)} export files`}
+          </strong>
+        </div>
+        <div className="y-card y-tile">
+          <span>Last restore test</span>
+          <strong>
+            {restore === null ? 'never' : <When iso={restore.at} now={now} />}
+            {restore !== null && !restore.ok && <span className="y-err"> · failed</span>}
+          </strong>
+        </div>
+      </div>
+      {actions}
+      <section className="y-sec" aria-label="Off-site copies">
+        <h2 className="y-h2">
+          Off-site copies <span className="y-h2-n">{status.targets.length}</span>
+        </h2>
         {status.targets.length === 0 ? (
-          <section className="y-card p-4">
-            <h3 className="y-card-title">Off-site targets</h3>
-            <p className="mt-1 text-[13px] text-muted">
+          <div className="y-card y-empty">
+            <p className="y-t">Only on this server</p>
+            <p className="y-m">
               No restic targets are configured: backups are kept on this server only (the local
               database copy and export). Add a target in the core&apos;s configuration to keep
               copies elsewhere.
             </p>
-          </section>
+          </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="y-card">
             {status.targets.map((t, i) => (
               <TargetCard key={i} target={t} now={now} />
             ))}
           </div>
         )}
-        <div className="flex flex-col gap-4">
-          <section className="y-card p-4">
-            <h3 className="y-card-title">On this server</h3>
-            <div className="mt-2 flex flex-col divide-y divide-line text-[13px]">
-              <div className="flex items-center justify-between gap-3 py-1.5">
-                <span className="text-muted">Last backup</span>
-                <When iso={status.lastRunAt} now={now} />
-              </div>
-              <div className="flex items-center justify-between gap-3 py-1.5">
-                <span className="text-muted">Local copy</span>
-                {status.local === null ? (
-                  <span className="text-muted">none yet</span>
-                ) : (
-                  <span>
-                    database copy and export ({formatInt(status.local.exportFiles)} export files)
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
-          <section className="y-card p-4">
-            <h3 className="y-card-title">Scheduled jobs</h3>
-            <p className="mt-0.5 text-[12px] text-muted">
-              Their last scheduled runs (a backup started by hand is not one). By default the
-              repository check runs weekly and the restore test on the 1st of the month.
-            </p>
-            {status.jobs.length === 0 ? (
-              <p className="mt-1 text-[13px] text-muted">The core reports no backup jobs.</p>
-            ) : (
-              <div className="mt-2 flex flex-col divide-y divide-line text-[13px]">
+      </section>
+      <section className="y-sec" aria-label="Scheduled jobs">
+        <h2 className="y-h2">Scheduled jobs</h2>
+        <p className="y-m">
+          Their last scheduled runs (a backup started by hand is not one). By default the repository
+          check runs weekly and the restore test on the 1st of the month.
+        </p>
+        {status.jobs.length === 0 ? (
+          <div className="y-card y-empty">
+            <p className="y-m">The core reports no backup jobs.</p>
+          </div>
+        ) : (
+          <div className="y-card overflow-hidden">
+            <table className="y-tbl" data-stack="true">
+              <caption className="sr-only">Scheduled backup jobs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Job</th>
+                  <th scope="col">Last run</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
                 {status.jobs.map((j, i) => (
-                  <div key={i} className="flex items-center justify-between gap-3 py-1.5">
-                    <span className="text-muted">{backupJobLabel(j.name)}</span>
-                    <span className="flex items-center gap-2">
+                  <tr key={i}>
+                    <th scope="row">{backupJobLabel(j.name)}</th>
+                    <td data-l="Last run" className="text-muted">
                       <When iso={j.lastRunAt} now={now} />
-                      {j.outcome !== null && <StatusBadge word={j.outcome} />}
-                    </span>
-                  </div>
+                    </td>
+                    <td>
+                      {j.outcome !== null ? (
+                        <StatusBadge word={j.outcome} />
+                      ) : (
+                        <span className="text-subtle">—</span>
+                      )}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
