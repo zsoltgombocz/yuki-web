@@ -25,7 +25,8 @@ import {
   personDetailSchema,
   type PersonSummary,
 } from '../lib/people';
-import { usePersonaName } from '../lib/persona-name';
+import { hasPersonActions } from '../lib/person-actions';
+import { usePersonaName, useStatus } from '../lib/persona-name';
 import { useNow, usePeople, usePeopleList } from '../lib/shell-data';
 
 /** "needs yuki-core 0.11.0 (contract 2.13.0)" for a page whose routes the core lacks. */
@@ -114,6 +115,7 @@ function PersonCard({
 function PersonPanel({ id, now }: { id: string; now: number }) {
   const name = usePersonaName();
   const people = usePeople();
+  const status = useStatus();
   const q = useQuery({
     queryKey: peopleKeys.detail(id),
     queryFn: ({ signal }) => getJson(personApiPath(id), personDetailSchema, {}, signal),
@@ -157,6 +159,7 @@ function PersonPanel({ id, now }: { id: string; now: number }) {
       people={people}
       runHref={(runId) => `/runs?run=${encodeURIComponent(runId)}`}
       nowCard={<PersonNowCard id={id} now={now} />}
+      actions={hasPersonActions(status.data?.contractVersion)}
     />
   );
 }

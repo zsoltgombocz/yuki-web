@@ -35,7 +35,8 @@ import {
 } from '../lib/schemas';
 import { useBackupStatus, useNow, useReleaseList } from '../lib/shell-data';
 import { dayBefore } from '../lib/costs';
-import { daysAgoStartIso } from '../lib/time';
+import { answerTime, type CostModelRow } from '../lib/cost-kinds';
+import { daysAgoStartIso, todayStartIso } from '../lib/time';
 
 const TONE_LABEL: Record<SystemTile['tone'], string> = {
   ok: 'working',
@@ -82,6 +83,58 @@ type Span = '7' | '30';
  * row per system part linking to its page. A monitor only: what changes something (a backup, an
  * update, a doctor run) stays on its own page.
  */
+/**
+ * The model providers today (contract 2.43.0): each model's calls, failed calls, median answer
+ * time of its successful calls and cost, most expensive first.
+ */
+export function ProviderTable({ models }: { models: readonly CostModelRow[] }) {
+  return (
+    <div className="y-card">
+      <table className="y-tbl" data-stack="true">
+        <caption className="sr-only">Model providers today</caption>
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col" className="y-num-c">
+              Calls
+            </th>
+            <th scope="col" className="y-num-c">
+              Failed
+            </th>
+            <th scope="col" className="y-num-c">
+              Usual answer
+            </th>
+            <th scope="col" className="y-num-c">
+              Cost
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {models.map((m) => (
+            <tr key={m.model}>
+              <th scope="row" className="font-mono text-[12.5px] [overflow-wrap:anywhere]">
+                {m.model}
+              </th>
+              <td className="y-num-c" data-l="Calls">
+                {formatInt(m.calls)}
+              </td>
+              <td className={`y-num-c ${m.failedCalls > 0 ? 'text-bad-fg' : ''}`} data-l="Failed">
+                {formatInt(m.failedCalls)}
+              </td>
+              <td className="y-num-c" data-l="Usual answer">
+                {answerTime(m.medianMs)}
+              </td>
+              <td className="y-num-c" data-l="Cost">
+                {formatUsd(m.costUsd)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function HealthPage() {
   const now = useNow(60_000);
   const status = useStatus();
@@ -110,6 +163,15 @@ export function HealthPage() {
     },
     refetchInterval: 5 * 60_000,
   });
+  const todayStart = todayStartIso(now);
+  // Today per model, with the median answer time (a core with contract 2.43.0 sends it).
+  const today = useQuery({
+    queryKey: ['costs', 'health-today', todayStart],
+    queryFn: ({ signal }) =>
+      getJson('/api/v1/costs', costSummarySchema, { since: todayStart, limit: 1 }, signal),
+    refetchInterval: 5 * 60_000,
+  });
+  const providers = today.data?.byModel;
   const turnsSince = new Date(now - 24 * 3_600_000).toISOString();
   const turns = useQuery({
     queryKey: ['turns', 'health', turnsSince.slice(0, 13)],
@@ -236,6 +298,21 @@ export function HealthPage() {
 
       <div className="y-two">
         <div className="y-col">
+          {providers !== undefined && (
+            <section className="y-sec" aria-label="Model providers">
+              <h2 className="y-h2">
+                Model providers <span className="y-h2-n">today</span>
+              </h2>
+              {providers.length === 0 ? (
+                <EmptyCard title="No model calls today">
+                  Each model shows up here with its calls, failures, usual answer time and cost.
+                </EmptyCard>
+              ) : (
+                <ProviderTable models={providers} />
+              )}
+              <p className="y-d">Usual answer: the median time of its calls that worked.</p>
+            </section>
+          )}
           <section className="y-sec" aria-label="Model errors">
             <h2 className="y-h2">
               Model errors <span className="y-h2-n">{errors7.models.length}</span>

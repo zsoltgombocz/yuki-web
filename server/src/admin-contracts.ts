@@ -159,6 +159,11 @@ export const adminActionSchema = z.enum([
   'capability_decide',
   'ask_answer',
   'mode_set',
+  'talk_applicant_voice',
+  'talk_applicant_invite',
+  'memory_forget',
+  'person_rename',
+  'person_forget',
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;
 
@@ -220,6 +225,15 @@ export const adminResultCodeSchema = z.enum([
   'content_failed',
   'invalid_transition',
   'mind_failed',
+  // Contract 2.43.0: the talk page's voice and invitations, and the owner's changes to people.
+  'not_approved',
+  'listed',
+  'exists',
+  'blocked',
+  'invited',
+  'owner',
+  'name_mismatch',
+  'people_failed',
 ]);
 
 /** Root's result of one admin request (`<admin_dir>/results/<id>.json`). */
@@ -519,12 +533,66 @@ export type InfluenceLabelParams = z.infer<typeof influenceLabelParamsSchema>;
 export const talkRevokeParamsSchema = z.strictObject({ id: z.string().min(1).max(64) });
 export type TalkRevokeParams = z.infer<typeof talkRevokeParamsSchema>;
 
-/** `talk_applicant_decide` params (contract 2.40.0): let a request to talk in, turn it down, or block it. */
+/**
+ * `talk_applicant_decide` params (contract 2.40.0): let a request to talk in, turn it down, or
+ * block it; since 2.43.0 also `undo` (a decided request waits again, without her voice; an
+ * invitation nobody used yet is withdrawn).
+ */
 export const talkApplicantDecideParamsSchema = z.strictObject({
   personId: z.string().regex(/^discord:\d{15,21}$/),
-  decision: z.enum(['approve', 'reject', 'block']),
+  decision: z.enum(['approve', 'reject', 'block', 'undo']),
 });
 export type TalkApplicantDecideParams = z.infer<typeof talkApplicantDecideParamsSchema>;
+
+/**
+ * `talk_applicant_voice` params (contract 2.43.0): give an approved request her voice, or take it
+ * away. Root refuses `not_approved` (not approved) and `not_found`.
+ */
+export const talkApplicantVoiceParamsSchema = z.strictObject({
+  personId: z.string().regex(/^discord:\d{15,21}$/),
+  voice: z.boolean(),
+});
+export type TalkApplicantVoiceParams = z.infer<typeof talkApplicantVoiceParamsSchema>;
+
+/**
+ * `talk_applicant_invite` params (contract 2.43.0): invite a Discord account by its numeric id
+ * before it asks. Root refuses `listed`, `exists`, `blocked` and `invited`.
+ */
+export const talkApplicantInviteParamsSchema = z.strictObject({
+  discordId: z.string().regex(/^\d{15,21}$/),
+  name: z.string().trim().min(1).max(100).optional(),
+  voice: z.boolean().optional(),
+});
+export type TalkApplicantInviteParams = z.infer<typeof talkApplicantInviteParamsSchema>;
+
+/**
+ * `memory_forget` params (contract 2.43.0): forget one memory entry for good (its text and
+ * revisions overwritten, its mind node gone). Root refuses `unknown_memory`; `memory_failed`.
+ */
+export const memoryForgetParamsSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+});
+export type MemoryForgetParams = z.infer<typeof memoryForgetParamsSchema>;
+
+/** A person id as the core gives it (`discord:<id>`, …); never one that reads as an option. */
+const PERSON_ID = /^[a-z][a-z0-9_]{0,30}:[A-Za-z0-9_.:-]{1,100}$/;
+
+/** `person_rename` params (contract 2.43.0): the name she knows a person by. */
+export const personRenameParamsSchema = z.strictObject({
+  personId: z.string().regex(PERSON_ID),
+  name: z.string().trim().min(1).max(100),
+});
+export type PersonRenameParams = z.infer<typeof personRenameParamsSchema>;
+
+/**
+ * `person_forget` params (contract 2.43.0): forget a person as their own talk-page deletion does.
+ * `confirmName` must be their current name (`name_mismatch`); the owner is refused (`owner`).
+ */
+export const personForgetParamsSchema = z.strictObject({
+  personId: z.string().regex(PERSON_ID),
+  confirmName: z.string().min(1).max(100),
+});
+export type PersonForgetParams = z.infer<typeof personForgetParamsSchema>;
 
 /** What the owner decides about a production: start an accepted idea, or review its script. */
 export const PRODUCTION_DECISIONS = ['start', 'approve', 'changes', 'reject'] as const;

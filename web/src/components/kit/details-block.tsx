@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { IconCheck, IconChevron, IconCopy } from '../icons';
+import { IconCheck, IconCopy } from '../icons';
 
 /** Pretty JSON text for any value (never throws). */
 export function jsonText(value: unknown): string {
@@ -63,15 +63,12 @@ export function Collapsible({
   children: ReactNode;
 }) {
   return (
-    <details className="group border-b border-line last:border-b-0" open={defaultOpen}>
-      <summary className="flex cursor-pointer list-none items-center gap-2 py-2.5 text-[13px] font-medium select-none [&::-webkit-details-marker]:hidden">
-        <IconChevron className="size-3.5 text-muted transition-transform group-open:rotate-90" />
+    <details className="y-fold y-fold-row" open={defaultOpen}>
+      <summary>
         {title}
-        {note !== undefined && (
-          <span className="ml-auto text-[12px] font-normal text-muted">{note}</span>
-        )}
+        {note !== undefined && <span className="y-fold-note">{note}</span>}
       </summary>
-      <div className="pb-3 pl-5">{children}</div>
+      <div className="y-fold-body">{children}</div>
     </details>
   );
 }

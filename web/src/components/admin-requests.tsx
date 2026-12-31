@@ -66,7 +66,27 @@ const ACTION_LABEL: Record<string, string> = {
   capability_decide: 'Capability decided',
   ask_answer: 'Ask answered',
   mode_set: 'Mode changed',
+  talk_applicant_voice: 'Voice on the talk page changed',
+  talk_applicant_invite: 'Invited to the talk page',
+  memory_forget: 'Memory forgotten',
+  person_rename: 'Person renamed',
+  person_forget: 'Person forgotten',
 };
+
+/** The actions about the talk page and people, which only record the owner's decision. */
+const DECISION_ACTIONS = new Set([
+  'idea_decide',
+  'influence_label',
+  'talk_revoke',
+  'talk_applicant_decide',
+  'talk_applicant_voice',
+  'talk_applicant_invite',
+  'memory_forget',
+  'person_rename',
+  'person_forget',
+  'production_review',
+  'production_new',
+]);
 
 /** A readable name for an admin action. */
 export function actionLabel(action: string): string {
@@ -121,12 +141,7 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
                           ? 'Waiting for the server to undo the change (usually within seconds).'
                           : request.action === 'merge_apply' || request.action === 'merge_reject'
                             ? 'Waiting for the server to update the memories (usually within seconds).'
-                            : request.action === 'idea_decide' ||
-                                request.action === 'influence_label' ||
-                                request.action === 'talk_revoke' ||
-                                request.action === 'talk_applicant_decide' ||
-                                request.action === 'production_review' ||
-                                request.action === 'production_new' ||
+                            : DECISION_ACTIONS.has(request.action) ||
                                 request.action.startsWith('content_')
                               ? 'Waiting for the server to record the decision (usually within seconds).'
                               : request.action === 'doctor_run'
@@ -157,13 +172,8 @@ export function RequestOutcome({ request }: { request: AdminRequest }) {
             !r.action.startsWith('promise_') &&
             r.action !== 'memory_revert' &&
             !r.action.startsWith('merge_') &&
-            r.action !== 'idea_decide' &&
-            r.action !== 'influence_label' &&
-            r.action !== 'production_review' &&
-            r.action !== 'production_new' &&
+            !DECISION_ACTIONS.has(r.action) &&
             r.action !== 'mind_revert' &&
-            r.action !== 'talk_revoke' &&
-            r.action !== 'talk_applicant_decide' &&
             !r.action.startsWith('content_') &&
             r.action !== 'doctor_run' &&
             !r.action.startsWith('config_') && (

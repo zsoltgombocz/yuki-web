@@ -43,7 +43,7 @@ export function MindExportPanel({ epochStart }: { epochStart: string | null }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
+      <div className="y-seg-scroll">
         <Segmented<MindExportPreset>
           label="Days of her mind to export"
           value={preset}
@@ -85,25 +85,20 @@ export function MindExportPanel({ epochStart }: { epochStart: string | null }) {
           }}
         />
         {problem === null ? (
-          <span className="text-[12.5px] text-muted tabular-nums">
-            {days === 1 ? '1 day' : `${days} days`}
-          </span>
+          <span className="y-d tabular-nums">{days === 1 ? '1 day' : `${days} days`}</span>
         ) : (
-          <span role="alert" className="text-[12.5px] text-bad-fg">
+          <span role="alert" className="y-err text-[12.5px]">
             {problem}
           </span>
         )}
       </div>
-      <p className="text-[12.5px] text-muted">
+      <p className="y-m">
         One gzip JSON file for analysis: her mind’s graph at the start and at the end, every node’s
         history and itch over time, the events, thoughts, research runs with their cost, and the
         thought ticks per day. Local days, both included, at most {EXPORT_MAX_DAYS}. Private
         compartments are included with their labels: keep the file private.
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 font-mono text-[12px] break-all text-fg">
-          {problem === null ? fileName : ''}
-        </p>
+      <div className="y-line">
         <button
           type="button"
           className="y-btn"
@@ -121,6 +116,9 @@ export function MindExportPanel({ epochStart }: { epochStart: string | null }) {
           )}
           {busy ? 'Downloading…' : state.kind === 'done' ? 'Download again' : 'Download'}
         </button>
+        <span className="y-d min-w-0 font-mono break-all">
+          {problem === null ? fileName : 'Pick the days to export.'}
+        </span>
       </div>
       <ExportStatus state={state} onCancel={cancel} />
     </div>
@@ -192,7 +190,7 @@ export function MindExportButton({ epochStart }: { epochStart: string | null }) 
         hidden={!open}
         className={`y-menu ${align === 'right' ? 'right-0' : 'left-0'} w-[min(28rem,calc(100vw-2rem))] p-4`}
       >
-        <h2 className="y-card-title mb-3">Export her mind</h2>
+        <h2 className="y-h2 mb-3">Export her mind</h2>
         <MindExportPanel epochStart={epochStart} />
       </div>
     </div>

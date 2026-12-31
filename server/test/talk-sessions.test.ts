@@ -78,9 +78,76 @@ describe('talk sessions from the web', () => {
     ]);
   });
 
-  it('makes no invites: the invite route is gone', async () => {
+  it('refuses the old link invite (a label and a code): an invitation now names a Discord id', async () => {
     const r = await post('/admin/talk/invite', { label: 'x', totpCode: '000000' });
-    expect([404, 405]).toContain(r.status);
+    expect(r.status).toBe(400);
     expect(rows()).toHaveLength(0);
+  });
+
+  it('files undo, her voice and an invitation; refuses bad ids and extra keys', async () => {
+    const who = 'discord:1000000000000000999';
+    expect((await post('/admin/talk/decide', { personId: who, decision: 'undo' })).status).toBe(
+      202,
+    );
+    expect((await post('/admin/talk/voice', { personId: who, voice: true })).status).toBe(202);
+    // One voice change of a person waits for root at a time.
+    expect((await post('/admin/talk/voice', { personId: who, voice: false })).status).toBe(409);
+    expect((await post('/admin/talk/voice', { personId: '--json', voice: true })).status).toBe(400);
+    expect((await post('/admin/talk/voice', { personId: who, voice: 'yes' })).status).toBe(400);
+    const invite = await post('/admin/talk/invite', {
+      discordId: '1000000000000000777',
+      name: 'Morgan',
+      voice: true,
+    });
+    expect(invite.status).toBe(202);
+    expect((await post('/admin/talk/invite', { discordId: '12345' })).status).toBe(400);
+    expect(
+      (await post('/admin/talk/invite', { discordId: '1000000000000000778', name: '' })).status,
+    ).toBe(400);
+    expect(
+      (await post('/admin/talk/invite', { discordId: '1000000000000000778', extra: 1 })).status,
+    ).toBe(400);
+    expect(
+      rows().map((r): [string | undefined, unknown] => [r.action, JSON.parse(r.params ?? '')]),
+    ).toEqual([
+      ['talk_applicant_decide', { personId: who, decision: 'undo' }],
+      ['talk_applicant_voice', { personId: who, voice: true }],
+      ['talk_applicant_invite', { discordId: '1000000000000000777', name: 'Morgan', voice: true }],
+    ]);
+    // The audit names ids and switches, never the name typed.
+    const audit = h.deps.audit
+      .list({ limit: 50 })
+      .map((a) => a.detail ?? '')
+      .join('\n');
+    expect(audit).not.toContain('Morgan');
+  });
+
+  it('files forgetting a memory, renaming and forgetting a person; refuses what is not an id', async () => {
+    expect((await post('/admin/memories/forget', { id: 'M1' })).status).toBe(202);
+    expect((await post('/admin/memories/forget', { id: '../x' })).status).toBe(400);
+    expect(
+      (await post('/admin/people/rename', { personId: 'discord:100', name: 'Taylor' })).status,
+    ).toBe(202);
+    expect(
+      (await post('/admin/people/rename', { personId: 'discord:101', name: '  ' })).status,
+    ).toBe(400);
+    expect(
+      (await post('/admin/people/rename', { personId: '--help', name: 'Taylor' })).status,
+    ).toBe(400);
+    expect(
+      (await post('/admin/people/forget', { personId: 'discord:102', confirmName: 'Taylor' }))
+        .status,
+    ).toBe(202);
+    expect((await post('/admin/people/forget', { personId: 'discord:103' })).status).toBe(400);
+    expect(rows().map((r) => r.action)).toEqual([
+      'memory_forget',
+      'person_rename',
+      'person_forget',
+    ]);
+    const audit = h.deps.audit
+      .list({ limit: 50 })
+      .map((a) => a.detail ?? '')
+      .join('\n');
+    expect(audit).not.toContain('Taylor');
   });
 });

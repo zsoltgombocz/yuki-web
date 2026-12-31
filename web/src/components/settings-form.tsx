@@ -29,7 +29,7 @@ import {
   type ListDraft,
   type RuleProblem,
 } from '../lib/settings';
-import { IconChevron, IconLock, IconPlus } from './icons';
+import { IconLock, IconPlus } from './icons';
 import { SearchBox, Select } from './kit/controls';
 import { EmptyCard } from './kit/states';
 import { Badge } from './ui';
@@ -417,9 +417,9 @@ function ObjectListEditor({
     });
   };
   return (
-    <div className="flex flex-col gap-2">
+    <div className="y-entries">
       {items.length === 0 && removed.length === 0 && (
-        <p className="text-[12.5px] text-muted">No {field.name} yet.</p>
+        <p className="y-d">No {field.name} yet. Add one below.</p>
       )}
       {items.map((item, pos) => {
         const base = item.origin === null ? defaults : asRecord(entries[item.origin]);
@@ -430,15 +430,13 @@ function ObjectListEditor({
           <details
             key={item.origin !== null ? `entry-${String(item.origin)}` : `new-${String(pos)}`}
             open={item.origin === null || mine.length > 0}
-            className="group/entry rounded-lg border border-line bg-surface"
+            className="y-entry y-fold"
             data-entry={pos}
+            data-changed={item.origin === null || edited ? 'true' : undefined}
           >
-            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 select-none [&::-webkit-details-marker]:hidden">
-              <IconChevron className="size-3 text-muted transition-transform group-open/entry:rotate-90" />
-              <span className="font-medium">{head.title}</span>
-              {head.id !== null && (
-                <code className="font-mono text-[11.5px] text-muted">{head.id}</code>
-              )}
+            <summary>
+              <span className="y-entry-t">{head.title}</span>
+              {head.id !== null && <code className="y-entry-id">{head.id}</code>}
               {item.origin === null ? (
                 <Badge tone="info">new</Badge>
               ) : (
@@ -460,13 +458,13 @@ function ObjectListEditor({
               </button>
             </summary>
             {mine.length > 0 && (
-              <ul role="alert" className="list-disc px-3 pb-2 pl-8 text-[12px] text-bad-fg">
+              <ul role="alert" className="y-entry-err">
                 {mine.map((r) => (
                   <li key={r.key}>{r.problem}</li>
                 ))}
               </ul>
             )}
-            <div className="flex flex-col border-t border-line">
+            <div className="y-entry-body">
               {fields.map((f) => (
                 <FieldRow
                   key={f.key}
@@ -499,16 +497,18 @@ function ObjectListEditor({
         const origin = asRecord(entries[i]);
         const head = entryHeading({ origin: i, values: {} }, origin, i);
         return (
-          <div
-            key={`removed-${String(i)}`}
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-[12.5px] text-muted"
-          >
-            <span className="line-through">{head.title}</span>
-            {head.id !== null && <code className="font-mono text-[11.5px]">{head.id}</code>}
-            <Badge tone="warn">removed</Badge>
+          <div key={`removed-${String(i)}`} className="y-request y-entry-gone" data-tone="warn">
+            <span className="y-request-dot" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="line-through">{head.title}</span>
+              {head.id !== null && <code className="y-entry-id ml-2">{head.id}</code>}
+              <span className="y-d ml-2">removed when you save</span>
+            </span>
             <button
               type="button"
-              className="y-link ml-auto text-[11.5px]"
+              className="y-btn"
+              data-size="sm"
+              data-variant="ghost"
               disabled={locked}
               onClick={() => {
                 onChange({ items: [...draft.items, { origin: i, values: {} }] });
@@ -522,7 +522,7 @@ function ObjectListEditor({
       {listProblems
         .filter((p) => p.startsWith(`${field.key}:`))
         .map((p) => (
-          <p key={p} className="text-[11.5px] text-bad-fg" role="alert">
+          <p key={p} className="y-err text-[12px]" role="alert">
             {p.slice(field.key.length + 2)}
           </p>
         ))}

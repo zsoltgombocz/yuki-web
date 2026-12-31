@@ -119,20 +119,21 @@ export function HourStrip({
   onOpen: (runId: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto pb-1">
-      <ol className="grid min-w-[640px] grid-cols-24 gap-1" aria-label="Heartbeats today by hour">
+    <div className="y-hours">
+      <ol className="y-hours-row" aria-label="Heartbeats today by hour">
         {cells.map((c) => {
           const run = c.outreach?.runId ?? null;
           const title = cellTitle(c);
           return (
-            <li key={c.hour} className="flex flex-col items-stretch gap-1">
-              <span className="flex h-5 justify-center">
+            <li key={c.hour} className="y-hours-cell">
+              <span className="y-hours-mark">
                 {c.outreach !== null && <MarkerIcon decision={c.outreach.decision} />}
               </span>
               {run !== null ? (
                 <button
                   type="button"
-                  className="y-hour cursor-pointer hover:opacity-85"
+                  className="y-hour"
+                  data-run="true"
                   data-group={c.group ?? undefined}
                   data-current={c.current ? 'true' : undefined}
                   title={`${title} · open the run`}
@@ -152,15 +153,17 @@ export function HourStrip({
                   aria-label={title}
                 />
               )}
-              <span
-                className={`text-center text-[10.5px] tabular-nums ${c.current ? 'font-semibold text-fg' : 'text-subtle'}`}
-              >
-                {String(c.hour).padStart(2, '0')}
-              </span>
             </li>
           );
         })}
       </ol>
+      <div className="y-axis" aria-hidden="true">
+        <span>00:00</span>
+        <span>06:00</span>
+        <span>12:00</span>
+        <span>18:00</span>
+        <span>24:00</span>
+      </div>
     </div>
   );
 }
@@ -200,24 +203,21 @@ function MarkerLegend() {
 }
 
 /** The last 7 days, one row per day, with a warning for a day one kind took over. */
-function WeekGrid({ rows }: { rows: DayRow[] }) {
+export function WeekGrid({ rows }: { rows: DayRow[] }) {
   const warned = rows.filter((r) => r.dominant !== null);
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-separate border-spacing-y-1 text-[12px]">
+      <div>
+        <table className="y-week">
           <caption className="sr-only">Heartbeats of the last 7 days by hour</caption>
           <tbody>
             {rows.map((r) => (
               <tr key={r.day}>
-                <th
-                  scope="row"
-                  className={`w-16 pr-3 text-left font-medium whitespace-nowrap ${r.today ? 'text-fg' : 'text-muted'}`}
-                >
+                <th scope="row" data-today={r.today ? 'true' : undefined}>
                   {r.label}
                 </th>
                 <td>
-                  <div className="grid grid-cols-24 gap-[3px]">
+                  <div className="y-week-row">
                     {r.cells.map((c) => (
                       <span
                         key={c.hour}
@@ -230,7 +230,7 @@ function WeekGrid({ rows }: { rows: DayRow[] }) {
                     ))}
                   </div>
                 </td>
-                <td className="w-16 pl-3 text-right whitespace-nowrap text-muted tabular-nums">
+                <td className="y-week-n">
                   {r.total}
                   {r.dominant !== null && (
                     <span title="One kind took over this day">

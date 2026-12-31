@@ -72,6 +72,7 @@ const passwordChangeBody = z.object({
   newPassword: z.string().max(1024),
   totpCode: z.string().min(1).max(40),
 });
+const recoveryCodesBody = z.object({ totpCode: z.string().min(1).max(40) });
 const auditQuery = z.object({
   before: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -442,6 +443,41 @@ export function createApp(deps: AppDeps): RequestHandler {
         else sendJson(res, 200, r.value);
         return;
       }
+      case 'GET /auth/account': {
+        const s = requireSession(req, res);
+        if (s === null) return;
+        const info = auth.accountInfo();
+        if (info === null) sendError(res, 409, 'no_account', 'No owner account.');
+        else sendJson(res, 200, info);
+        return;
+      }
+      case 'POST /auth/recovery-codes': {
+        const s = requireSession(req, res);
+        if (s === null || !checkWrite(req, res, s.session)) {
+          req.resume();
+          return;
+        }
+        const body = await readJsonBody(req, recoveryCodesBody);
+        if (!body.ok) {
+          sendError(res, body.error.status, 'bad_request', body.error.message);
+          return;
+        }
+        const r = auth.newRecoveryCodes(body.value.totpCode, meta(req));
+        if (r.ok) sendJson(res, 200, r.value);
+        else if (r.error === 'rate_limited')
+          sendError(res, 429, 'rate_limited', 'Too many attempts. Wait a minute and try again.', {
+            'Retry-After': '60',
+          });
+        else if (r.error === 'no_account') sendError(res, 409, 'no_account', 'No owner account.');
+        else
+          sendError(
+            res,
+            403,
+            'step_up_failed',
+            'That code is wrong or was already used. Wait for the next code from your authenticator app.',
+          );
+        return;
+      }
       case 'POST /auth/setup/begin': {
         if (!checkWrite(req, res, null)) return;
         const body = await readJsonBody(req, setupBeginBody);
@@ -488,6 +524,8 @@ export function createApp(deps: AppDeps): RequestHandler {
           '/auth/totp/change/begin',
           '/auth/totp/change/complete',
           '/auth/password',
+          '/auth/account',
+          '/auth/recovery-codes',
         ];
         if (known.includes(url.pathname))
           sendError(res, 405, 'method_not_allowed', 'method not allowed');

@@ -332,7 +332,7 @@ function Steps({ data }: { data: RunStoryData }) {
       {steps.length === 0 ? (
         <p className="y-m">No model or tool calls were recorded.</p>
       ) : (
-        <div className="y-card y-pad">
+        <div className="y-card">
           <Timeline label="Steps">
             {steps.map((s) => {
               const details =
@@ -346,10 +346,10 @@ function Steps({ data }: { data: RunStoryData }) {
                   subtitle={s.subtitle}
                   aside={
                     <>
-                      <span className="w-14 text-right">
+                      <span className="y-tl-num">
                         {s.durationMs !== null ? formatDuration(s.durationMs) : '—'}
                       </span>
-                      <span className="w-14 text-right">
+                      <span className="y-tl-num">
                         <Cost usd={s.costUsd} />
                       </span>
                       <StatusBadge tone={s.tone} label={s.status} />
@@ -452,8 +452,8 @@ function Details({ data }: { data: RunStoryData }) {
   const ctx = trace?.context;
   return (
     <Section id="details" title="Details">
-      <div className="y-card px-4 py-1">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line py-2.5">
+      <div className="y-card y-folds">
+        <div className="y-fold-head">
           <span className="text-[13px] text-muted">Run id</span>
           <span className="min-w-0 font-mono text-[11.5px] break-all text-subtle" title={r.runId}>
             {r.runId}

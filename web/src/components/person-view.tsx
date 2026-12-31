@@ -11,6 +11,7 @@ import { KindIcon } from './kit/kind-icon';
 import { RelTime } from './kit/rel-time';
 import { StatusBadge } from './kit/status-badge';
 import { IconLock } from './icons';
+import { ForgetMemory, PersonActions, usePersonRequest } from './person-actions';
 import { PersonPagesCard } from './person-page-card';
 import { PromiseItem, type Filed } from './promise-item';
 
@@ -53,7 +54,7 @@ function PrivateBadge() {
 }
 
 /** A memory as a compact row linking to the Memory drawer. */
-function MemoryLine({ m, now }: { m: MemoryItem; now: number }) {
+function MemoryLine({ m, now, action }: { m: MemoryItem; now: number; action?: ReactNode }) {
   const timing = threadTiming(m, now);
   const hasTitle = m.title !== null && m.title.trim() !== '';
   return (
@@ -76,6 +77,7 @@ function MemoryLine({ m, now }: { m: MemoryItem; now: number }) {
         {m.visibility.kind === 'private' && <PrivateBadge />}
         <span className="y-d shrink-0 tabular-nums">{relativeTime(m.updatedAt, now)}</span>
       </div>
+      {action !== undefined && <div className="y-acts">{action}</div>}
       {timing !== null && (
         <span
           className={`text-[12px] ${timing.state === 'running' ? 'font-medium text-brand-fg' : 'text-subtle'}`}
@@ -131,6 +133,7 @@ export function PersonDetailView({
   people,
   runHref,
   nowCard,
+  actions = false,
 }: {
   detail: PersonDetail;
   now: number;
@@ -141,8 +144,11 @@ export function PersonDetailView({
   runHref: (runId: string) => string;
   /** What is live between them now (the Now section), above the rest. */
   nowCard?: ReactNode;
+  /** The core takes rename, forget and forget-a-memory (contract 2.43.0). */
+  actions?: boolean;
 }) {
   const [filed, setFiled] = useState<Filed[]>([]);
+  const forget = usePersonRequest();
   const facts = detail.facts.slice(0, 50);
   const p = detail.person;
   const openCount = detail.threads.length + detail.promises.length + detail.curiosities.length;
@@ -204,9 +210,28 @@ export function PersonDetailView({
           count={facts.length}
           empty="She keeps no facts about them yet."
         >
+          {forget.status}
+          {forget.failed}
           <div className="y-card">
             {facts.map((m) => (
-              <MemoryLine key={m.id} m={m} now={now} />
+              <MemoryLine
+                key={m.id}
+                m={m}
+                now={now}
+                {...(actions
+                  ? {
+                      action: (
+                        <ForgetMemory
+                          id={m.id}
+                          busy={forget.file.isPending}
+                          onFile={(path, body) => {
+                            forget.file.mutate({ path, body });
+                          }}
+                        />
+                      ),
+                    }
+                  : {})}
+              />
             ))}
           </div>
           {facts.some((m) => m.visibility.kind === 'private') && (
@@ -262,6 +287,8 @@ export function PersonDetailView({
             ))}
           </div>
         </Section>
+
+        {actions && <PersonActions personId={p.id} name={p.name} isOwner={p.isOwner} />}
 
         <details className="y-fold">
           <summary>Details</summary>

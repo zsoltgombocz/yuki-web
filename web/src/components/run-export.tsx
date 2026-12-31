@@ -20,12 +20,51 @@ export function RunExport({ runId }: { runId: string }) {
   const opts = { trace, conversation };
   return (
     <section className="y-sec" aria-label="Export">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="y-h2">Export this run</h2>
+      <h2 className="y-h2">Download this run</h2>
+      <div className="y-card">
+        <div className="y-row" data-tight="true">
+          <span className="text-[13px] font-medium">Always</span>
+          <span className="y-d">The run and its activity log lines, as one gzip JSON file.</span>
+        </div>
+        <label className="y-row y-opt" htmlFor={conversationId}>
+          <input
+            id={conversationId}
+            type="checkbox"
+            role="switch"
+            className="y-switch"
+            checked={conversation}
+            disabled={busy}
+            onChange={(e) => {
+              setConversation(e.target.checked);
+            }}
+          />
+          <span className="text-[13px] font-medium">Include the conversation</span>
+          <span className="y-d">The messages of its lane around the run.</span>
+        </label>
+        <label className="y-row y-opt" htmlFor={traceId}>
+          <input
+            id={traceId}
+            type="checkbox"
+            role="switch"
+            className="y-switch"
+            checked={trace}
+            disabled={busy}
+            onChange={(e) => {
+              setTrace(e.target.checked);
+            }}
+          />
+          <span className="text-[13px] font-medium">
+            Include the trace (prompts and raw responses)
+          </span>
+          <span className="y-d">
+            The full prompts, private messages included: keep the file private.
+          </span>
+        </label>
+      </div>
+      <div className="y-line">
         <button
           type="button"
           className="y-btn"
-          data-size="sm"
           disabled={busy}
           onClick={() => {
             start(runExportHref(runId, opts), runExportFileName(runId, opts));
@@ -38,40 +77,7 @@ export function RunExport({ runId }: { runId: string }) {
           )}
           {busy ? 'Downloading…' : state.kind === 'done' ? 'Download again' : 'Download'}
         </button>
-      </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <div className="y-chk">
-          <input
-            id={conversationId}
-            type="checkbox"
-            role="switch"
-            className="y-switch"
-            checked={conversation}
-            disabled={busy}
-            onChange={(e) => {
-              setConversation(e.target.checked);
-            }}
-          />
-          <label htmlFor={conversationId} className="text-[13px]">
-            Include the conversation
-          </label>
-        </div>
-        <div className="y-chk">
-          <input
-            id={traceId}
-            type="checkbox"
-            role="switch"
-            className="y-switch"
-            checked={trace}
-            disabled={busy}
-            onChange={(e) => {
-              setTrace(e.target.checked);
-            }}
-          />
-          <label htmlFor={traceId} className="text-[13px]">
-            Include the trace (prompts and raw responses)
-          </label>
-        </div>
+        <span className="y-d min-w-0 font-mono break-all">{runExportFileName(runId, opts)}</span>
       </div>
       <ExportStatus state={state} onCancel={cancel} />
     </section>

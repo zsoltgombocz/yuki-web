@@ -20,6 +20,11 @@ import {
   influenceLabelParamsSchema,
   talkRevokeParamsSchema,
   talkApplicantDecideParamsSchema,
+  talkApplicantInviteParamsSchema,
+  talkApplicantVoiceParamsSchema,
+  memoryForgetParamsSchema,
+  personForgetParamsSchema,
+  personRenameParamsSchema,
   mergeActionParamsSchema,
   mindRevertParamsSchema,
   mindTransitionParamsSchema,
@@ -1042,7 +1047,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
           res,
           400,
           'invalid_params',
-          'A decision takes exactly { personId: discord:<id>, decision: approve | reject | block }.',
+          'A decision takes exactly { personId: discord:<id>, decision: approve | reject | block | undo }.',
         );
         return true;
       }
@@ -1574,6 +1579,62 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
           ]
             .filter((x) => x !== '')
             .join(' '),
+      ),
+    ],
+    // Since contract 2.43.0: the talk page's voice and invitations, forgetting one memory, and
+    // the owner's changes to a person. Like the other monitor moves they need no step-up: the
+    // voice and an invitation are undone the same way, and the two that cannot be undone (forget
+    // a memory, forget a person) are confirmed on the page (the person by their typed name, which
+    // root checks again); the session, CSRF token and same-origin checks still apply. Audit lines
+    // carry ids and switches, never a name.
+    [
+      'POST /admin/talk/voice',
+      monitorRoute(
+        'talk_applicant_voice',
+        talkApplicantVoiceParamsSchema,
+        'A voice change takes exactly { personId: discord:<id>, voice: true | false }.',
+        (p) => p.personId,
+        (p) => `${p.personId} voice=${String(p.voice)}`,
+      ),
+    ],
+    [
+      'POST /admin/talk/invite',
+      monitorRoute(
+        'talk_applicant_invite',
+        talkApplicantInviteParamsSchema,
+        'An invitation takes exactly { discordId: 15 to 21 digits, name?: 1 to 100 characters, voice?: true | false }.',
+        (p) => `discord:${p.discordId}`,
+        (p) => `discord:${p.discordId} voice=${String(p.voice ?? false)}`,
+      ),
+    ],
+    [
+      'POST /admin/memories/forget',
+      monitorRoute(
+        'memory_forget',
+        memoryForgetParamsSchema,
+        'Forgetting a memory takes exactly { id }.',
+        (p) => p.id,
+        (p) => p.id,
+      ),
+    ],
+    [
+      'POST /admin/people/rename',
+      monitorRoute(
+        'person_rename',
+        personRenameParamsSchema,
+        'A rename takes exactly { personId, name: 1 to 100 characters }.',
+        (p) => p.personId,
+        (p) => p.personId,
+      ),
+    ],
+    [
+      'POST /admin/people/forget',
+      monitorRoute(
+        'person_forget',
+        personForgetParamsSchema,
+        'Forgetting a person takes exactly { personId, confirmName: their current name }.',
+        (p) => p.personId,
+        (p) => p.personId,
       ),
     ],
   ]);
@@ -2137,6 +2198,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps): AdminRoutes {
         p === '/admin/mode' ||
         p === '/admin/talk/revoke' ||
         p === '/admin/talk/decide' ||
+        p === '/admin/talk/voice' ||
+        p === '/admin/talk/invite' ||
+        p === '/admin/memories/forget' ||
+        p === '/admin/people/rename' ||
+        p === '/admin/people/forget' ||
         p === '/admin/doctor/run' ||
         p === '/admin/config/apply' ||
         p === '/admin/config/rollback' ||

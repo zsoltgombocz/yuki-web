@@ -450,6 +450,7 @@ export function NewRunPanel() {
               Samples per turn
               <select
                 id={ids.samples}
+                className="y-control w-28 px-2.5"
                 value={samples}
                 onChange={(e) => {
                   setSamples(Number(e.target.value));
@@ -474,7 +475,7 @@ export function NewRunPanel() {
                 onChange={(e) => {
                   setMaxUsd(e.target.value === '' ? Number.NaN : Number(e.target.value));
                 }}
-                className="w-28"
+                className="y-control w-28 px-2.5"
               />
             </label>
           </div>

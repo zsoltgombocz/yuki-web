@@ -33,33 +33,23 @@ const SKIP_REASON: Record<string, string> = {
   not_utf8: 'not UTF-8 text',
 };
 
-/** The four steps of applying a change, with the current one marked. */
+/** The four steps of applying a change, with the current one marked (as the setup's steps). */
 export function ApplySteps({ stage }: { stage: number }) {
   return (
-    <ol className="y-steps items-center" aria-label="Apply steps">
-      {APPLY_STEPS.map((label, i) => (
-        <li key={label} className="flex items-center gap-2">
-          {i > 0 && <span className="h-px w-6 bg-line-strong" aria-hidden="true" />}
-          <span
-            className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${
-              i < stage
-                ? 'bg-ok/20 text-ok-fg'
-                : i === stage
-                  ? 'bg-brand text-white'
-                  : 'bg-control-hover text-muted'
-            }`}
-            aria-hidden="true"
-          >
-            {i < stage ? '✓' : i + 1}
-          </span>
-          <span
-            className={i === stage ? 'font-medium text-fg' : 'text-muted'}
-            aria-current={i === stage ? 'step' : undefined}
-          >
-            {label}
-          </span>
-        </li>
-      ))}
+    <ol className="y-steps" aria-label="Apply steps">
+      {APPLY_STEPS.map((label, i) => {
+        const text = `${String(i + 1)}. ${label}`;
+        return i === stage ? (
+          <li key={label} aria-current="step">
+            <b>{text}</b>
+          </li>
+        ) : (
+          <li key={label} data-done={i < stage ? 'true' : undefined}>
+            {text}
+            {i < stage && <span className="sr-only"> (done)</span>}
+          </li>
+        );
+      })}
     </ol>
   );
 }

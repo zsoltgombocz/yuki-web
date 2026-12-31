@@ -89,10 +89,31 @@ export interface Enrolment {
   otpauthUri: string;
 }
 
+/** What the Account page shows about the account (never a secret or a hash). */
+export interface AccountInfo {
+  /** When the password was last set (a change, or the setup). */
+  passwordChangedAt: number;
+  /** Unused recovery codes, of how many were made, and when they were made. */
+  recoveryCodesLeft: number;
+  recoveryCodesTotal: number;
+  recoveryCodesAt: number;
+}
+
 /** Login, setup (and reset) and the TOTP step-up for admin actions. */
 export interface AuthService {
   /** Whether the owner account exists. */
   hasAccount(): boolean;
+  /** What the Account page shows, or null before setup. */
+  accountInfo(): AccountInfo | null;
+  /**
+   * New recovery codes on their own: after a step-up (a current code, or a recovery code, which
+   * is used up like any), the old codes stop working and the new ones are shown once. The
+   * password, the authenticator and the sessions stay.
+   */
+  newRecoveryCodes(
+    code: string,
+    meta: ClientMeta,
+  ): Result<{ recoveryCodes: string[] }, StepUpError>;
   /** Password login with the per-address rate limit and the account lockout. */
   login(
     password: string,
@@ -370,6 +391,26 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return ok({ recoveryCodes, purpose });
     },
 
+    accountInfo() {
+      const account = accounts.get();
+      if (account === null) return null;
+      const codes = accounts.recoveryCodeCount();
+      return {
+        passwordChangedAt: account.passwordChangedAt,
+        recoveryCodesLeft: codes.left,
+        recoveryCodesTotal: codes.total,
+        recoveryCodesAt: account.recoveryCodesAt,
+      };
+    },
+    newRecoveryCodes(code, meta) {
+      const step = this.verifyStepUp(code, meta, 'new recovery codes');
+      if (!step.ok) return step;
+      const recoveryCodes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
+      accounts.replaceRecoveryCodes(recoveryCodes.map(hashRecoveryCode), clock.now());
+      record('recovery_codes_new', meta, `${String(recoveryCodes.length)} new codes`);
+      logger.info('new recovery codes made', { count: recoveryCodes.length });
+      return ok({ recoveryCodes });
+    },
     verifyStepUp(code, meta, purpose) {
       const why = purpose === undefined ? '' : ` for ${purpose}`;
       const limited = deps.stepUpLimiter.hit(meta.client);

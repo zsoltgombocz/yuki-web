@@ -4,15 +4,26 @@ import { z } from 'zod';
 import { AuditTable, SessionsTable } from '../components/account-view';
 import { ChangeAuthenticatorDialog } from '../components/change-authenticator';
 import { ChangePasswordCard } from '../components/change-password';
-import { IconKey, IconLock } from '../components/icons';
+import { IconKey, IconLock, IconRefresh } from '../components/icons';
+import { RecoveryCodes } from '../components/recovery-codes';
+import { StepUpDialog } from '../components/step-up-dialog';
 import { LoadMore } from '../components/infinite';
 import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { StatusBadge } from '../components/kit/status-badge';
+import {
+  ACCOUNT_INFO_PATH,
+  accountInfoSchema,
+  newRecoveryCodesSchema,
+  RECOVERY_CODES_PATH,
+  recoveryCodesLeft,
+  type AccountInfo,
+} from '../lib/account-info';
 import { errorMessage, getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePagedList } from '../lib/paged';
 import { auditEntrySchema, sessionsListSchema } from '../lib/schemas';
 import { useNow } from '../lib/shell-data';
+import { relativeTime } from '../lib/time';
 
 /** The command that resets the password and the authenticator on the server. */
 export const RESET_COMMAND = 'sudo yukictl web reset-password';
@@ -52,12 +63,24 @@ function WayRow({
 export function AccountSecurityCards({
   onChangeAuthenticator,
   passwordForm,
+  info,
+  now = 0,
+  onNewCodes,
+  newCodes,
 }: {
   onChangeAuthenticator: () => void;
   /** The change-password form, opened under the password with "Change it". */
   passwordForm?: ReactNode;
+  /** When the password was set and the recovery codes left (absent while loading). */
+  info?: AccountInfo;
+  now?: number;
+  /** "Make new recovery codes" (absent: the button is not shown). */
+  onNewCodes?: () => void;
+  /** New recovery codes just made, shown once under the recovery codes. */
+  newCodes?: ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
+  const left = info === undefined ? null : recoveryCodesLeft(info);
   return (
     <section className="y-sec" aria-label="Ways to sign in">
       <h2 className="y-h2">
@@ -84,6 +107,11 @@ export function AccountSecurityCards({
             )
           }
         >
+          {info !== undefined && (
+            <p className="y-d">
+              Changed {relativeTime(new Date(info.passwordChangedAt).toISOString(), now)}
+            </p>
+          )}
           <p className="y-m">
             Signs you in, together with the authenticator. Want a new one? Change it below with the
             current password and an authenticator code. Forgot it? Run{' '}
@@ -107,12 +135,30 @@ export function AccountSecurityCards({
             session is signed out.
           </p>
         </WayRow>
-        <WayRow title="Recovery codes">
+        <WayRow
+          title="Recovery codes"
+          {...(left !== null ? { badge: <StatusBadge tone={left.tone} label={left.label} /> } : {})}
+          {...(onNewCodes !== undefined
+            ? {
+                acts: (
+                  <button type="button" className="y-btn" onClick={onNewCodes}>
+                    <IconRefresh className="size-4" />
+                    Make new recovery codes
+                  </button>
+                ),
+              }
+            : {})}
+          after={newCodes}
+        >
+          {info !== undefined && info.recoveryCodesTotal > 0 && (
+            <p className="y-d">
+              Made {relativeTime(new Date(info.recoveryCodesAt).toISOString(), now)}
+            </p>
+          )}
           <p className="y-m">
-            Each works once in place of an authenticator code. They were shown once, when the
-            authenticator was set up or last changed. Changing the authenticator gives you a fresh
-            set and the old ones stop working. Lost them and the phone? Use the reset command on the
-            server.
+            Each works once in place of an authenticator code. They are shown once, when they are
+            made: at setup, when the authenticator changes, or with Make new recovery codes (the old
+            ones stop working). Lost them and the phone? Use the reset command on the server.
           </p>
         </WayRow>
       </div>
@@ -134,8 +180,29 @@ export function AccountPage() {
     queryFn: ({ signal }) => getJson('/auth/sessions', sessionsListSchema, {}, signal),
   });
   const audit = usePagedList('/auth/audit', auditEntrySchema, {});
+  const info = useQuery({
+    queryKey: [ACCOUNT_INFO_PATH],
+    queryFn: ({ signal }) => getJson(ACCOUNT_INFO_PATH, accountInfoSchema, {}, signal),
+  });
   const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
+  const [askingCodes, setAskingCodes] = useState(false);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const makeCodes = useMutation({
+    mutationFn: (totpCode: string) =>
+      postJson(RECOVERY_CODES_PATH, { totpCode }, newRecoveryCodesSchema, auth.csrfToken),
+    onSuccess: (r) => {
+      setCodes(r.recoveryCodes);
+      setAskingCodes(false);
+      void qc.invalidateQueries({ queryKey: [ACCOUNT_INFO_PATH] });
+      void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
+    },
+  });
+  const refreshAccount = (): void => {
+    void qc.invalidateQueries({ queryKey: ['sessions'] });
+    void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
+    void qc.invalidateQueries({ queryKey: [ACCOUNT_INFO_PATH] });
+  };
   const revoke = useMutation({
     mutationFn: (id: string) =>
       postJson('/auth/sessions/revoke', { id }, z.object({ revoked: z.boolean() }), auth.csrfToken),
@@ -191,13 +258,35 @@ export function AccountPage() {
         onChangeAuthenticator={() => {
           setChanging(true);
         }}
-        passwordForm={
-          <ChangePasswordCard
-            onChanged={() => {
-              void qc.invalidateQueries({ queryKey: ['sessions'] });
-              void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
-            }}
-          />
+        passwordForm={<ChangePasswordCard onChanged={refreshAccount} />}
+        {...(info.data !== undefined ? { info: info.data } : {})}
+        now={now}
+        onNewCodes={() => {
+          makeCodes.reset();
+          setAskingCodes(true);
+        }}
+        newCodes={
+          codes === null ? undefined : (
+            <div className="y-card y-card-warn y-pad flex flex-col gap-3" role="status">
+              <p className="y-t">Your new recovery codes</p>
+              <p className="y-m">
+                Shown only now: save them somewhere safe. The old codes no longer work.
+              </p>
+              <RecoveryCodes codes={codes} />
+              <div className="y-acts">
+                <button
+                  type="button"
+                  className="y-btn"
+                  data-variant="primary"
+                  onClick={() => {
+                    setCodes(null);
+                  }}
+                >
+                  I saved them
+                </button>
+              </div>
+            </div>
+          )
         }
       />
 
@@ -260,11 +349,28 @@ export function AccountPage() {
           onClose={() => {
             setChanging(false);
           }}
-          onChanged={() => {
-            void qc.invalidateQueries({ queryKey: ['sessions'] });
-            void qc.invalidateQueries({ queryKey: ['/auth/audit'] });
-          }}
+          onChanged={refreshAccount}
         />
+      )}
+
+      {askingCodes && (
+        <StepUpDialog
+          title="Make new recovery codes"
+          confirmLabel="Make new codes"
+          busy={makeCodes.isPending}
+          error={makeCodes.isError ? errorMessage(makeCodes.error) : null}
+          onConfirm={(code) => {
+            makeCodes.mutate(code);
+          }}
+          onClose={() => {
+            setAskingCodes(false);
+          }}
+        >
+          <p className="y-m">
+            You get a new set of recovery codes, shown once. The old ones stop working at once. Your
+            password, authenticator and sessions stay as they are.
+          </p>
+        </StepUpDialog>
       )}
     </div>
   );

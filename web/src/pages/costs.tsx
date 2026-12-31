@@ -27,6 +27,14 @@ import {
   type ModelTotal,
   type RoleSeries,
 } from '../lib/costs';
+import {
+  COST_KIND_LABEL,
+  COST_KIND_NOTE,
+  costByKind,
+  monthSoFar,
+  purposeLabel,
+  type CostKindRow,
+} from '../lib/cost-kinds';
 import { useDrawer } from '../lib/drawer';
 import { useUrlFilters } from '../lib/filters';
 import { formatInt, formatUsd } from '../lib/format';
@@ -44,7 +52,7 @@ import { useNow, usePeople } from '../lib/shell-data';
 import { daysAgoStartIso, relativeTime } from '../lib/time';
 
 const KEYS = ['role', 'model'] as const;
-type Span = '7' | '30';
+type Span = '7' | '30' | 'month';
 /** What the daily chart stacks by. */
 type StackBy = 'role' | 'origin';
 
@@ -198,6 +206,60 @@ export function InnerLifeTile({ meter }: { meter: InnerLifeMeter }) {
 }
 
 /** Spend per model with its share and how many runs switched to it. */
+/**
+ * Cost by kind (contract 2.43.0): the range's spend per kind (talking, thinking, research, posts
+ * and pictures, upkeep, other), each with its share and the purposes in it folded underneath.
+ */
+export function CostByKind({ kinds }: { kinds: readonly CostKindRow[] }) {
+  return (
+    <div className="y-card">
+      {kinds.map((k) => (
+        <details key={k.kind} className="y-row y-fold y-kind" data-tight="true">
+          <summary>
+            <span className="y-kind-t">{COST_KIND_LABEL[k.kind]}</span>
+            <svg
+              viewBox="0 0 100 6"
+              preserveAspectRatio="none"
+              className="y-kind-bar"
+              role="img"
+              aria-label={`${String(Math.round(k.share * 100))} % of the spend`}
+            >
+              <rect className="y-share-track" x="0" y="0" width="100" height="6" rx="3" />
+              <rect
+                className="y-share-value"
+                x="0"
+                y="0"
+                width={Math.max(1, k.share * 100)}
+                height="6"
+                rx="3"
+              />
+            </svg>
+            <span className="y-kind-n">
+              <b>{costText(k.costUsd)}</b> · {Math.round(k.share * 100)} %
+            </span>
+          </summary>
+          <p className="y-d">
+            {COST_KIND_NOTE[k.kind]} · {formatInt(k.calls)} {k.calls === 1 ? 'call' : 'calls'}
+            {k.failedCalls > 0 ? ` · ${formatInt(k.failedCalls)} failed` : ''}
+          </p>
+          <ul className="y-kind-list">
+            {k.purposes.map((p) => (
+              <li key={p.purpose}>
+                <span className="font-mono text-[12px]">{purposeLabel(p.purpose)}</span>
+                <span className="y-d tabular-nums">
+                  {formatInt(p.calls)} {p.calls === 1 ? 'call' : 'calls'}
+                  {p.failedCalls > 0 ? `, ${formatInt(p.failedCalls)} failed` : ''}
+                </span>
+                <span className="tabular-nums">{costText(p.costUsd)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 export function ModelTable({
   models,
   fallbackBy,
@@ -342,12 +404,15 @@ export function CostsPage() {
   const status = useStatus();
   const drawer = useDrawer('run');
   const [params, setParams] = useSearchParams();
-  const span: Span = params.get('span') === '7' ? '7' : '30';
+  const spanParam = params.get('span');
+  const span: Span = spanParam === '7' ? '7' : spanParam === 'month' ? 'month' : '30';
   const wantBy: StackBy = params.get('by') === 'origin' ? 'origin' : 'role';
-  const days = Number(span);
+  const days = span === 'month' ? monthSoFar(now).days : Number(span);
+  const rangeName = span === 'month' ? 'This month' : `Last ${String(days)} days`;
   const { filters, setFilters } = useUrlFilters(KEYS);
-  // Always 30 days back, so this week, last week and the range come from one answer.
-  const since = daysAgoStartIso(now, 29);
+  // At least 30 days back (the whole month on its 31st), so this week, last week and the range
+  // come from one answer.
+  const since = daysAgoStartIso(now, Math.max(29, days - 1));
   const costs = useQuery({
     queryKey: ['costs', 'page', since, filters.role, filters.model],
     queryFn: async ({ signal }) => {
@@ -372,6 +437,15 @@ export function CostsPage() {
     refetchInterval: 5 * 60_000,
   });
   const rangeSince = daysAgoStartIso(now, days - 1);
+  // Cost by kind for exactly the range (a core with contract 2.43.0 sends it with every answer).
+  const kindsQuery = useQuery({
+    queryKey: ['costs', 'kinds', rangeSince],
+    queryFn: ({ signal }) =>
+      getJson('/api/v1/costs', costSummarySchema, { since: rangeSince, limit: 1 }, signal),
+    refetchInterval: 5 * 60_000,
+  });
+  const purposes = kindsQuery.data?.byPurpose;
+  const kinds = purposes === undefined ? null : costByKind(purposes);
   const runLists = useQueries({
     queries: RUN_LISTS.map((kind) => ({
       queryKey: ['/api/v1/turns', 'costs-top', kind ?? 'turns', rangeSince],
@@ -472,6 +546,7 @@ export function CostsPage() {
               options={[
                 { value: '7', label: 'Last 7 days' },
                 { value: '30', label: 'Last 30 days' },
+                { value: 'month', label: 'This month' },
               ]}
               onChange={(v) => {
                 setParams(
@@ -533,7 +608,7 @@ export function CostsPage() {
             visual={<Sparkline values={weekDays} label="Spend per day this week" />}
           />
           <StatTile
-            label={`Last ${days} days`}
+            label={rangeName}
             value={costs.data !== undefined ? formatUsd(rangeTotal) : '—'}
             sub={costs.data !== undefined ? `avg ${formatUsd(rangeTotal / days)} / day` : undefined}
           />
@@ -541,7 +616,7 @@ export function CostsPage() {
           <StatTile
             label="Fallbacks"
             value={runsLoading ? '—' : formatInt(fb.total)}
-            sub={`runs that switched model · last ${days} days`}
+            sub={`runs that switched model · ${rangeName.toLowerCase()}`}
           />
         </div>
 
@@ -584,10 +659,24 @@ export function CostsPage() {
           </p>
         </section>
 
+        {kinds !== null && (
+          <section className="y-sec" aria-label="Cost by kind">
+            <h2 className="y-h2">
+              By kind <span className="y-h2-n">{rangeName.toLowerCase()}</span>
+            </h2>
+            {kinds.length === 0 ? (
+              <EmptyCard title="Nothing spent in this range" />
+            ) : (
+              <CostByKind kinds={kinds} />
+            )}
+            <p className="y-d">What each call was for, grouped. Open a kind for its parts.</p>
+          </section>
+        )}
+
         <div className="y-cols">
           <section className="y-sec" aria-label="Cost by model">
             <h2 className="y-h2">
-              By model <span className="y-h2-n">{days} days</span>
+              By model <span className="y-h2-n">{rangeName.toLowerCase()}</span>
             </h2>
             {costs.isPending ? (
               <SkeletonRows rows={3} lines={1} tight label="Loading the models" />
@@ -627,7 +716,8 @@ export function CostsPage() {
               />
             </div>
             <p className="y-d">
-              Last {days} days{runsMore ? ' · of the latest 1 000 runs per kind' : ''}
+              {rangeName}
+              {runsMore ? ' · of the latest 1 000 runs per kind' : ''}
             </p>
           </section>
         </div>

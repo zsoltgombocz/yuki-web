@@ -1,4 +1,5 @@
-import { IconLogs, IconPause, IconPlay } from '../components/icons';
+import { saveBlob } from '../components/download';
+import { IconExport, IconLogs, IconPause, IconPlay } from '../components/icons';
 import { LoadMore } from '../components/infinite';
 import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { FilterBar, type FilterField } from '../components/kit/filter-bar';
@@ -7,7 +8,9 @@ import { LogList } from '../components/log-list';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { useLogTail, type TailStatus } from '../lib/log-tail';
 import { usePagedList } from '../lib/paged';
-import { LOG_LEVELS, logEventSchema } from '../lib/schemas';
+import { browserClock } from '../lib/clock';
+import { logFileName, logLinesText } from '../lib/log-download';
+import { LOG_LEVELS, logEventSchema, type LogEvent } from '../lib/schemas';
 
 const KEYS = [
   'level',
@@ -51,6 +54,28 @@ const LEVEL_LABEL: Record<LevelFilter, string> = {
   fatal: 'Fatal',
 };
 
+/** Saves the lines on the page as a file (built here; the lines are already redacted). */
+function DownloadLines({ items }: { items: readonly LogEvent[] }) {
+  return (
+    <button
+      type="button"
+      className="y-btn"
+      data-variant="ghost"
+      disabled={items.length === 0}
+      title="Save the lines shown here as a JSON lines file"
+      onClick={() => {
+        saveBlob(
+          new Blob([logLinesText(items)], { type: 'application/x-ndjson' }),
+          logFileName(browserClock.now()),
+        );
+      }}
+    >
+      <IconExport className="size-3.5" />
+      Download
+    </button>
+  );
+}
+
 function LiveTail({
   filters,
   paused,
@@ -68,6 +93,7 @@ function LiveTail({
           New lines <span className="y-h2-n">{tail.events.length}</span>
           <StatusBadge tone={STATUS_TONE[tail.status]} label={tail.status} />
         </h2>
+        <DownloadLines items={tail.events} />
         <button type="button" className="y-btn" data-variant="ghost" onClick={tail.clear}>
           Clear
         </button>
@@ -113,14 +139,25 @@ function History({ filters, filtered }: { filters: Record<string, string>; filte
             : 'The daemon has not written anything to the log store yet.'}
         </EmptyCard>
       ) : (
-        <div className="y-card overflow-hidden">
-          <LogList items={list.items} />
-          <LoadMore
-            hasMore={list.hasNextPage}
-            loading={list.isFetchingNextPage}
-            onLoad={() => void list.fetchNextPage()}
-          />
-        </div>
+        <>
+          <div className="y-line">
+            <span className="y-d mr-auto tabular-nums">
+              {list.items.length === 1
+                ? '1 line shown'
+                : `${String(list.items.length)} lines shown`}
+              {list.hasNextPage ? ' · older lines load below' : ''}
+            </span>
+            <DownloadLines items={list.items} />
+          </div>
+          <div className="y-card overflow-hidden">
+            <LogList items={list.items} />
+            <LoadMore
+              hasMore={list.hasNextPage}
+              loading={list.isFetchingNextPage}
+              onLoad={() => void list.fetchNextPage()}
+            />
+          </div>
+        </>
       )}
     </section>
   );

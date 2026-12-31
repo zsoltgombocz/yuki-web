@@ -20,6 +20,7 @@ const EVENT_TONE: Record<string, StatusTone> = {
   totp_change_failure: 'bad',
   password_changed: 'warn',
   password_change_failure: 'bad',
+  recovery_codes_new: 'warn',
 };
 
 /** The tone of a login audit event (unknown events are quiet). */

@@ -13,6 +13,16 @@ export interface Account {
   lockedUntil: number | null;
   createdAt: number;
   updatedAt: number;
+  /** When the password was last set: a change, or the setup (`createdAt` for older accounts). */
+  passwordChangedAt: number;
+  /** When the current recovery codes were made (`createdAt` for older accounts). */
+  recoveryCodesAt: number;
+}
+
+/** The recovery codes left, of how many made. */
+export interface RecoveryCodeCount {
+  left: number;
+  total: number;
 }
 
 /** Storage of the owner account and its recovery codes in web.db. */
@@ -49,6 +59,10 @@ export interface AccountStore {
   useRecoveryCode(codeHash: string, now: number): boolean;
   /** How many recovery codes are still unused. */
   remainingRecoveryCodes(): number;
+  /** The unused recovery codes of how many were made. */
+  recoveryCodeCount(): RecoveryCodeCount;
+  /** Replaces the recovery codes alone (new ones on the owner's request); the rest stays. */
+  replaceRecoveryCodes(recoveryCodeHashes: readonly string[], now: number): void;
 }
 
 const rowSchema = z.object({
@@ -59,6 +73,8 @@ const rowSchema = z.object({
   locked_until: z.number().int().nullable(),
   created_at: z.number().int(),
   updated_at: z.number().int(),
+  password_changed_at: z.number().int().nullable(),
+  recovery_codes_at: z.number().int().nullable(),
 });
 
 /** Creates an {@link AccountStore} over web.db. */
@@ -77,15 +93,17 @@ export function createAccountStore(deps: { db: Db }): AccountStore {
         lockedUntil: r.locked_until,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
+        passwordChangedAt: r.password_changed_at ?? r.created_at,
+        recoveryCodesAt: r.recovery_codes_at ?? r.created_at,
       };
     },
     replace({ passwordHash, totpSecret, recoveryCodeHashes, now }) {
       db.transaction(() => {
         db.prepare('DELETE FROM account').run();
         db.prepare(
-          `INSERT INTO account (id, password_hash, totp_secret, totp_last_step, failed_streak, locked_until, created_at, updated_at)
-           VALUES (1, ?, ?, NULL, 0, NULL, ?, ?)`,
-        ).run(passwordHash, totpSecret, now, now);
+          `INSERT INTO account (id, password_hash, totp_secret, totp_last_step, failed_streak, locked_until, created_at, updated_at, password_changed_at, recovery_codes_at)
+           VALUES (1, ?, ?, NULL, 0, NULL, ?, ?, ?, ?)`,
+        ).run(passwordHash, totpSecret, now, now, now, now);
         db.prepare('DELETE FROM recovery_codes').run();
         const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
         for (const h of recoveryCodeHashes) ins.run(h);
@@ -94,18 +112,17 @@ export function createAccountStore(deps: { db: Db }): AccountStore {
     replaceTotp({ totpSecret, totpLastStep, recoveryCodeHashes, now }) {
       db.transaction(() => {
         db.prepare(
-          'UPDATE account SET totp_secret = ?, totp_last_step = ?, updated_at = ? WHERE id = 1',
-        ).run(totpSecret, totpLastStep, now);
+          'UPDATE account SET totp_secret = ?, totp_last_step = ?, updated_at = ?, recovery_codes_at = ? WHERE id = 1',
+        ).run(totpSecret, totpLastStep, now, now);
         db.prepare('DELETE FROM recovery_codes').run();
         const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
         for (const h of recoveryCodeHashes) ins.run(h);
       })();
     },
     setPasswordHash(passwordHash, now) {
-      db.prepare('UPDATE account SET password_hash = ?, updated_at = ? WHERE id = 1').run(
-        passwordHash,
-        now,
-      );
+      db.prepare(
+        'UPDATE account SET password_hash = ?, updated_at = ?, password_changed_at = ? WHERE id = 1',
+      ).run(passwordHash, now, now);
     },
     setLoginState({ failedStreak, lockedUntil, now }) {
       db.prepare(
@@ -131,6 +148,25 @@ export function createAccountStore(deps: { db: Db }): AccountStore {
         )
         .get();
       return row?.n ?? 0;
+    },
+    recoveryCodeCount() {
+      const row = db
+        .prepare<[], { total: number; left: number | null }>(
+          'SELECT COUNT(*) AS total, SUM(CASE WHEN used_at IS NULL THEN 1 ELSE 0 END) AS left FROM recovery_codes',
+        )
+        .get();
+      return { left: row?.left ?? 0, total: row?.total ?? 0 };
+    },
+    replaceRecoveryCodes(recoveryCodeHashes, now) {
+      db.transaction(() => {
+        db.prepare('DELETE FROM recovery_codes').run();
+        const ins = db.prepare('INSERT INTO recovery_codes (code_hash) VALUES (?)');
+        for (const h of recoveryCodeHashes) ins.run(h);
+        db.prepare('UPDATE account SET recovery_codes_at = ?, updated_at = ? WHERE id = 1').run(
+          now,
+          now,
+        );
+      })();
     },
   };
 }

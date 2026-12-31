@@ -48,9 +48,9 @@ function Label({ kind }: { kind: string }) {
 /** One `label value` row. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5 text-[13px]">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right tabular-nums">{children}</dd>
+    <div className="y-nrow">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -87,31 +87,35 @@ function Candidate({ kind, c }: { kind: InfluenceKind; c: InfluenceCandidate }) 
     },
   });
   return (
-    <li className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5 text-[13px]">
-      <div className="flex flex-wrap items-baseline gap-2">
+    <li className="y-row" data-tight="true">
+      <div className="y-line y-d">
         <Link
           to={runPath(c.runId)}
-          className="shrink-0 font-mono text-[12px] text-brand-fg tabular-nums hover:underline"
+          className="y-link font-mono tabular-nums"
           title="Open the reply's run and trace"
         >
           {similarity(c.similarity)}
         </Link>
-        <span className="shrink-0 text-[12px] text-muted">{c.lane}</span>
-        <time dateTime={c.ts} className="shrink-0 text-[11.5px] text-subtle tabular-nums">
+        <span>{c.lane}</span>
+        <time dateTime={c.ts} className="tabular-nums">
           {formatDateTime(c.ts)}
         </time>
         <Label kind={c.visibility.kind} />
         {c.label !== null && <StatusBadge tone="ok" label={`labelled: ${c.label}`} />}
       </div>
-      <p className="break-words">
-        {c.excerpt ?? <span className="text-subtle">no longer kept</span>}{' '}
+      <p className="text-[13.5px]">
+        {c.excerpt !== null ? (
+          <span className="y-said">{c.excerpt}</span>
+        ) : (
+          <span className="y-d">no longer kept</span>
+        )}{' '}
         {c.nodeId !== null && (
-          <Link to={mindNodePath(c.nodeId)} className="text-[12px] text-brand-fg hover:underline">
+          <Link to={mindNodePath(c.nodeId)} className="y-link text-[12px]">
             Open in Mind
           </Link>
         )}
       </p>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Your label">
+      <div className="y-acts" role="group" aria-label="Your label">
         {LABELS.map((l) => (
           <button
             key={l.value}
@@ -130,7 +134,7 @@ function Candidate({ kind, c }: { kind: InfluenceKind; c: InfluenceCandidate }) 
         ))}
       </div>
       {send.isError && (
-        <p className="text-[12px] text-bad-fg" role="alert">
+        <p className="y-err text-[12px]" role="alert">
           {send.error instanceof Error ? send.error.message : 'The label could not be sent.'}
         </p>
       )}
@@ -152,17 +156,17 @@ function CandidateGroup({
   empty: string;
 }) {
   return (
-    <section aria-label={`${KIND_TITLE[kind]} candidates`} className="flex flex-col gap-2">
-      <h3 className="text-[13.5px] font-semibold">
+    <section aria-label={`${KIND_TITLE[kind]} candidates`} className="y-sec gap-2">
+      <h4 className="y-h3">
         {KIND_TITLE[kind]}{' '}
-        <span className="font-normal text-muted">
+        <span className="font-normal text-subtle">
           · confirmed (uses) {counts.uses} · no {counts.no} · unsure {counts.unsure}
         </span>
-      </h3>
+      </h4>
       {items.length === 0 ? (
-        <p className="text-[12.5px] text-muted">{empty}</p>
+        <p className="y-d">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="y-inset">
           {items.map((c) => (
             <Candidate key={`${c.runId}|${c.itemId}`} kind={kind} c={c} />
           ))}
@@ -177,42 +181,60 @@ export function ReliabilityTable({ rows }: { rows: Influence['reliability'] }) {
   const labelled = rows.some((r) => r.uses + r.no + r.unsure > 0);
   if (!labelled)
     return (
-      <p className="text-[12.5px] text-muted">
+      <p className="y-m">
         Not available: no candidate is labelled yet. Label a few above to see how far the similarity
         can be trusted.
       </p>
     );
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[30rem] text-[12.5px]" aria-label="Similarity reliability">
-        <thead>
-          <tr className="text-left text-muted">
-            <th className="py-1.5 pr-3 font-medium">Kind</th>
-            <th className="py-1.5 pr-3 font-medium">Similarity</th>
-            <th className="py-1.5 pr-3 text-right font-medium">Uses</th>
-            <th className="py-1.5 pr-3 text-right font-medium">No</th>
-            <th className="py-1.5 pr-3 text-right font-medium">Unsure</th>
-            <th className="py-1.5 text-right font-medium">Precision</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {rows
-            .filter((r) => r.uses + r.no + r.unsure > 0)
-            .map((r) => (
-              <tr key={`${r.kind}-${r.band}`}>
-                <td className="py-1.5 pr-3">{KIND_TITLE[r.kind]}</td>
-                <td className="py-1.5 pr-3 font-mono">{BAND_LABEL[r.band] ?? r.band}</td>
-                <td className="py-1.5 pr-3 text-right tabular-nums">{r.uses}</td>
-                <td className="py-1.5 pr-3 text-right tabular-nums">{r.no}</td>
-                <td className="py-1.5 pr-3 text-right tabular-nums">{r.unsure}</td>
-                <td className="py-1.5 text-right tabular-nums">
-                  {r.precision === null ? 'not available' : percent(r.precision)}
-                </td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
-      <p className="mt-1 text-[11.5px] text-subtle">
+    <div className="y-sec gap-1.5">
+      <div className="y-inset">
+        <table className="y-tbl" data-stack="true" aria-label="Similarity reliability">
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col">Similarity</th>
+              <th scope="col" className="y-num-c">
+                Uses
+              </th>
+              <th scope="col" className="y-num-c">
+                No
+              </th>
+              <th scope="col" className="y-num-c">
+                Unsure
+              </th>
+              <th scope="col" className="y-num-c">
+                Precision
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows
+              .filter((r) => r.uses + r.no + r.unsure > 0)
+              .map((r) => (
+                <tr key={`${r.kind}-${r.band}`}>
+                  <th scope="row">{KIND_TITLE[r.kind]}</th>
+                  <td data-l="Similarity" className="font-mono">
+                    {BAND_LABEL[r.band] ?? r.band}
+                  </td>
+                  <td data-l="Uses" className="y-num-c">
+                    {r.uses}
+                  </td>
+                  <td data-l="No" className="y-num-c">
+                    {r.no}
+                  </td>
+                  <td data-l="Unsure" className="y-num-c">
+                    {r.unsure}
+                  </td>
+                  <td data-l="Precision" className="y-num-c">
+                    {r.precision === null ? 'not available' : percent(r.precision)}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="y-d">
         Precision: uses ÷ (uses + no) among labelled candidates in the band; unsure is left out.
       </p>
     </div>
@@ -229,14 +251,14 @@ export function MindInfluence({
 }) {
   const ctx = i.contextNodes;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div>
-          <h3 className="text-[13.5px] font-semibold">Context inclusion (fact, not influence)</h3>
-          <p className="mt-0.5 text-[12px] text-muted">
+    <div className="y-ifl">
+      <div className="y-cols">
+        <div className="y-sec gap-1.5">
+          <h4 className="y-h2">Context inclusion (fact, not influence)</h4>
+          <p className="y-m">
             What was in the context the model saw. Being there does not mean she used it.
           </p>
-          <dl className="mt-2 divide-y divide-line">
+          <dl className="y-inset">
             <Row label="Replies built with the inner state">
               {impact !== undefined ? impact.replies : 'not available'}
             </Row>
@@ -256,7 +278,7 @@ export function MindInfluence({
             </Row>
           </dl>
           {i.thoughtMeasuredSince !== null && (
-            <p className="mt-1 text-[11.5px] text-subtle">
+            <p className="y-d">
               Thoughts measured since {formatDateTime(i.thoughtMeasuredSince)}
               {i.nodesMeasuredSince !== null &&
                 `; mind nodes since ${formatDateTime(i.nodesMeasuredSince)}`}
@@ -264,21 +286,19 @@ export function MindInfluence({
             </p>
           )}
         </div>
-        <div>
-          <h3 className="text-[13.5px] font-semibold">Mind nodes that reached the most replies</h3>
+        <div className="y-sec gap-1.5">
+          <h4 className="y-h2">Mind nodes that reached the most replies</h4>
           {ctx === null || ctx.top.length === 0 ? (
-            <p className="mt-2 text-[12.5px] text-muted">Not available in this range.</p>
+            <p className="y-m">Not available in this range.</p>
           ) : (
-            <ul className="mt-2 flex flex-col gap-1 text-[13px]">
+            <ul className="y-inset">
               {ctx.top.map((n) => (
-                <li key={n.nodeId} className="flex items-baseline gap-2">
-                  <span className="w-8 shrink-0 text-right tabular-nums text-muted">
-                    {n.replies}×
-                  </span>
+                <li key={n.nodeId} className="y-nli">
+                  <span className="y-nli-n">{n.replies}×</span>
                   {n.type !== null && <StatusBadge tone="quiet" label={n.type} />}
                   <Link
                     to={mindNodePath(n.nodeId)}
-                    className="min-w-0 break-words text-brand-fg hover:underline"
+                    className="y-link min-w-0 [overflow-wrap:anywhere]"
                   >
                     {n.title ?? n.nodeId}
                   </Link>
@@ -289,18 +309,15 @@ export function MindInfluence({
           )}
           {i.notesOpened.items.length > 0 && (
             <>
-              <h3 className="mt-3 text-[13.5px] font-semibold">Notes opened in chat</h3>
-              <ul className="mt-1 flex flex-col gap-1 text-[13px]">
+              <h4 className="y-h2 mt-2">Notes opened in chat</h4>
+              <ul className="y-inset">
                 {i.notesOpened.items.map((n) => (
-                  <li key={`${n.runId}-${n.ts}`} className="flex items-baseline gap-2">
-                    <Link
-                      to={runPath(n.runId)}
-                      className="shrink-0 text-[12px] text-brand-fg hover:underline"
-                    >
+                  <li key={`${n.runId}-${n.ts}`} className="y-nli">
+                    <Link to={runPath(n.runId)} className="y-link shrink-0 text-[12px]">
                       {formatDateTime(n.ts)}
                     </Link>
-                    <span className="text-[12px] text-muted">{n.lane}</span>
-                    <span className="min-w-0 break-words font-mono text-[12px]">
+                    <span className="y-d">{n.lane}</span>
+                    <span className="min-w-0 font-mono text-[12px] [overflow-wrap:anywhere]">
                       {n.note ?? '?'}
                     </span>
                   </li>
@@ -311,16 +328,16 @@ export function MindInfluence({
         </div>
       </div>
 
-      <div>
-        <h3 className="text-[13.5px] font-semibold">
+      <div className="y-sec gap-1.5">
+        <h4 className="y-h2">
           Candidates for review <StatusBadge tone="quiet" label="heuristic" />
-        </h3>
-        <p className="mt-0.5 text-[12px] text-muted">
+        </h4>
+        <p className="y-m">
           Replies whose wording came close to a finding, a thought or an earlier opinion
           (similarity). A candidate is not influence: label it. Only “Uses it” counts as confirmed;
           findings, thoughts and opinions are kept apart.
         </p>
-        <div className="mt-3 grid gap-4 xl:grid-cols-3">
+        <div className="y-cols mt-1.5" data-n="3">
           {INFLUENCE_KINDS.map((kind) => (
             <CandidateGroup
               key={kind}
@@ -337,14 +354,12 @@ export function MindInfluence({
         </div>
       </div>
 
-      <div>
-        <h3 className="text-[13.5px] font-semibold">How reliable is the similarity?</h3>
-        <div className="mt-2">
-          <ReliabilityTable rows={i.reliability} />
-        </div>
+      <div className="y-sec gap-1.5">
+        <h4 className="y-h2">How reliable is the similarity?</h4>
+        <ReliabilityTable rows={i.reliability} />
       </div>
 
-      <p className="text-[12px] text-muted">
+      <p className="y-d">
         Measuring cost in this range: {formatUsd(measuringCost(i))} (vectors and similarity calls,
         recorded like every model call).
       </p>

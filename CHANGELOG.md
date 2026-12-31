@@ -7,6 +7,25 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-31
+
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is updated to 2.43.0; the new features show only with a core that sends them.
+
+### Added
+
+- **Access**: each request shows how much they talked to her ("Talked to Yuki: N messages · last …"); an approved account gets a **Her voice** switch; an answered request can be undone; **Invite someone** by Discord id (optional name, with or without her voice), and invitations nobody used yet are listed with **Withdraw**.
+- **People**: in a person's drawer, **Rename** and **Forget this person** (only what is private to them alone and their talk page; DMs and anything shared stay; confirmed by typing their name; never for you), and **Forget this** on each thing she remembers.
+- **Costs**: **By kind** (talking, thinking, research, posts and pictures, upkeep) with each kind's purposes folded inside, and a **This month** range. **Health**: model providers today (calls, failed, usual answer time, cost).
+- **Logs**: download the lines shown as a file. **Account**: when the password was last changed, how many recovery codes are left, and **Make new recovery codes** on its own (with an authenticator code; the old ones stop working).
+
+### Changed
+
+- The last old-looking parts now follow the admin design: the config list editor (folding entries, a removed entry can be restored before saving), the persona apply steps, the run story's steps and folds, the empty and failed states of tables, the heartbeat hour strip and week grid (fit any width), the Analysis influence card, the Mind export panel and the run download.
+
+### Fixed
+
+- Pages with their own search or dates no longer let the breadcrumb run under them at any width; the Voicelab form's fields have the same height.
+
 ## [0.27.0] - 2026-12-30
 
 yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is unchanged.
@@ -763,7 +782,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.24.0...v0.25.0

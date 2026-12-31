@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { IconChevron } from '../icons';
 
 /**
- * A vertical timeline: one compact row per step (icon, title, a muted line, numbers on the right)
- * that expands to its details. Used for a run's steps.
+ * A run's steps as a feed in a card (the design's "What she did"): one row per step with its
+ * icon, title, a muted line and its numbers on the right; a step with details folds open under
+ * its row, behind the same small triangle as every fold.
  */
 export function Timeline({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <ol className="y-timeline flex flex-col" aria-label={label}>
+    <ol className="y-tl" aria-label={label}>
       {children}
     </ol>
   );
@@ -35,24 +35,18 @@ export function TimelineItem({
   const expandable = children !== undefined && children !== null && children !== false;
   const head = (
     <>
-      <span className="y-step-icon" data-tone={tone}>
+      <span className="y-tl-ic" data-tone={tone}>
         {icon}
       </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-[13px] font-medium">{title}</span>
-        {subtitle !== undefined && (
-          <span className="block truncate text-[12px] text-muted">{subtitle}</span>
-        )}
+      <span className="y-tl-text">
+        <span className="y-tl-t">{title}</span>
+        {subtitle !== undefined && <span className="y-tl-s">{subtitle}</span>}
       </span>
-      {aside !== undefined && (
-        <span className="flex shrink-0 items-center gap-3 text-[12px] text-muted tabular-nums">
-          {aside}
-        </span>
-      )}
+      {aside !== undefined && <span className="y-tl-aside">{aside}</span>}
     </>
   );
   return (
-    <li className="pb-2">
+    <li className="y-tl-i" data-tone={tone}>
       {expandable ? (
         <button
           type="button"
@@ -60,17 +54,15 @@ export function TimelineItem({
           onClick={() => {
             setOpen(!open);
           }}
-          className="flex w-full items-center gap-3 rounded-lg py-0.5 hover:bg-hover"
+          className="y-tl-row"
+          data-fold="true"
         >
           {head}
-          <IconChevron
-            className={`size-3.5 shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
-          />
         </button>
       ) : (
-        <div className="flex w-full items-center gap-3 py-0.5 pr-[1.375rem]">{head}</div>
+        <div className="y-tl-row">{head}</div>
       )}
-      {expandable && open && <div className="mt-2 ml-10">{children}</div>}
+      {expandable && open && <div className="y-tl-body">{children}</div>}
     </li>
   );
 }

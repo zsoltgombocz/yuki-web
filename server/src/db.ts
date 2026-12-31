@@ -58,6 +58,15 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    // When the password was last set (null for an account from before: its creation time stands
+    // in), and when the current recovery codes were made, for the Account page.
+    version: 3,
+    sql: `
+      ALTER TABLE account ADD COLUMN password_changed_at INTEGER;
+      ALTER TABLE account ADD COLUMN recovery_codes_at INTEGER;
+    `,
+  },
 ];
 
 /**

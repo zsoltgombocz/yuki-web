@@ -42,18 +42,39 @@ export const talkSessionsSchema = z.object({
         appliedAt: iso,
         decidedAt: iso.nullable(),
         logins: z.number(),
+        /** Contract 2.43.0 (absent from an older core): her voice, the invitation, their talk. */
+        voice: z.boolean().optional(),
+        invited: z.boolean().optional(),
+        invitedAt: iso.nullable().optional(),
+        messages: z.number().optional(),
+        lastMessageAt: iso.nullable().optional(),
       }),
     )
     .optional(),
   /** Messages a day an approved account may send (contract 2.40.0). */
   freeMessagesPerDay: z.number().optional(),
+  /** Invitations not used yet (contract 2.43.0), newest first. */
+  invites: z
+    .array(
+      z.object({
+        personId: z.string(),
+        name: z.string().nullable(),
+        voice: z.boolean(),
+        invitedAt: iso,
+      }),
+    )
+    .optional(),
 });
 export type TalkSessions = z.infer<typeof talkSessionsSchema>;
 export type TalkSession = TalkSessions['sessions'][number];
 export type TalkApplicant = NonNullable<TalkSessions['applicants']>[number];
+export type TalkInvite = NonNullable<TalkSessions['invites']>[number];
 
-/** The owner's answers to a request to talk. */
-export const TALK_DECISIONS = ['approve', 'reject', 'block'] as const;
+/**
+ * The owner's answers to a request to talk; `undo` (contract 2.43.0) makes a decided request wait
+ * again and withdraws an invitation nobody used yet.
+ */
+export const TALK_DECISIONS = ['approve', 'reject', 'block', 'undo'] as const;
 export type TalkDecision = (typeof TALK_DECISIONS)[number];
 
 /** The body of `POST /admin/talk/decide`. */
@@ -129,4 +150,35 @@ export function sortSessions(sessions: readonly TalkSession[]): TalkSession[] {
   return [...sessions].sort(
     (a, b) => live(a) - live(b) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt),
   );
+}
+
+/** A Discord id as an invitation takes it: 15 to 21 digits. */
+export const DISCORD_ID = /^\d{15,21}$/;
+
+/** The body of `POST /admin/talk/invite` (contract 2.43.0); a blank name is left out. */
+export function talkInviteBody(
+  discordId: string,
+  name: string,
+  voice: boolean,
+): { discordId: string; name?: string; voice: boolean } {
+  const n = name.trim();
+  return { discordId: discordId.trim(), ...(n !== '' ? { name: n } : {}), voice };
+}
+
+/** Why the invitation form cannot be sent yet, or null when it can. */
+export function inviteProblem(discordId: string, name: string): string | null {
+  const id = discordId.trim();
+  if (id === '') return 'Enter their Discord id.';
+  if (!DISCORD_ID.test(id))
+    return 'A Discord id is 15 to 21 digits (Discord: right-click the user, Copy User ID).';
+  if (name.trim().length > 100) return 'The name can have at most 100 characters.';
+  return null;
+}
+
+/** "Talked to Yuki: 12 messages · last …", or null when the core does not say (older core). */
+export function talkedLine(
+  a: Pick<TalkApplicant, 'messages' | 'lastMessageAt'>,
+): { messages: number; lastAt: string | null } | null {
+  if (a.messages === undefined) return null;
+  return { messages: a.messages, lastAt: a.lastMessageAt ?? null };
 }

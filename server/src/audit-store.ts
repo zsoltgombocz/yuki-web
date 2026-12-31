@@ -20,7 +20,8 @@ export type AuditEvent =
   | 'totp_change'
   | 'totp_change_failure'
   | 'password_changed'
-  | 'password_change_failure';
+  | 'password_change_failure'
+  | 'recovery_codes_new';
 
 /** One audit line. */
 export interface AuditEntry {
@@ -61,6 +62,7 @@ const eventSchema = z.enum([
   'totp_change_failure',
   'password_changed',
   'password_change_failure',
+  'recovery_codes_new',
 ]);
 
 const rowSchema = z.object({

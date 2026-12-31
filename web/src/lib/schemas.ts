@@ -325,6 +325,31 @@ export const costSummarySchema = z.object({
   totals: z.object({ calls: z.number(), costUsd: z.number() }),
   /** Spend per day by origin, for every role and model (absent on an older core). */
   byOrigin: z.array(costOriginRowSchema).optional(),
+  /** The whole range per model (contract 2.43.0; absent on an older core). */
+  byModel: z
+    .array(
+      z.object({
+        model: z.string(),
+        calls: z.number(),
+        failedCalls: z.number(),
+        costUsd: z.number(),
+        /** Median answer time of its successful calls (null: none). */
+        medianMs: z.number().nullable(),
+      }),
+    )
+    .optional(),
+  /** The whole range per recorded purpose (contract 2.43.0; absent on an older core). */
+  byPurpose: z
+    .array(
+      z.object({
+        purpose: z.string(),
+        origin: z.string(),
+        calls: z.number(),
+        failedCalls: z.number(),
+        costUsd: z.number(),
+      }),
+    )
+    .optional(),
   budget: budgetSchema,
 });
 export type CostSummary = z.infer<typeof costSummarySchema>;

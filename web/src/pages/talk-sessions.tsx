@@ -110,6 +110,7 @@ export function TalkSessionsPage() {
           applicants={data.applicants}
           freeMessagesPerDay={data.freeMessagesPerDay}
           now={now}
+          {...(data.invites !== undefined ? { invites: data.invites } : {})}
         />
       )}
 

@@ -135,6 +135,21 @@ export function DataTable<T>({
     else if (how === 'newtab') onOpen?.(row);
   };
 
+  // A list that did not load, or is empty, is a message in the card, without the table's head.
+  if (!state.loading && rows.length === 0) {
+    const failed = state.error !== null && state.error !== undefined;
+    return failed ? (
+      <TableMessage
+        icon="error"
+        title="This list did not load"
+        text={errorMessage(state.error)}
+        {...(state.onRetry !== undefined ? { onRetry: state.onRetry } : {})}
+      />
+    ) : (
+      <>{empty}</>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <table className="y-table" data-density={density} data-stack="true">
@@ -175,99 +190,82 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {state.loading ? (
-            [0, 1, 2, 3, 4].map((i) => (
-              <tr key={`sk-${i}`} aria-hidden="true">
-                {columns.map((c, ci) => (
-                  <td key={c.key}>
-                    <span className="y-sk" data-w={String(((i + ci) % 3) + 1)} />
-                  </td>
-                ))}
-              </tr>
-            ))
-          ) : state.error !== null && state.error !== undefined && rows.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length}>
-                <TableMessage
-                  icon="error"
-                  title="This list did not load"
-                  text={errorMessage(state.error)}
-                  {...(state.onRetry !== undefined ? { onRetry: state.onRetry } : {})}
-                />
-              </td>
-            </tr>
-          ) : rows.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length}>{empty}</td>
-            </tr>
-          ) : (
-            byDay.map((g) => (
-              <Fragment key={g.day || 'all'}>
-                {g.label !== '' && (
-                  <tr className="y-day">
-                    <td colSpan={columns.length}>
-                      <div className="y-day-label">{g.label}</div>
+          {state.loading
+            ? [0, 1, 2, 3, 4].map((i) => (
+                <tr key={`sk-${i}`} aria-hidden="true">
+                  {columns.map((c, ci) => (
+                    <td key={c.key}>
+                      <span className="y-sk" data-w={String(((i + ci) % 3) + 1)} />
                     </td>
-                  </tr>
-                )}
-                {g.items.map((row) => {
-                  const k = rowKey(row);
-                  const clickable = onOpen !== undefined;
-                  return (
-                    <tr
-                      key={k}
-                      data-clickable={clickable ? 'true' : undefined}
-                      aria-selected={selectedKey === k ? true : undefined}
-                      aria-label={clickable ? rowLabel(row) : undefined}
-                      tabIndex={clickable ? 0 : undefined}
-                      onClick={
-                        clickable
-                          ? (e: MouseEvent<HTMLTableRowElement>) => {
-                              activate(
-                                row,
-                                rowActivation({
-                                  type: 'click',
+                  ))}
+                </tr>
+              ))
+            : byDay.map((g) => (
+                <Fragment key={g.day || 'all'}>
+                  {g.label !== '' && (
+                    <tr className="y-day">
+                      <td colSpan={columns.length}>
+                        <div className="y-day-label">{g.label}</div>
+                      </td>
+                    </tr>
+                  )}
+                  {g.items.map((row) => {
+                    const k = rowKey(row);
+                    const clickable = onOpen !== undefined;
+                    return (
+                      <tr
+                        key={k}
+                        data-clickable={clickable ? 'true' : undefined}
+                        aria-selected={selectedKey === k ? true : undefined}
+                        aria-label={clickable ? rowLabel(row) : undefined}
+                        tabIndex={clickable ? 0 : undefined}
+                        onClick={
+                          clickable
+                            ? (e: MouseEvent<HTMLTableRowElement>) => {
+                                activate(
+                                  row,
+                                  rowActivation({
+                                    type: 'click',
+                                    metaKey: e.metaKey,
+                                    ctrlKey: e.ctrlKey,
+                                    fromControl: fromControl(e.target, e.currentTarget),
+                                  }),
+                                );
+                              }
+                            : undefined
+                        }
+                        onKeyDown={
+                          clickable
+                            ? (e: KeyboardEvent<HTMLTableRowElement>) => {
+                                const how = rowActivation({
+                                  type: 'key',
+                                  key: e.key,
                                   metaKey: e.metaKey,
                                   ctrlKey: e.ctrlKey,
                                   fromControl: fromControl(e.target, e.currentTarget),
-                                }),
-                              );
-                            }
-                          : undefined
-                      }
-                      onKeyDown={
-                        clickable
-                          ? (e: KeyboardEvent<HTMLTableRowElement>) => {
-                              const how = rowActivation({
-                                type: 'key',
-                                key: e.key,
-                                metaKey: e.metaKey,
-                                ctrlKey: e.ctrlKey,
-                                fromControl: fromControl(e.target, e.currentTarget),
-                              });
-                              if (how !== null) {
-                                e.preventDefault();
-                                activate(row, how);
+                                });
+                                if (how !== null) {
+                                  e.preventDefault();
+                                  activate(row, how);
+                                }
                               }
-                            }
-                          : undefined
-                      }
-                    >
-                      {columns.map((c) => (
-                        <td
-                          key={c.key}
-                          data-l={c.header}
-                          className={`${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}
-                        >
-                          {c.cell(row)}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </Fragment>
-            ))
-          )}
+                            : undefined
+                        }
+                      >
+                        {columns.map((c) => (
+                          <td
+                            key={c.key}
+                            data-l={c.header}
+                            className={`${c.align === 'right' ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}
+                          >
+                            {c.cell(row)}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
         </tbody>
       </table>
     </div>
@@ -291,7 +289,7 @@ export function TableMessage({
   return (
     <div
       role={icon === 'error' ? 'alert' : undefined}
-      className={`y-empty ${icon === 'error' ? 'items-start text-left' : ''}`}
+      className={icon === 'error' ? 'y-fail' : 'y-empty'}
     >
       {icon === 'empty' && <IconSparkle className="size-[26px] text-subtle" />}
       <p className="y-t">{title}</p>

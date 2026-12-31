@@ -815,16 +815,19 @@ function TopBar({
           { label: tail, item: true },
         ];
   const tools = topBarTools(location.pathname);
+  // With the page's own search or dates in the bar, only the last part of the line fits until xl.
+  const crowded = tools.search || tools.dates;
+  const earlier = crowded ? 'max-xl:hidden' : 'max-md:hidden';
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas px-6 max-md:h-[54px] max-md:px-3.5">
-      <nav aria-label="Breadcrumb" className="mr-auto min-w-0">
+      <nav aria-label="Breadcrumb" className="mr-auto min-w-0 flex-1 overflow-hidden">
         <ol className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
           {crumbs.map((c, i) => (
             <li
               key={`${c.label}-${i}`}
-              className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 ? 'max-md:hidden' : ''}`}
+              className={`flex min-w-0 items-center gap-1.5 ${i < crumbs.length - 1 ? earlier : ''}`}
             >
-              {i > 0 && <span className="shrink-0 text-muted max-md:hidden">/</span>}
+              {i > 0 && <span className={`shrink-0 text-muted ${earlier}`}>/</span>}
               {c.to !== undefined ? (
                 <Link to={c.to} className="truncate whitespace-nowrap text-muted hover:text-fg">
                   {c.label}
@@ -842,11 +845,15 @@ function TopBar({
         </ol>
       </nav>
       {tools.search && (
-        <div className="hidden lg:block">
+        <div className="hidden shrink-0 xl:block">
           <PageSearch />
         </div>
       )}
-      {tools.dates && <DateRange />}
+      {tools.dates && (
+        <div className="shrink-0">
+          <DateRange />
+        </div>
+      )}
       <button
         type="button"
         onClick={onPalette}

@@ -1790,3 +1790,248 @@ html.dark,
     @apply whitespace-nowrap;
   }
 }
+
+/* The last round of the new look: the pieces that still looked old (the config list editor, the  */
+/* persona apply steps, the run story's steps and folds, the heartbeat hours, the analysis and     */
+/* export panels) and the small additions (downloads, recovery codes left).                       */
+@layer components {
+  /* A list of entries in the config (the Discord channels): each a small card that folds. */
+  .y-entries {
+    @apply flex flex-col gap-2 pt-1;
+  }
+  details.y-entry {
+    @apply rounded-lg border border-line bg-raised;
+  }
+  details.y-entry[data-changed='true'] {
+    border-color: var(--y-accent);
+  }
+  details.y-entry > summary {
+    @apply flex-wrap px-3 py-2.5 text-[13px] text-fg select-none;
+  }
+  .y-entry-t {
+    @apply font-semibold;
+  }
+  .y-entry-id {
+    @apply font-mono text-[11.5px] font-normal text-subtle;
+  }
+  details.y-entry > summary > .y-btn {
+    @apply ml-auto;
+  }
+  .y-entry-err {
+    @apply list-disc px-3 pb-2 pl-8 text-[12px] text-bad-fg;
+  }
+  .y-entry-body {
+    @apply border-t border-line;
+  }
+  .y-entry-gone {
+    @apply items-center;
+  }
+  .y-entry-gone .y-request-dot {
+    @apply mt-0;
+  }
+}
+
+@layer components {
+  /* A fold that is one line of a list (a run's Details): the triangle, the title, a note on the right. */
+  details.y-fold-row > summary {
+    @apply py-2.5 text-fg;
+  }
+  .y-fold-note {
+    @apply ml-auto text-[12px] font-normal text-subtle tabular-nums;
+  }
+  .y-fold-body {
+    @apply pt-1 pb-3 pl-3.5;
+  }
+  /* Folds in a card, one under the other with a line between. */
+  .y-folds {
+    @apply px-4 max-md:px-3.5;
+  }
+  .y-folds > * + * {
+    @apply border-t border-line;
+  }
+  .y-fold-head {
+    @apply flex flex-wrap items-center gap-2 py-2.5 text-[13px];
+  }
+  .y-fold-head > span:first-child {
+    @apply text-muted;
+  }
+  .y-fold-head > span:nth-child(2) {
+    @apply min-w-0 font-mono text-[11.5px] break-all text-subtle;
+  }
+  .y-fold-head > span:last-child {
+    @apply ml-auto;
+  }
+
+  /* A run's steps: a feed of rows; a row with details opens under it. */
+  .y-tl > li + li {
+    @apply border-t border-line;
+  }
+  .y-tl-row {
+    @apply flex w-full items-center gap-3 px-4 py-2.5 text-left max-md:flex-wrap max-md:px-3.5;
+  }
+  .y-tl-row[data-fold='true'] {
+    @apply cursor-pointer hover:bg-hover focus-visible:bg-brand-soft focus-visible:outline-none;
+  }
+  /* The fold's triangle, at the end of the row, as on every fold. */
+  .y-tl-row[data-fold='true']::after {
+    content: '';
+    @apply size-0 shrink-0 text-subtle transition-transform duration-100 motion-reduce:transition-none max-md:absolute max-md:right-3.5;
+    border: 4px solid transparent;
+    border-left: 6px solid currentColor;
+    border-right: 0;
+  }
+  .y-tl-row[aria-expanded='true']::after {
+    transform: rotate(90deg);
+  }
+  .y-tl-i {
+    @apply relative;
+  }
+  .y-tl-ic {
+    @apply inline-flex size-[22px] shrink-0 items-center justify-center rounded-md text-subtle;
+    background: var(--y-field);
+  }
+  .y-tl-ic > svg {
+    @apply size-3.5;
+  }
+  .y-tl-ic[data-tone='bad'] {
+    @apply text-bad-fg;
+    background: color-mix(in srgb, var(--y-bad) 12%, transparent);
+  }
+  .y-tl-text {
+    @apply flex min-w-0 flex-1 flex-col max-md:basis-[calc(100%-40px)] max-md:pr-5;
+  }
+  .y-tl-t {
+    @apply truncate text-[13.5px] font-medium text-fg;
+  }
+  .y-tl-s {
+    @apply truncate text-[12.5px] text-muted;
+  }
+  .y-tl-aside {
+    @apply flex shrink-0 items-center gap-3 text-[12px] text-muted tabular-nums max-md:ml-[34px] max-md:gap-2.5;
+  }
+  .y-tl-num {
+    @apply w-14 text-right max-md:w-auto max-md:text-left;
+  }
+  .y-tl-body {
+    @apply px-4 pb-3 pl-[50px] max-md:px-3.5;
+  }
+  .y-tl-i[data-tone='bad'] > .y-tl-row {
+    box-shadow: inset 3px 0 0 var(--y-bad);
+  }
+}
+
+@layer components {
+  /* Her hours today: 24 slim blocks that fit any width, the run's markers above, an axis under. */
+  .y-hours {
+    @apply flex flex-col gap-1.5;
+  }
+  .y-hours-row {
+    @apply grid grid-cols-24 gap-[3px] max-md:gap-0.5;
+  }
+  .y-hours-cell {
+    @apply flex min-w-0 flex-col items-stretch gap-1;
+  }
+  .y-hours-mark {
+    @apply flex h-5 justify-center;
+  }
+  .y-hours .y-hour {
+    @apply h-11 rounded-[4px] max-md:h-9 max-md:rounded-[3px];
+  }
+  .y-hour[data-run='true'] {
+    @apply cursor-pointer hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-1;
+    outline-color: var(--y-accent);
+  }
+  @media (width < 48rem) {
+    .y-hours .y-hour-marker {
+      @apply size-4;
+    }
+    .y-hours .y-hour-marker > svg {
+      @apply size-2.5;
+    }
+  }
+  /* The last 7 days: a row per day, the day on the left and the count on the right. */
+  .y-week {
+    @apply w-full border-separate border-spacing-y-1 text-[12px];
+  }
+  .y-week th {
+    @apply w-16 pr-3 text-left font-medium whitespace-nowrap text-muted max-md:w-11 max-md:pr-2;
+  }
+  .y-week th[data-today='true'] {
+    @apply text-fg;
+  }
+  .y-week-row {
+    @apply grid grid-cols-24 gap-[3px] max-md:gap-px;
+  }
+  .y-week-n {
+    @apply w-14 pl-3 text-right whitespace-nowrap text-muted tabular-nums max-md:w-10 max-md:pl-2;
+  }
+}
+
+@layer components {
+  /* A list or table set into a card's padding: a thin frame, rows with lines between. */
+  .y-inset {
+    @apply overflow-hidden rounded-lg border border-line;
+    background: var(--y-field);
+  }
+  .y-inset > .y-row,
+  .y-inset > .y-nli,
+  .y-inset > .y-nrow {
+    @apply px-3.5;
+  }
+  .y-inset > * + * {
+    @apply border-t border-line;
+  }
+  /* A number row of a list: what it is on the left, the number on the right. */
+  .y-nrow {
+    @apply flex items-baseline justify-between gap-3 py-2 text-[13px];
+  }
+  .y-nrow > dt {
+    @apply text-muted;
+  }
+  .y-nrow > dd {
+    @apply text-right tabular-nums;
+  }
+  /* A short list line: a count, a badge, a link. */
+  .y-nli {
+    @apply flex items-baseline gap-2 py-2 text-[13px];
+  }
+  .y-nli-n {
+    @apply w-8 shrink-0 text-right text-muted tabular-nums;
+  }
+  /* The mind influence: its parts one under the other. */
+  .y-ifl {
+    @apply flex flex-col gap-6;
+  }
+}
+
+@layer components {
+  /* Cost by kind: a row per kind (its name, a share bar, the cost), its parts folded under it. */
+  details.y-kind > summary {
+    @apply flex-wrap text-[13.5px] text-fg;
+  }
+  .y-kind-t {
+    @apply w-32 font-medium max-md:w-auto max-md:flex-1;
+  }
+  .y-kind-bar {
+    @apply h-1.5 w-40 max-md:order-last max-md:w-full max-md:basis-full;
+  }
+  .y-kind-n {
+    @apply ml-auto text-[13px] font-normal text-muted tabular-nums;
+  }
+  .y-kind-n > b {
+    @apply font-semibold text-fg;
+  }
+  .y-kind-list {
+    @apply mt-1 flex flex-col gap-1 border-l border-line pl-3;
+  }
+  .y-kind-list > li {
+    @apply grid grid-cols-[minmax(0,1fr)_auto_5rem] items-baseline gap-3 text-[13px] max-md:grid-cols-[minmax(0,1fr)_auto];
+  }
+  .y-kind-list > li > :last-child {
+    @apply text-right;
+  }
+  /* On a phone: the purpose and its cost on one line, the calls under them. */
+  .y-kind-list > li > :nth-child(2) {
+    @apply max-md:order-last max-md:col-span-2 max-md:-mt-1;
+  }
+}
