@@ -1,5 +1,11 @@
 import { ApiError } from './api';
-import { formatRelative, openJobFailures, targetHealth, type BackupStatus } from './backup';
+import {
+  BACKUP_STEPS,
+  formatRelative,
+  openJobFailures,
+  targetHealth,
+  type BackupStatus,
+} from './backup';
 import { formatUsd } from './format';
 import { heartbeatWarningOf, type OpenPromise } from './promises';
 import { recommendedRelease, type Releases } from './releases';
@@ -113,37 +119,7 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       action: 'Open Costs',
     });
   }
-  const failed = failedBackups(input.backup);
-  if (failed.length > 0) {
-    const t = failed[0];
-    const step =
-      t === undefined
-        ? null
-        : ([t.backup, t.check, t.restoreTest].find((s) => s !== null && !s.ok) ?? null);
-    out.push({
-      key: 'backup',
-      tone: 'bad',
-      title:
-        failed.length === 1 && t !== undefined
-          ? `Backup to ${t.name} failed`
-          : `${failed.length} backup targets failed`,
-      detail:
-        step !== null
-          ? `${formatRelative(step.at, now)}${step.error !== undefined ? ` · ${firstLine(step.error, 120) ?? ''}` : ''}`
-          : 'A backup step failed.',
-      to: '/backup',
-      action: 'Open Backup',
-    });
-  } else if (backupFailed(input.backup)) {
-    out.push({
-      key: 'backup',
-      tone: 'bad',
-      title: 'A backup job failed',
-      detail: 'The last scheduled backup job did not finish cleanly.',
-      to: '/backup',
-      action: 'Open Backup',
-    });
-  }
+  out.push(...backupItems(input.backup, now));
   const hb = heartbeatWarningOf(status);
   if (hb !== null) {
     out.push({
@@ -237,5 +213,55 @@ export function navBadges(input: AttentionInput): Record<string, NavBadge> {
     };
   if (input.releases !== undefined && recommendedRelease(input.releases) !== null)
     out['/update'] = { tone: 'new', text: 'new', title: 'Update available' };
+  return out;
+}
+
+/** What a failed backup step is called, and what to press on the Backup page to run it again. */
+const STEP_WORDS = {
+  backup: { what: 'Backup', button: BACKUP_STEPS.run.button },
+  check: { what: 'Backup check', button: BACKUP_STEPS.check.button },
+  restoreTest: { what: 'Restore test', button: BACKUP_STEPS['restore-test'].button },
+} as const;
+
+/** A backup error in plain words (restic stopped by a signal says "exited with null"). */
+export function backupErrorWords(error: string | undefined): string {
+  if (error === undefined || error.trim() === '') return '';
+  if (error.includes('exited with null'))
+    return 'restic was stopped before it finished (the service restarted, e.g. during an update)';
+  return firstLine(error, 120) ?? '';
+}
+
+/**
+ * The backup lines of "Needs you": one per target and failed step, from the newest result of
+ * each step, so a step that later succeeded is gone at once. Each says what to run again.
+ */
+export function backupItems(backup: BackupStatus | undefined, now: number): AttentionItem[] {
+  if (backup === undefined) return [];
+  const out: AttentionItem[] = [];
+  for (const t of backup.targets) {
+    for (const key of ['backup', 'check', 'restoreTest'] as const) {
+      const step = t[key];
+      if (step === null || step.ok) continue;
+      const words = STEP_WORDS[key];
+      const why = backupErrorWords(step.error);
+      out.push({
+        key: 'backup',
+        tone: 'bad',
+        title: `${words.what} to ${t.name} failed`,
+        detail: `${formatRelative(step.at, now)}${why !== '' ? ` · ${why}` : ''}. Press ${words.button} on the Backup page; this goes away when it succeeds.`,
+        to: '/backup',
+        action: 'Open Backup',
+      });
+    }
+  }
+  if (out.length === 0 && backupFailed(backup))
+    out.push({
+      key: 'backup',
+      tone: 'bad',
+      title: 'A scheduled backup job failed',
+      detail: `The last scheduled run did not finish cleanly. Press ${BACKUP_STEPS.run.button} on the Backup page; this goes away when it succeeds.`,
+      to: '/backup',
+      action: 'Open Backup',
+    });
   return out;
 }

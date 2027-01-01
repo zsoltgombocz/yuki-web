@@ -3,6 +3,7 @@ import { getJson } from '../lib/api';
 import { contentListQuery } from '../lib/content';
 import { retryUnlessUnsupported } from '../lib/core-support';
 import { attentionSchema, mind2Keys } from '../lib/mind2';
+import { backupItems } from '../lib/attention';
 import { needsYouItems, serverNeedsYouItems, type NeedsYouItem } from '../lib/needs-you';
 import { useStatus } from '../lib/persona-name';
 import {
@@ -43,5 +44,17 @@ export function useNeedsYou(): NeedsYouItem[] {
     now,
   });
   if (attention.data === undefined) return client;
-  return serverNeedsYouItems(attention.data, client.find((i) => i.key === 'offline') ?? null);
+  return serverNeedsYouItems(
+    attention.data,
+    client.find((i) => i.key === 'offline') ?? null,
+    backup.data !== undefined
+      ? // One line per target and step: keys made unique for the drawer's list.
+        {
+          items: backupItems(backup.data, now).map((i, n) => ({
+            ...i,
+            key: `backup:${String(n)}`,
+          })),
+        }
+      : undefined,
+  );
 }

@@ -177,20 +177,32 @@ export function attentionTarget(i: Pick<ServerAttentionItem, 'kind' | 'ref'>): {
 export function serverNeedsYouItems(
   attention: ServerAttention,
   offline: NeedsYouItem | null = null,
+  backup?: { items: readonly NeedsYouItem[] },
 ): NeedsYouItem[] {
-  const items: NeedsYouItem[] = attention.items.map((i) => {
-    const target = attentionTarget(i);
-    const node = nodeRefId(i);
-    return {
-      key: i.id,
-      tone: SEVERITY_TONE[i.severity] ?? 'info',
-      title: i.title,
-      detail: i.detail ?? '',
-      ...target,
-      ...(i.kind === 'owner_ask' && i.ref !== null ? { askId: i.ref.id } : {}),
-      ...(i.kind === 'stale_commitment' && node !== undefined ? { endNodeId: node } : {}),
-    };
-  });
+  const shown = attention.items.filter(
+    (i) =>
+      // The analysis's notes are for reading on the Analysis page: nothing here to decide.
+      i.kind !== 'analysis_warning' &&
+      // With the backup page's own state read, that decides (per target and step, cleared by
+      // the next success of the same step), not the server's one-line flag.
+      !(backup !== undefined && i.kind === 'backup'),
+  );
+  const items: NeedsYouItem[] = [
+    ...(backup?.items ?? []),
+    ...shown.map((i) => {
+      const target = attentionTarget(i);
+      const node = nodeRefId(i);
+      return {
+        key: i.id,
+        tone: SEVERITY_TONE[i.severity] ?? 'info',
+        title: i.title,
+        detail: i.detail ?? '',
+        ...target,
+        ...(i.kind === 'owner_ask' && i.ref !== null ? { askId: i.ref.id } : {}),
+        ...(i.kind === 'stale_commitment' && node !== undefined ? { endNodeId: node } : {}),
+      };
+    }),
+  ];
   const sorted = items
     .map((item, n) => ({ item, n }))
     .sort((a, b) => TONE_ORDER[a.item.tone] - TONE_ORDER[b.item.tone] || a.n - b.n)

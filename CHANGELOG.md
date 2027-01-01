@@ -7,6 +7,15 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.29.0] - 2027-01-01
+
+yuki-core contract `^2.35.0` (unchanged).
+
+### Fixed
+
+- **Needs you** no longer keeps a backup line after the failed step succeeded again: with the backup state read, each target and step gets its own line from its newest result ("Backup check to offsite failed"), gone as soon as that step succeeds, and it says what to press on the Backup page. A restic stopped by a restart reads as "restic was stopped before it finished" instead of "exited with null".
+- The analysis's notes (for example one topic taking most of the research) are no longer in **Needs you**: there was nothing to decide and the button led to a page that did not show them. They stay on the Analysis page under "Worth your attention".
+
 ## [0.28.0] - 2026-12-31
 
 yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is updated to 2.43.0; the new features show only with a core that sends them.
@@ -782,7 +791,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.25.0...v0.26.0

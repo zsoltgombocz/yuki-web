@@ -97,7 +97,9 @@ describe('attention items', () => {
     const items = attentionItems(input({ backup: backup(false) }));
     expect(items.map((i) => i.key)).toEqual(['backup']);
     expect(items[0]?.title).toBe('Backup to homelab failed');
-    expect(items[0]?.detail).toBe('18 h ago · connection refused');
+    expect(items[0]?.detail).toBe(
+      '18 h ago · connection refused. Press Back up now on the Backup page; this goes away when it succeeds.',
+    );
     expect(items[0]?.to).toBe('/backup');
   });
 
@@ -108,7 +110,7 @@ describe('attention items', () => {
     };
     // The last good copy is from the failed run's time (not later): it warns.
     expect(attentionItems(input({ backup: failedJob })).map((i) => i.title)).toEqual([
-      'A backup job failed',
+      'A scheduled backup job failed',
     ]);
     // A backup by hand afterwards reached homelab: the warning is gone.
     const later = {
