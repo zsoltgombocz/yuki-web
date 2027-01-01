@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { MindGraph, MindNode } from '../src/lib/mind';
 import {
+  DEFAULT_KINDS,
+  KIND_BUBBLE_MAX,
+  LABEL_MAX,
+  LABELS_PER_BUBBLE,
+  labelOf,
   findInMind,
   kindOf,
   kindsOf,
@@ -84,7 +89,8 @@ describe('the kinds', () => {
     expect(kindOf('episode')).toBeNull();
     expect(kindOf('capability')).toBeNull();
     expect([...kindsOf('promises,nope')]).toEqual(['promises']);
-    expect(kindsOf(null).size).toBe(MAP_KINDS.length);
+    // The default is calm: questions, doing and promises.
+    expect([...kindsOf(null)]).toEqual(['questions', 'doing', 'promises']);
     expect(timeOf('7d')).toBe('7d');
     expect(timeOf('x')).toBe('now');
   });
@@ -185,5 +191,149 @@ describe('what she works on now', () => {
       '01MB6PSNE8ZQD3VWGZY42RRMFB',
     );
     expect(workingOnOf({ key: 'wake' }, null)).toBeNull();
+  });
+});
+
+describe('the calm default (owner feedback on real data)', () => {
+  const calm = { kinds: new Set(DEFAULT_KINDS), time: 'now' as const };
+
+  it('caps a kind bubble at a dozen, the most important first, with the rest behind "+N more"', () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      node(`q${String(i)}`, { score: i / 100, title: `Question number ${String(i)}` }),
+    );
+    const map = layoutMindMap(graph({ nodes: many, edges: [], loops: [], topics: [] }), calm, {
+      now: NOW,
+    });
+    const bubble = map.clusters.find((c) => c.kind === 'questions');
+    expect(bubble?.more).toBe(60 - KIND_BUBBLE_MAX);
+    expect(map.nodes).toHaveLength(KIND_BUBBLE_MAX);
+    expect(map.nodes.map((n) => n.id)).toContain('q59');
+    expect(map.nodes.map((n) => n.id)).not.toContain('q0');
+  });
+
+  it('shows findings only beside the question they answer in a topic, never as their own bubble', () => {
+    const g = graph({
+      nodes: [
+        node('root', { lastTouchedAt: ago(1) }),
+        node('f1', { type: 'result', title: 'Naps help memory', lastTouchedAt: ago(24) }),
+        node('fold', { type: 'result', title: 'An old finding', lastTouchedAt: ago(24 * 20) }),
+        node('loose', { type: 'result', title: 'A finding about nothing shown' }),
+      ],
+      edges: [edge('root', 'f1'), edge('root', 'fold')],
+      loops: [],
+      topics: [{ id: 'root', label: 'Sleep', nodeIds: ['root'] }],
+    });
+    const map = layoutMindMap(g, calm, { now: NOW });
+    expect(map.nodes.map((n) => n.id).sort()).toEqual(['f1', 'root']);
+    expect(map.clusters.some((c) => c.kind === 'findings')).toBe(false);
+    expect(map.nodes.find((n) => n.id === 'f1')?.cluster).toBe('topic:root');
+    // A satellite is small.
+    const r = (id: string) => map.nodes.find((n) => n.id === id)?.r ?? 0;
+    expect(r('f1')).toBeLessThan(r('root'));
+  });
+
+  it('keeps only open promises and work still to hand over; done, delivered and acknowledged go', () => {
+    const g = graph({
+      nodes: [
+        node('stale', {
+          type: 'commitment',
+          title: "plot impactful post ideas to disrupt Zsolti's timeline",
+          lastTouchedAt: ago(24 * 4),
+        }),
+        node('waiting', { type: 'commitment', status: 'waiting' }),
+        node('ready', { type: 'deliverable', status: 'ready' }),
+        node('done1', { type: 'commitment', status: 'fulfilled' }),
+        node('done2', { type: 'deliverable', status: 'delivered' }),
+        node('done3', { type: 'deliverable', status: 'acknowledged' }),
+        node('done4', { type: 'deliverable', status: 'expired' }),
+      ],
+      edges: [],
+      loops: [],
+      topics: [],
+    });
+    const now = layoutMindMap(g, calm, { now: NOW });
+    expect(now.nodes.map((n) => n.id).sort()).toEqual(['ready', 'stale', 'waiting']);
+    const ever = layoutMindMap(g, { ...calm, time: 'all' }, { now: NOW });
+    expect(ever.nodes.find((n) => n.id === 'done3')?.faded).toBe(true);
+  });
+
+  it('always shows a node opened by a link, whatever the toggles and the time say', () => {
+    const g = graph({
+      nodes: [node('q'), node('gone', { type: 'commitment', status: 'dropped' })],
+      edges: [],
+      loops: [],
+      topics: [],
+    });
+    const onlyQuestions = { kinds: new Set(['questions'] as const), time: 'now' as const };
+    expect(layoutMindMap(g, onlyQuestions, { now: NOW }).nodes.map((n) => n.id)).toEqual(['q']);
+    const opened = layoutMindMap(g, onlyQuestions, { now: NOW, include: 'gone' });
+    expect(opened.nodes.map((n) => n.id).sort()).toEqual(['gone', 'q']);
+    // Also past a full kind bubble's cap.
+    const many = Array.from({ length: 30 }, (_, i) => node(`x${String(i)}`, { score: 0.9 }));
+    const low = node('low', { score: 0 });
+    const capped = layoutMindMap(
+      graph({ nodes: [...many, low], edges: [], loops: [], topics: [] }),
+      calm,
+      { now: NOW, include: 'low' },
+    );
+    expect(capped.nodes.map((n) => n.id)).toContain('low');
+  });
+
+  it('labels only the title, cut to one line, and only the few biggest of a bubble', () => {
+    const long = 'Who they are to me: My owner and first human here. He runs my server.';
+    expect(labelOf(long).length).toBeLessThanOrEqual(LABEL_MAX);
+    expect(labelOf(long).endsWith('…')).toBe(true);
+    expect(labelOf('Short')).toBe('Short');
+    const nodes = Array.from({ length: 10 }, (_, i) => node(`q${String(i)}`, { body: long }));
+    const map = layoutMindMap(graph({ nodes, edges: [], loops: [], topics: [] }), calm, {
+      now: NOW,
+    });
+    expect(map.nodes.filter((n) => n.label)).toHaveLength(LABELS_PER_BUBBLE);
+    expect(map.nodes.every((n) => !n.title.includes('Who they are'))).toBe(true);
+  });
+
+  it('marks links across bubbles and to people as far (drawn only in focus)', () => {
+    const g = graph({
+      nodes: [node('a', { personId: 'discord:2' }), node('b'), node('c', { type: 'project' })],
+      edges: [edge('a', 'b'), edge('a', 'c')],
+      loops: [],
+      topics: [{ id: 'a', label: 'T', nodeIds: ['a', 'b'] }],
+    });
+    const map = layoutMindMap(g, { kinds: new Set(MAP_KINDS), time: 'now' }, { now: NOW });
+    const e = (k: string) => map.edges.find((x) => x.key === k);
+    expect(e('a|b')?.far).toBe(false);
+    expect(e('a|c')?.far).toBe(true);
+    expect(e('a|person:discord:2')?.far).toBe(true);
+  });
+
+  it('fits on the topics, with the kind bubbles further out', () => {
+    const nodes = [
+      node('root'),
+      node('t1'),
+      ...Array.from({ length: 12 }, (_, i) => node(`k${String(i)}`)),
+    ];
+    const map = layoutMindMap(
+      graph({
+        nodes,
+        edges: [],
+        loops: [],
+        topics: [{ id: 'root', label: 'T', nodeIds: ['root', 't1'] }],
+      }),
+      calm,
+      { now: NOW },
+    );
+    const topic = map.clusters.find((c) => c.kind === null);
+    const kind = map.clusters.find((c) => c.kind === 'questions');
+    expect(map.fitBounds.maxX - map.fitBounds.minX).toBeLessThan(map.bounds.maxX - map.bounds.minX);
+    expect(Math.hypot(kind?.x ?? 0, kind?.y ?? 0)).toBeGreaterThan(
+      Math.hypot(topic?.x ?? 0, topic?.y ?? 0),
+    );
+  });
+
+  it('finds every node whatever the toggles, and lists a kind for "+N more"', () => {
+    const g = graph();
+    expect(findInMind(g, 'old project', { now: NOW })[0]?.id).toBe('old');
+    const list = findInMind(g, '', { now: NOW, kind: 'findings', limit: 60 });
+    expect(list.map((h) => h.kind)).toEqual(['findings']);
   });
 });

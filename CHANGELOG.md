@@ -7,6 +7,17 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.30.1] - 2027-01-01
+
+yuki-core contract `^2.35.0` (unchanged).
+
+### Fixed
+
+- **Mind is calm by default**: it opens with Questions, Doing and Promises (Findings, Opinions and People are one tap away). A finding shows by default only as a small dot beside the question it answers in a topic. Nodes without a topic sit in small bubbles of at most a dozen, further out, with "+N more" opening Find for that kind; Fit frames the topics.
+- **Fewer lines and labels**: only links inside a bubble are drawn, thin; a node's other links (to other bubbles, to people) show while it is hovered or open. Labels are the title only, one line of at most 32 characters, shown for the few biggest nodes of a bubble and for the hovered or open node and its neighbours.
+- **Finished things are gone from "Open now"**: delivered, acknowledged, fulfilled, done, dropped and expired promises and work no longer show (the last 7 days, 30 days or all time show them faded); findings and opinions older than a week do not show either. Nothing needs ticking off.
+- **A node opened by a link is always there**: from Home's Open, Connected to, Find or a shared link, the node is shown and opened even when its kind is switched off or the time select would hide it. Find searches every node, whatever the toggles.
+
 ## [0.30.0] - 2027-01-01
 
 yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is updated to 2.44.0; `yukiContract` still accepts older cores (the new parts show only with a core that sends them).
@@ -803,7 +814,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...v0.28.0

@@ -5,9 +5,10 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
-import type { MapKind, MindMap } from '../lib/mind-map';
+import { neighbours, type MapKind, type MindMap } from '../lib/mind-map';
 import { IconBubble, IconCheck, IconRefresh, IconSparkle, IconUsers } from './icons';
 
 /*
@@ -55,12 +56,15 @@ const MapLayer = memo(function MapLayer({
   selected,
   lit,
   onSelect,
+  onMore,
   moved,
 }: {
   map: MindMap;
   selected: string | null;
   lit: ReadonlySet<string> | null;
   onSelect: (id: string) => void;
+  /** "+N more" of a kind bubble: Find, filtered to that kind. */
+  onMore: (kind: MapKind) => void;
   /** Whether the last press was a drag (then a click on a node is not a selection). */
   moved: () => boolean;
 }) {
@@ -68,6 +72,10 @@ const MapLayer = memo(function MapLayer({
   const w = maxX - minX;
   const h = maxY - minY;
   const pos = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map.nodes]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  // The node in focus (hovered, else selected) shows all its links and its neighbours' names.
+  const focus = hovered ?? selected;
+  const near = useMemo(() => (focus !== null ? neighbours(map, focus) : null), [map, focus]);
   const faded = (id: string): boolean => lit !== null && !lit.has(id);
   return (
     <>
@@ -83,10 +91,12 @@ const MapLayer = memo(function MapLayer({
           <circle key={c.id} className="y-map-blob" cx={c.x} cy={c.y} r={c.r} />
         ))}
         {map.edges.map((e) => {
+          const on = focus !== null && (e.from === focus || e.to === focus);
+          // Calm by default: only links inside a bubble; the rest while an end is in focus.
+          if (e.far && !on) return null;
           const a = pos.get(e.from);
           const b = pos.get(e.to);
           if (a === undefined || b === undefined) return null;
-          const on = selected !== null && (e.from === selected || e.to === selected);
           return (
             <line
               key={e.key}
@@ -102,6 +112,17 @@ const MapLayer = memo(function MapLayer({
       {map.clusters.map((c) => (
         <span key={c.id} className="y-map-cl" style={{ left: c.x, top: c.y - c.r }}>
           {c.label}
+          {c.kind !== null && c.more > 0 && (
+            <button
+              type="button"
+              className="y-map-more"
+              onClick={() => {
+                if (c.kind !== null) onMore(c.kind);
+              }}
+            >
+              +{c.more} more
+            </button>
+          )}
         </span>
       ))}
       {map.nodes.map((n) => (
@@ -116,6 +137,12 @@ const MapLayer = memo(function MapLayer({
           onClick={() => {
             if (!moved()) onSelect(n.id);
           }}
+          onPointerEnter={() => {
+            setHovered(n.id);
+          }}
+          onPointerLeave={() => {
+            setHovered((h) => (h === n.id ? null : h));
+          }}
         >
           <KindIcon kind={n.kind} />
           {n.loop !== null && (
@@ -123,7 +150,7 @@ const MapLayer = memo(function MapLayer({
               ↻ {n.loop}
             </span>
           )}
-          <b className={n.label || n.id === selected ? '' : 'q'}>{n.title}</b>
+          <b className={n.label || near?.has(n.id) === true ? '' : 'q'}>{n.title}</b>
         </button>
       ))}
     </>
@@ -141,6 +168,7 @@ export function MindMapView({
   focusId,
   rightInset = 0,
   onSelect,
+  onMore,
 }: {
   map: MindMap;
   selected: string | null;
@@ -151,6 +179,7 @@ export function MindMapView({
   /** The width the drawer covers on the right, to centre a node in what is left. */
   rightInset?: number;
   onSelect: (id: string) => void;
+  onMore: (kind: MapKind) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -159,7 +188,8 @@ export function MindMapView({
     null,
   );
   const lastMoved = useRef(false);
-  const { minX, minY, maxX, maxY } = map.bounds;
+  // Fit frames the topics; the kind bubbles further out are there to scroll to.
+  const { minX, minY, maxX, maxY } = map.fitBounds;
   const w = maxX - minX;
   const h = maxY - minY;
 
@@ -262,7 +292,14 @@ export function MindMapView({
       }}
     >
       <div ref={layer} className="y-map-layer">
-        <MapLayer map={map} selected={selected} lit={lit} onSelect={onSelect} moved={moved} />
+        <MapLayer
+          map={map}
+          selected={selected}
+          lit={lit}
+          onSelect={onSelect}
+          onMore={onMore}
+          moved={moved}
+        />
       </div>
       <div className="y-map-zoom" role="group" aria-label="Zoom">
         <button

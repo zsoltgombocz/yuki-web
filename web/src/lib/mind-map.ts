@@ -1,4 +1,4 @@
-import type { MindGraph, MindLoop, MindNode } from './mind';
+import type { MindGraph, MindLoop, MindNode, MindTopic } from './mind';
 
 /*
  * Mind as a map: her nodes grouped into topic bubbles, coloured by what they are (questions,
@@ -68,6 +68,17 @@ const CLOSED = new Set([
   'rejected',
   'cancelled',
   'merged',
+  // The core's other finished statuses: handed over and seen, replaced, settled.
+  'acknowledged',
+  'superseded',
+  'resolved',
+  'wontfix',
+  'no_audience',
+  'seen',
+  'recorded',
+  'finished',
+  'retired',
+  'deleted',
 ]);
 
 /** Whether a status ends a node. */
@@ -90,6 +101,7 @@ const DAY = 86_400_000;
 export interface MapNode {
   id: string;
   kind: MapKind;
+  /** The title, cut for a label (never the body). */
   title: string;
   x: number;
   y: number;
@@ -101,27 +113,31 @@ export interface MapNode {
   hot: boolean;
   /** What she works on right now: filled. */
   now: boolean;
-  /** Its label is always shown (big enough, or in focus). */
+  /** Its label shows without hovering (the few biggest of its bubble). */
   label: boolean;
   /** How many times she asked it, for a loop's representative. */
   loop: number | null;
   cluster: string;
 }
 
-/** A topic bubble. */
+/** A bubble: a topic, or the nodes of one kind that have no topic (smaller, further out). */
 export interface MapCluster {
   id: string;
   label: string;
   x: number;
   y: number;
   r: number;
+  /** A kind bubble: its kind, and how many of its nodes are not shown (the "+N more" chip). */
+  kind: MapKind | null;
+  more: number;
 }
 
-/** A link between two nodes on the map; `far` when it crosses bubbles. */
+/** A link between two nodes on the map. */
 export interface MapEdge {
   key: string;
   from: string;
   to: string;
+  /** Crosses bubbles, or leads to a person: drawn only while one of its ends is in focus. */
   far: boolean;
 }
 
@@ -129,8 +145,11 @@ export interface MapEdge {
 export interface MindMap {
   nodes: MapNode[];
   clusters: MapCluster[];
+  /** Every link between shown nodes; the view draws the calm ones and the focused node's. */
   edges: MapEdge[];
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  /** What Fit frames: the topics (the kind bubbles further out are left to scroll to). */
+  fitBounds: { minX: number; minY: number; maxX: number; maxY: number };
   /** A node id (loop members too) → the id shown for it. */
   shownAs: ReadonlyMap<string, string>;
 }
@@ -144,28 +163,56 @@ export interface MapFilters {
 /** The person anchors as nodes of the map (`person:<id>` is never a node id of her mind). */
 export const personNodeId = (personId: string): string => `person:${personId}`;
 
+/** The longest label: longer titles end in an ellipsis. */
+export const LABEL_MAX = 32;
+/** The most nodes a kind bubble shows; the rest are behind "+N more". */
+export const KIND_BUBBLE_MAX = 12;
+/** How many of the biggest nodes of a bubble keep their labels. */
+export const LABELS_PER_BUBBLE = 3;
+/** How recent a finding or an opinion must be to show under "Open now". */
+const RECENT_DAYS = 7;
+
+/** A title cut for a label: one line's worth, an ellipsis when longer. */
+export function labelOf(title: string): string {
+  const one = title.replace(/\s+/g, ' ').trim();
+  return one.length > LABEL_MAX ? `${one.slice(0, LABEL_MAX - 1).trimEnd()}…` : one;
+}
+
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** Whether a node is shown under the time filter: open ones always, finished ones by their age. */
-function inTime(n: MindNode, time: MapTime, now: number): boolean {
-  if (!isClosed(n.status)) return true;
-  if (time === 'all') return true;
-  if (time === 'now') return false;
-  const days = time === '7d' ? 7 : 30;
-  return now - Date.parse(n.lastTouchedAt) <= days * DAY;
+/**
+ * Whether a node is shown under the time filter. "Open now": what is open (questions, doing,
+ * promises), and findings or opinions only from the last week. Otherwise open ones always and
+ * finished ones by their age.
+ */
+function inTime(n: MindNode, kind: MapKind, time: MapTime, now: number): boolean {
+  const age = now - Date.parse(n.lastTouchedAt);
+  if (time === 'now') {
+    if (kind === 'findings' || kind === 'opinions') return age <= RECENT_DAYS * DAY;
+    return !isClosed(n.status);
+  }
+  if (!isClosed(n.status) || time === 'all') return true;
+  return age <= (time === '7d' ? 7 : 30) * DAY;
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 /**
- * Lay out the map: filter, fold loops into their representative, group into topics (the rest by
- * kind), place each group on a golden-angle spiral around its most important node, and pack the
- * bubbles around the middle, biggest first.
+ * Lay out the map calmly: fold loops into their representative; topics are the bubbles, each
+ * with its questions, doing and promises, and the findings that answer its questions as small
+ * satellites; nodes without a topic go into small kind bubbles (at most a dozen each, the rest
+ * behind "+N more"), packed further out. Findings are their own bubble only when switched on.
  */
 export function layoutMindMap(
   graph: Pick<MindGraph, 'nodes' | 'edges' | 'people' | 'loops' | 'topics'>,
   filters: MapFilters,
-  opts: { now: number; workingOn?: string | null; ownerId?: string | null },
+  opts: {
+    now: number;
+    workingOn?: string | null;
+    ownerId?: string | null;
+    /** A node opened by a link: always on the map, whatever the toggles and the time say. */
+    include?: string | null;
+  },
 ): MindMap {
   const loops: readonly MindLoop[] = graph.loops ?? [];
   const shownAs = new Map<string, string>();
@@ -174,173 +221,254 @@ export function layoutMindMap(
     loopOf.set(l.representativeId, l);
     for (const m of l.memberIds) shownAs.set(m, l.representativeId);
   }
-  // What is on the map: known kinds, in the time filter, loop members folded away.
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
-  const shown: MindNode[] = [];
+  const repOf = (id: string): string => shownAs.get(id) ?? id;
+  const topicOf = new Map<string, MindTopic>();
+  for (const t of graph.topics ?? [])
+    for (const id of t.nodeIds) if (!topicOf.has(repOf(id))) topicOf.set(repOf(id), t);
+
+  // What passes the kind and time filters (loop members folded into their representative).
+  const passes = (n: MindNode, kind: MapKind): boolean =>
+    filters.kinds.has(kind) && inTime(n, kind, filters.time, opts.now);
+  const shown = new Map<string, MindNode>();
+  const satellites = new Set<string>();
   for (const n of graph.nodes) {
     const kind = kindOf(n.type);
-    if (kind === null || !filters.kinds.has(kind)) continue;
-    if (shownAs.has(n.id) && shownAs.get(n.id) !== n.id) continue;
-    if (!inTime(n, filters.time, opts.now)) continue;
-    shown.push(n);
-    shownAs.set(n.id, n.id);
+    if (kind === null || repOf(n.id) !== n.id) continue;
+    if (passes(n, kind)) shown.set(n.id, n);
   }
-  const shownIds = new Set(shown.map((n) => n.id));
+  const forced = opts.include !== undefined && opts.include !== null ? repOf(opts.include) : null;
+  const forcedNode = forced !== null ? byId.get(forced) : undefined;
+  if (forced !== null && forcedNode !== undefined && kindOf(forcedNode.type) !== null)
+    shown.set(forced, forcedNode);
+  // Findings that answer a shown question of a topic stay beside it even when Findings is off.
+  if (!filters.kinds.has('findings'))
+    for (const e of graph.edges) {
+      for (const [q, f] of [
+        [repOf(e.from), repOf(e.to)],
+        [repOf(e.to), repOf(e.from)],
+      ] as const) {
+        const fn = byId.get(f);
+        if (
+          fn === undefined ||
+          kindOf(fn.type) !== 'findings' ||
+          !shown.has(q) ||
+          kindOf(byId.get(q)?.type ?? '') !== 'questions' ||
+          !topicOf.has(q) ||
+          !inTime(fn, 'findings', filters.time === 'all' ? 'all' : 'now', opts.now)
+        )
+          continue;
+        shown.set(f, fn);
+        satellites.add(f);
+        if (!topicOf.has(f)) {
+          const t = topicOf.get(q);
+          if (t !== undefined) topicOf.set(f, t);
+        }
+      }
+    }
 
-  // Degree over shown nodes, for importance.
+  // Degree over shown nodes (people links left out), for importance.
   const degree = new Map<string, number>();
   for (const e of graph.edges) {
-    const a = shownAs.get(e.from);
-    const b = shownAs.get(e.to);
-    if (a === undefined || b === undefined || a === b || !shownIds.has(a) || !shownIds.has(b))
-      continue;
+    const a = repOf(e.from);
+    const b = repOf(e.to);
+    if (a === b || !shown.has(a) || !shown.has(b)) continue;
     degree.set(a, (degree.get(a) ?? 0) + 1);
     degree.set(b, (degree.get(b) ?? 0) + 1);
   }
+  const importance = (id: string): number => {
+    const n = byId.get(id);
+    const deg = Math.min(1, (degree.get(id) ?? 0) / 6);
+    return clamp(0.5 * (n?.score ?? 0.3) + 0.5 * deg + (loopOf.has(id) ? 0.2 : 0), 0, 1);
+  };
 
-  // Groups: topics first (each node in its first topic), the rest by kind.
+  // Bubbles: topics, then one small bubble per kind for the rest, capped.
+  type Group = {
+    key: string;
+    label: string;
+    ids: string[];
+    root: string | null;
+    kind: MapKind | null;
+    more: number;
+  };
+  const groups: Group[] = [];
   const clusterOf = new Map<string, string>();
-  const groups = new Map<string, { label: string; ids: string[]; root: string | null }>();
-  for (const t of graph.topics ?? []) {
-    const ids = t.nodeIds
-      .map((id) => shownAs.get(id) ?? id)
-      .filter((id) => shownIds.has(id) && !clusterOf.has(id));
-    if (ids.length === 0) continue;
+  const topicGroups = new Map<string, Group>();
+  for (const [id] of shown) {
+    const t = topicOf.get(id);
+    if (t === undefined) continue;
     const key = `topic:${t.id}`;
-    groups.set(key, { label: t.label, ids: [...new Set(ids)], root: shownAs.get(t.id) ?? t.id });
-    for (const id of ids) clusterOf.set(id, key);
+    let g = topicGroups.get(key);
+    if (g === undefined) {
+      g = { key, label: labelOf(t.label), ids: [], root: repOf(t.id), kind: null, more: 0 };
+      topicGroups.set(key, g);
+      groups.push(g);
+    }
+    g.ids.push(id);
+    clusterOf.set(id, key);
   }
-  for (const n of shown) {
-    if (clusterOf.has(n.id)) continue;
+  const byKind = new Map<MapKind, MindNode[]>();
+  for (const [id, n] of shown) {
+    if (clusterOf.has(id)) continue;
     const kind = kindOf(n.type) ?? 'findings';
+    const list = byKind.get(kind) ?? [];
+    list.push(n);
+    byKind.set(kind, list);
+  }
+  const kindGroups: Group[] = [];
+  for (const kind of MAP_KINDS) {
+    const list = byKind.get(kind);
+    if (list === undefined) continue;
+    list.sort(
+      (a, b) =>
+        (b.score ?? 0) - (a.score ?? 0) ||
+        Date.parse(b.lastTouchedAt) - Date.parse(a.lastTouchedAt),
+    );
+    // The opened node always makes the cut.
+    const f = list.findIndex((n) => n.id === forced);
+    if (f >= KIND_BUBBLE_MAX) list.unshift(...list.splice(f, 1));
+    const keep = list.slice(0, KIND_BUBBLE_MAX);
+    for (const n of list.slice(KIND_BUBBLE_MAX)) shown.delete(n.id);
     const key = `kind:${kind}`;
-    const g = groups.get(key) ?? { label: KIND_LABEL[kind].many, ids: [], root: null };
-    g.ids.push(n.id);
-    groups.set(key, g);
-    clusterOf.set(n.id, key);
+    const g: Group = {
+      key,
+      label: KIND_LABEL[kind].many,
+      ids: keep.map((n) => n.id),
+      root: null,
+      kind,
+      more: list.length - keep.length,
+    };
+    for (const id of g.ids) clusterOf.set(id, key);
+    kindGroups.push(g);
   }
 
-  // People: each into the bubble that holds most of the nodes about them.
-  const personNodes: { id: string; name: string; cluster: string }[] = [];
+  // People (when switched on): into the bubble that holds most of the nodes about them.
+  const personNames = new Map<string, string>();
   if (filters.kinds.has('people')) {
     const votes = new Map<string, Map<string, number>>();
-    for (const n of shown) {
-      if (n.personId === null) continue;
-      const c = clusterOf.get(n.id);
-      if (c === undefined) continue;
+    for (const [id, n] of shown) {
+      const c = clusterOf.get(id);
+      if (n.personId === null || c === undefined) continue;
       const v = votes.get(n.personId) ?? new Map<string, number>();
       v.set(c, (v.get(c) ?? 0) + 1);
       votes.set(n.personId, v);
     }
+    const all = [...groups, ...kindGroups];
     for (const p of graph.people) {
-      const v = votes.get(p.id);
-      if (v === undefined) continue;
-      const best = [...v.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+      const best = [...(votes.get(p.id) ?? new Map<string, number>()).entries()].sort(
+        (a, b) => b[1] - a[1],
+      )[0]?.[0];
       if (best === undefined) continue;
       const id = personNodeId(p.id);
-      personNodes.push({ id, name: p.id === opts.ownerId ? 'You' : p.name, cluster: best });
-      groups.get(best)?.ids.push(id);
+      personNames.set(id, p.id === opts.ownerId ? 'You' : p.name);
+      all.find((g) => g.key === best)?.ids.push(id);
       clusterOf.set(id, best);
     }
   }
 
-  // Importance → radius.
-  const radius = new Map<string, number>();
-  const importance = (id: string): number => {
-    const n = byId.get(id);
-    const score = n?.score ?? 0.3;
-    const deg = Math.min(1, (degree.get(id) ?? 0) / 6);
-    const loop = loopOf.has(id) ? 0.2 : 0;
-    return clamp(0.5 * score + 0.5 * deg + loop, 0, 1);
+  const radius = (id: string, inKindBubble: boolean): number => {
+    if (personNames.has(id)) return 16;
+    const base = satellites.has(id) ? 6 + 5 * importance(id) : 9 + 15 * importance(id);
+    return inKindBubble ? base * 0.75 : base;
   };
-  for (const n of shown) radius.set(n.id, 9 + 15 * importance(n.id));
-  for (const p of personNodes) radius.set(p.id, 17);
 
-  // Place each group on its spiral, the most important node in the middle.
+  // Each bubble: its spiral around the most important node; a topic gets room to read.
   type Placed = { id: string; dx: number; dy: number; r: number; rank: number };
-  const placedGroups: { key: string; label: string; R: number; members: Placed[] }[] = [];
-  for (const [key, g] of groups) {
-    const ids = [...g.ids];
-    ids.sort((a, b) => {
+  const place = (g: Group, minR: number) => {
+    const ids = [...g.ids].sort((a, b) => {
       if (a === g.root) return -1;
       if (b === g.root) return 1;
-      return (radius.get(b) ?? 0) - (radius.get(a) ?? 0);
+      if (satellites.has(a) !== satellites.has(b)) return satellites.has(a) ? 1 : -1;
+      return importance(b) - importance(a);
     });
     const members: Placed[] = [];
     let R = 0;
+    const step = g.kind === null ? 74 : 52;
     ids.forEach((id, i) => {
-      const r = (radius.get(id) ?? 10) + (i === 0 && g.root !== null ? 4 : 0);
-      const dist = i === 0 ? 0 : 74 * Math.sqrt(i);
+      const r = radius(id, g.kind !== null) + (i === 0 && g.root !== null ? 4 : 0);
+      const dist = i === 0 ? 0 : step * Math.sqrt(i);
       const a = i * GOLDEN;
       members.push({ id, dx: Math.cos(a) * dist, dy: Math.sin(a) * dist, r, rank: i });
       R = Math.max(R, dist + r);
     });
-    placedGroups.push({ key, label: g.label, R: R + 42, members });
-  }
+    return { g, R: Math.max(R + 40, minR), members };
+  };
+  const placedTopics = groups.map((g) => place(g, 110)).sort((a, b) => b.R - a.R);
+  const placedKinds = kindGroups.map((g) => place(g, 70)).sort((a, b) => b.R - a.R);
 
-  // Pack the bubbles: biggest in the middle, each next one on an outward spiral where it fits.
-  placedGroups.sort((a, b) => b.R - a.R);
+  // Pack: topics around the middle first, then the kind bubbles outside them.
   const centers: { x: number; y: number; R: number }[] = [];
+  const spot = (R: number, start: number): { x: number; y: number } => {
+    if (centers.length === 0) return { x: 0, y: 0 };
+    for (let t = start; t < 6000; t++) {
+      const a = t * 0.35;
+      const d = 12 * t ** 0.9;
+      const cx = Math.cos(a) * d;
+      const cy = Math.sin(a) * d * 0.72;
+      if (centers.every((c) => Math.hypot(c.x - cx, c.y - cy) >= c.R + R + 28))
+        return { x: cx, y: cy };
+    }
+    return { x: 0, y: 0 };
+  };
   const clusters: MapCluster[] = [];
   const nodes: MapNode[] = [];
-  for (const g of placedGroups) {
-    let x = 0;
-    let y = 0;
-    if (centers.length > 0) {
-      for (let t = 1; t < 4000; t++) {
-        const a = t * 0.35;
-        const d = 12 * t ** 0.9;
-        const cx = Math.cos(a) * d;
-        const cy = Math.sin(a) * d * 0.72;
-        if (centers.every((c) => Math.hypot(c.x - cx, c.y - cy) >= c.R + g.R + 28)) {
-          x = cx;
-          y = cy;
-          break;
-        }
-      }
+  // Set inside `lay` (a closure): kept in a box so the type is not narrowed to null.
+  const fit: { v: MindMap['fitBounds'] | null } = { v: null };
+  const lay = (p: ReturnType<typeof place>, start: number): void => {
+    const { x, y } = spot(p.R, start);
+    centers.push({ x, y, R: p.R });
+    clusters.push({ id: p.g.key, label: p.g.label, x, y, r: p.R, kind: p.g.kind, more: p.g.more });
+    if (p.g.kind === null) {
+      const b = { minX: x - p.R, minY: y - p.R - 20, maxX: x + p.R, maxY: y + p.R };
+      const f = fit.v;
+      fit.v =
+        f === null
+          ? b
+          : {
+              minX: Math.min(f.minX, b.minX),
+              minY: Math.min(f.minY, b.minY),
+              maxX: Math.max(f.maxX, b.maxX),
+              maxY: Math.max(f.maxY, b.maxY),
+            };
     }
-    centers.push({ x, y, R: g.R });
-    clusters.push({ id: g.key, label: g.label, x, y, r: g.R });
-    for (const m of g.members) {
+    for (const m of p.members) {
       const n = byId.get(m.id);
-      const person = personNodes.find((p) => p.id === m.id);
-      const touched = n !== undefined ? opts.now - Date.parse(n.lastTouchedAt) <= DAY : false;
+      const person = personNames.get(m.id);
       nodes.push({
         id: m.id,
         kind: person !== undefined ? 'people' : (kindOf(n?.type ?? '') ?? 'findings'),
-        title: person?.name ?? n?.title ?? m.id,
+        title: labelOf(person ?? n?.title ?? m.id),
         x: x + m.dx,
         y: y + m.dy,
         r: m.r,
         faded: n !== undefined && isClosed(n.status),
-        hot: touched,
+        hot: n !== undefined && opts.now - Date.parse(n.lastTouchedAt) <= DAY,
         now: opts.workingOn !== undefined && opts.workingOn !== null && opts.workingOn === m.id,
-        // The middle and the three biggest keep their names; the rest show them on hover.
-        label: m.rank < 4 || person !== undefined,
+        label: m.rank < LABELS_PER_BUBBLE,
         loop: loopOf.get(m.id)?.count ?? null,
-        cluster: g.key,
+        cluster: p.g.key,
       });
     }
-  }
+  };
+  for (const p of placedTopics) lay(p, 1);
+  // Kind bubbles start further out than the topics reach.
+  const reach = centers.reduce((m, c) => Math.max(m, Math.hypot(c.x, c.y) + c.R), 0);
+  const startOut = reach > 0 ? Math.ceil((reach / 12) ** (1 / 0.9)) : 1;
+  for (const p of placedKinds) lay(p, startOut);
 
-  // Links between shown nodes (loop members drawn to their representative), and to people.
+  // Every link between shown nodes (loop members through their representative), and to people;
+  // `far` ones (across bubbles, or to a person) are drawn only while an end is in focus.
   const edges: MapEdge[] = [];
   const seen = new Set<string>();
-  const add = (a: string, b: string): void => {
-    if (a === b) return;
+  const add = (a: string, b: string, person: boolean): void => {
+    if (a === b || !clusterOf.has(a) || !clusterOf.has(b)) return;
     const k = a < b ? `${a}|${b}` : `${b}|${a}`;
-    if (seen.has(k) || edges.length >= 4000) return;
+    if (seen.has(k) || edges.length >= 6000) return;
     seen.add(k);
-    edges.push({ key: k, from: a, to: b, far: clusterOf.get(a) !== clusterOf.get(b) });
+    edges.push({ key: k, from: a, to: b, far: person || clusterOf.get(a) !== clusterOf.get(b) });
   };
-  for (const e of graph.edges) {
-    const a = shownAs.get(e.from);
-    const b = shownAs.get(e.to);
-    if (a !== undefined && b !== undefined && clusterOf.has(a) && clusterOf.has(b)) add(a, b);
-  }
-  for (const n of shown)
-    if (n.personId !== null && clusterOf.has(personNodeId(n.personId)))
-      add(n.id, personNodeId(n.personId));
+  for (const e of graph.edges) add(repOf(e.from), repOf(e.to), false);
+  for (const [id, n] of shown) if (n.personId !== null) add(id, personNodeId(n.personId), true);
 
   let minX = 0;
   let minY = 0;
@@ -352,7 +480,8 @@ export function layoutMindMap(
     maxX = Math.max(maxX, c.x + c.r);
     maxY = Math.max(maxY, c.y + c.r);
   }
-  return { nodes, clusters, edges, bounds: { minX, minY, maxX, maxY }, shownAs };
+  const bounds = { minX, minY, maxX, maxY };
+  return { nodes, clusters, edges, bounds, fitBounds: fit.v ?? bounds, shownAs };
 }
 
 /** The ids next to a node on the map (for lighting up what it connects to). */
@@ -390,25 +519,36 @@ export function whenWord(iso: string, now: number, workingOn = false): string {
 export function findInMind(
   graph: Pick<MindGraph, 'nodes' | 'people' | 'loops'>,
   query: string,
-  opts: { now: number; workingOn?: string | null; ownerId?: string | null; limit?: number },
+  opts: {
+    now: number;
+    workingOn?: string | null;
+    ownerId?: string | null;
+    limit?: number;
+    /** Only this kind; with no words, every node of it, the most important first ("+N more"). */
+    kind?: MapKind | null;
+  },
 ): FindHit[] {
   const q = query.trim().toLowerCase();
-  if (q === '') return [];
+  const only = opts.kind ?? null;
+  if (q === '' && only === null) return [];
   const rep = new Map<string, string>();
   for (const l of graph.loops ?? []) for (const m of l.memberIds) rep.set(m, l.representativeId);
   const scored: { hit: FindHit; rank: number; t: number }[] = [];
   const taken = new Set<string>();
   for (const n of graph.nodes) {
     const kind = kindOf(n.type);
-    if (kind === null) continue;
+    if (kind === null || (only !== null && kind !== only)) continue;
     const title = n.title.toLowerCase();
-    const rank = title.startsWith(q)
-      ? 0
-      : title.includes(q)
-        ? 1
-        : n.body.toLowerCase().includes(q)
-          ? 2
-          : -1;
+    const rank =
+      q === ''
+        ? 1 - (n.score ?? 0)
+        : title.startsWith(q)
+          ? 0
+          : title.includes(q)
+            ? 1
+            : n.body.toLowerCase().includes(q)
+              ? 2
+              : -1;
     if (rank < 0) continue;
     const id = rep.get(n.id) ?? n.id;
     if (taken.has(id)) continue;
@@ -418,7 +558,7 @@ export function findInMind(
       hit: {
         id,
         kind,
-        title: shown.title,
+        title: labelOf(shown.title),
         when: whenWord(shown.lastTouchedAt, opts.now, opts.workingOn === id),
       },
       rank,
@@ -426,8 +566,9 @@ export function findInMind(
     });
   }
   for (const p of graph.people) {
+    if (only !== null && only !== 'people') break;
     const name = p.id === opts.ownerId ? 'You' : p.name;
-    if (!name.toLowerCase().includes(q)) continue;
+    if (q !== '' && !name.toLowerCase().includes(q)) continue;
     scored.push({
       hit: { id: personNodeId(p.id), kind: 'people', title: name, when: '' },
       rank: 1,
@@ -440,12 +581,15 @@ export function findInMind(
     .map((s) => s.hit);
 }
 
-/** The kinds a `?kinds=` value names (unknown words dropped), or every kind when it names none. */
+/** What the map shows first: what is open and moving. Findings, opinions and people are a tap away. */
+export const DEFAULT_KINDS: readonly MapKind[] = ['questions', 'doing', 'promises'];
+
+/** The kinds a `?kinds=` value names (unknown words dropped), or the default kinds when it names none. */
 export function kindsOf(param: string | null): Set<MapKind> {
   const words = (param ?? '')
     .split(',')
     .filter((w): w is MapKind => (MAP_KINDS as readonly string[]).includes(w));
-  return new Set(words.length > 0 ? words : MAP_KINDS);
+  return new Set(words.length > 0 ? words : DEFAULT_KINDS);
 }
 
 /** A `?time=` value, or the default. */

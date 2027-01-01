@@ -13,6 +13,7 @@ import {
   KIND_LABEL,
   kindsOf,
   layoutMindMap,
+  DEFAULT_KINDS,
   MAP_KINDS,
   MAP_TIMES,
   neighbours,
@@ -33,6 +34,11 @@ import { useNow, usePeopleList } from '../lib/shell-data';
  * phone). The state lives in the address (`?node=`, `?kinds=`, `?time=`, `?q=`), so links from
  * Home, Content and the old Mind pages land on the right node or filter.
  */
+
+/** The kind a `?find=` value names, or null. */
+function kindsOfOne(param: string | null): MapKind | null {
+  return MAP_KINDS.find((k) => k === param) ?? null;
+}
 
 export function MindMapPage() {
   const [params, setParams] = useSearchParams();
@@ -86,8 +92,12 @@ export function MindMapPage() {
     () =>
       data === undefined
         ? null
-        : layoutMindMap(data, { kinds, time }, { now: hour, workingOn, ownerId }),
-    [data, kinds, time, hour, workingOn, ownerId],
+        : layoutMindMap(
+            data,
+            { kinds, time },
+            { now: hour, workingOn, ownerId, include: selected },
+          ),
+    [data, kinds, time, hour, workingOn, ownerId, selected],
   );
   const nodes = useMemo(() => new Map((data?.nodes ?? []).map((n) => [n.id, n])), [data]);
   const shownSelected = selected !== null ? (map?.shownAs.get(selected) ?? selected) : null;
@@ -95,9 +105,20 @@ export function MindMapPage() {
     () => (map !== null && shownSelected !== null ? neighbours(map, shownSelected) : null),
     [map, shownSelected],
   );
+  // "+N more" of a kind bubble opens Find with every node of that kind.
+  const findKind = kindsOfOne(params.get('find'));
   const hits = useMemo(
-    () => (data === undefined ? [] : findInMind(data, query, { now, workingOn, ownerId })),
-    [data, query, now, workingOn, ownerId],
+    () =>
+      data === undefined
+        ? []
+        : findInMind(data, query, {
+            now,
+            workingOn,
+            ownerId,
+            kind: findKind,
+            limit: findKind !== null ? 60 : 8,
+          }),
+    [data, query, now, workingOn, ownerId, findKind],
   );
   const personName = useCallback(
     (id: string) =>
@@ -114,7 +135,8 @@ export function MindMapPage() {
     const next = new Set(kinds);
     if (next.has(k) && next.size > 1) next.delete(k);
     else next.add(k);
-    set({ kinds: next.size === MAP_KINDS.length ? null : [...next].join(',') });
+    const same = next.size === DEFAULT_KINDS.length && DEFAULT_KINDS.every((d) => next.has(d));
+    set({ kinds: same ? null : MAP_KINDS.filter((m) => next.has(m)).join(',') });
   };
 
   return (
@@ -133,6 +155,18 @@ export function MindMapPage() {
               set({ q: e.target.value });
             }}
           />
+          {findKind !== null && (
+            <button
+              type="button"
+              className="y-find-kind"
+              aria-label={`Stop showing only ${KIND_LABEL[findKind].many}`}
+              onClick={() => {
+                set({ find: null });
+              }}
+            >
+              {KIND_LABEL[findKind].many} ×
+            </button>
+          )}
           {hits.length > 0 && (
             <ul className="y-hits" aria-label="Found">
               {hits.map((h) => (
@@ -144,7 +178,7 @@ export function MindMapPage() {
                       open(h.id);
                       setFocus(h.id);
                       setQuery('');
-                      set({ q: null, [NODE_PARAM]: h.id });
+                      set({ q: null, find: null, [NODE_PARAM]: h.id });
                     }}
                   >
                     <KindIcon kind={h.kind} className="size-4" />
@@ -192,7 +226,17 @@ export function MindMapPage() {
       ) : map.nodes.length === 0 ? (
         <p className="y-mind-note">Nothing here with these filters.</p>
       ) : (
-        <MindMapView map={map} selected={shownSelected} lit={lit} focusId={focus} onSelect={open} />
+        <MindMapView
+          map={map}
+          selected={shownSelected}
+          lit={lit}
+          focusId={focus ?? (selected !== null ? shownSelected : null)}
+          rightInset={440}
+          onSelect={open}
+          onMore={(k) => {
+            set({ find: k });
+          }}
+        />
       )}
       {selected !== null && (
         <MindNodePanel

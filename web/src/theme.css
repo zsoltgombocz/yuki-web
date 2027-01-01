@@ -2412,3 +2412,18 @@ html.dark,
     @apply text-subtle tabular-nums;
   }
 }
+
+@layer components {
+  .y-map-more {
+    @apply ml-2 cursor-pointer rounded-full border border-line-strong bg-surface px-2 py-px text-[12px] font-medium text-brand-fg hover:bg-hover;
+  }
+  .y-find-kind {
+    @apply absolute top-[7px] right-2 cursor-pointer rounded-full bg-brand-soft px-2 py-0.5 text-[12px] font-medium text-brand-fg;
+  }
+  .y-map-e {
+    stroke-width: 0.9;
+  }
+  .y-nd > b {
+    @apply max-w-[220px] overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+}
