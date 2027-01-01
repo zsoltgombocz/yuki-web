@@ -15,7 +15,7 @@ import { MemoryPage } from './pages/memory';
 import { MessageRedirectPage } from './pages/message-redirect';
 import { HealthPage } from './pages/health';
 import { HomePage } from './pages/home';
-import { MindMapPage } from './pages/mind-map';
+import { MindPage } from './pages/mind-islands';
 import { SystemFrame } from './components/system-frame';
 import { PeoplePage, PersonPage } from './pages/people';
 import { PromisesPage } from './pages/promises';
@@ -80,7 +80,7 @@ export function App() {
         {Object.entries(REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from.slice(1)} element={<MovedTo to={to} />} />
         ))}
-        <Route path="mind" element={<MindMapPage />} />
+        <Route path="mind" element={<MindPage />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:id" element={<PersonPage />} />
         <Route path="promises" element={<PromisesPage />} />

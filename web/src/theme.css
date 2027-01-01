@@ -2427,3 +2427,242 @@ html.dark,
     @apply max-w-[220px] overflow-hidden text-ellipsis whitespace-nowrap;
   }
 }
+
+/* Mind as islands: one dot per node, topics as islands, a topic's tree, Found out and Stuck. */
+@layer components {
+  .y-seg {
+    @apply flex h-[38px] overflow-hidden rounded-lg border border-line-strong bg-surface max-md:h-[46px] max-md:w-full;
+  }
+  .y-seg button {
+    @apply flex cursor-pointer items-center gap-1.5 border-r border-line px-3.5 text-[13px] font-medium whitespace-nowrap text-muted last:border-r-0 hover:bg-hover hover:text-fg max-md:flex-1 max-md:justify-center;
+  }
+  .y-seg button[aria-pressed='true'] {
+    @apply bg-brand-soft text-fg;
+  }
+  .y-num2 {
+    @apply inline-grid h-[19px] min-w-[19px] place-items-center rounded-full border border-warn-line bg-warn-bg px-1.5 text-[11.5px] font-semibold text-warn-fg;
+  }
+  .y-gbar > .y-tname {
+    @apply ml-0 min-w-0 flex-1 truncate text-[17px] leading-[38px] font-semibold max-md:hidden;
+  }
+  .y-isl {
+    @apply relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto;
+    scrollbar-width: thin;
+  }
+  .y-world {
+    @apply relative min-h-full;
+  }
+  .y-world > svg {
+    @apply pointer-events-none absolute inset-0 h-full w-full;
+  }
+  .y-blob {
+    fill: var(--y-surface);
+  }
+  .y-blob.nw {
+    stroke: var(--y-accent);
+    stroke-width: 1.5;
+  }
+  .y-blob.lo {
+    fill: none;
+    stroke: var(--y-border-strong);
+    stroke-dasharray: 3 5;
+  }
+  .y-blob.fd {
+    opacity: 0.55;
+  }
+  .y-arc {
+    fill: none;
+    stroke: var(--y-subtle);
+    stroke-width: 1.3;
+    opacity: 0.75;
+  }
+  .y-dt {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: calc(5px * var(--s, 1));
+    stroke-linecap: round;
+    color: var(--y-muted);
+  }
+  .y-dt.ty-q {
+    color: var(--y-accent);
+  }
+  .y-dt.ty-f {
+    color: var(--y-ok);
+    stroke-linecap: square;
+    stroke-width: calc(4px * var(--s, 1));
+  }
+  .y-dt.ty-d {
+    color: var(--y-run);
+  }
+  .y-dt.ty-p {
+    color: var(--y-warn);
+  }
+  .y-dt.ty-o {
+    color: var(--y-voice);
+  }
+  .y-dt.ty-u {
+    color: var(--y-subtle);
+  }
+  .y-dt.new {
+    stroke-width: calc(7px * var(--s, 1));
+  }
+  .y-dt.ty-f.new {
+    stroke-width: calc(5.5px * var(--s, 1));
+  }
+  .y-dt.open {
+    opacity: 0.62;
+  }
+  .y-dt.old {
+    opacity: 0.32;
+  }
+  .y-dt.fd {
+    opacity: 0.16;
+  }
+  .y-isle {
+    @apply absolute flex w-[190px] -translate-x-1/2 cursor-pointer flex-col items-center gap-[5px] rounded-md border-0 bg-transparent p-0 text-fg max-md:w-[172px];
+  }
+  .y-isle > b {
+    @apply text-center text-[13.5px] leading-[1.3] font-semibold text-balance;
+    text-shadow:
+      0 0 3px var(--y-bg),
+      0 0 6px var(--y-bg),
+      0 0 8px var(--y-bg);
+  }
+  .y-isle.calm > b,
+  .y-isle.lo > b {
+    @apply font-medium text-muted;
+  }
+  .y-isle.fd > b,
+  .y-isle.fd > .y-flags {
+    @apply hidden;
+  }
+  .y-isle-hit {
+    @apply absolute bottom-[calc(100%+5px)] left-1/2 -translate-x-1/2 rounded-full;
+  }
+  .y-isle:hover .y-isle-hit,
+  .y-isle:focus-visible .y-isle-hit {
+    outline: 2px solid var(--y-accent);
+  }
+  .y-flags {
+    @apply flex gap-[5px];
+  }
+  .y-fl {
+    @apply inline-flex h-5 items-center gap-1 rounded-full border border-line-strong bg-surface px-[7px] text-[11.5px] leading-none font-semibold whitespace-nowrap text-muted;
+  }
+  .y-fl.wr {
+    @apply border-warn-line bg-warn-bg text-warn-fg;
+  }
+  .y-fl.now {
+    @apply border-brand bg-brand-soft text-brand-fg;
+  }
+  .y-tree-e {
+    fill: none;
+    stroke: var(--y-border-strong);
+    stroke-width: 1.3;
+  }
+  .y-tree-e.on {
+    stroke: var(--y-accent);
+    stroke-width: 2;
+  }
+  .y-tn {
+    @apply absolute flex cursor-pointer items-center gap-[9px] border-0 bg-transparent p-0 text-left text-[13.5px] leading-[1.3] text-fg max-md:min-h-[44px];
+  }
+  .y-tn-o {
+    @apply relative grid size-[30px] flex-none place-items-center rounded-full border-[1.5px] border-current bg-raised;
+  }
+  .y-tn[data-ty='q'] > .y-tn-o {
+    color: var(--y-accent);
+  }
+  .y-tn[data-ty='f'] > .y-tn-o {
+    color: var(--y-ok);
+    border-radius: 8px;
+  }
+  .y-tn[data-ty='d'] > .y-tn-o {
+    color: var(--y-run);
+  }
+  .y-tn[data-ty='p'] > .y-tn-o {
+    color: var(--y-warn);
+  }
+  .y-tn[data-ty='o'] > .y-tn-o {
+    color: var(--y-voice);
+  }
+  .y-tn[data-ty='u'] > .y-tn-o {
+    color: var(--y-muted);
+  }
+  .y-tn-l {
+    @apply min-w-0 rounded bg-canvas px-[3px] py-px;
+  }
+  .y-tn-l > i {
+    @apply block text-[12px] text-muted not-italic;
+  }
+  .y-tn.stk .y-tn-l > i {
+    @apply text-warn-fg;
+  }
+  .y-tn.old .y-tn-l {
+    @apply text-muted;
+  }
+  .y-tn.old .y-tn-o {
+    opacity: 0.6;
+  }
+  .y-tn.hot .y-tn-o {
+    box-shadow:
+      0 0 0 2px var(--y-bg),
+      0 0 0 4px currentColor;
+  }
+  .y-tn.now .y-tn-o,
+  .y-tn.sel .y-tn-o {
+    background: currentColor;
+  }
+  .y-tn.now .y-tn-o > svg,
+  .y-tn.now .y-tn-o > .y-nd-q,
+  .y-tn.sel .y-tn-o > svg,
+  .y-tn.sel .y-tn-o > .y-nd-q {
+    color: var(--y-bg);
+  }
+  .y-tn.sel .y-tn-l {
+    @apply font-semibold;
+  }
+  .y-tn:hover .y-tn-l {
+    @apply text-brand-fg;
+  }
+  .y-tn-times {
+    @apply absolute top-[76%] -left-3 inline-flex h-[18px] items-center gap-0.5 rounded-full border border-warn-line bg-warn-bg px-1.5 text-[11px] leading-none font-semibold whitespace-nowrap text-warn-fg;
+  }
+  .y-exit {
+    @apply absolute inline-flex h-[34px] max-w-[calc(100%-28px)] cursor-pointer items-center gap-2 truncate rounded-full border border-dashed border-line-strong bg-canvas px-3 text-[13px] text-muted hover:text-fg max-md:h-[42px];
+  }
+  .y-sl3 > li {
+    @apply border-t border-line py-3.5 first:border-t-0 first:pt-1;
+  }
+  .y-li {
+    @apply flex w-full cursor-pointer gap-[11px] border-0 bg-transparent p-0 text-left text-[14px] leading-normal text-fg max-md:min-h-[44px] max-md:text-[15px];
+  }
+  .y-li > svg,
+  .y-li > .y-nd-q {
+    @apply mt-[3px] flex-none;
+  }
+  .y-li > span:last-child {
+    @apply flex min-w-0 flex-col gap-[3px];
+  }
+  .y-li b {
+    @apply font-semibold;
+  }
+  .y-li i {
+    @apply text-[13px] text-muted not-italic;
+  }
+  .y-li:hover b {
+    @apply underline underline-offset-[3px];
+  }
+  .y-li.stk i {
+    @apply text-warn-fg;
+  }
+  .y-sl3 .y-acts {
+    @apply mt-2.5 ml-[27px] flex flex-wrap items-center gap-2;
+  }
+  .y-colh {
+    @apply mb-2 text-[13px] font-medium text-muted;
+  }
+  .y-mind[data-list='true'] .y-gbar {
+    @apply md:right-[460px];
+  }
+}

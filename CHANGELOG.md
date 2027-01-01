@@ -7,6 +7,17 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.31.0] - 2027-01-01
+
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is updated to 2.45.0; `yukiContract` still accepts older cores (with a core without `GET /mind/map`, Mind stays the earlier map).
+
+### Changed
+
+- **Mind is her topics as islands**: one dot per node (today brightest, then what is still open, then older; findings square), at most 14 topics with their names and flags (now, ↻ N, stuck, private), **About you** with a lock and **Loose findings** apart, and arrows where one topic grew out of another. Islands keep their place between visits. No type or time filters, no people dots or lines.
+- **Inside a topic**: an island opens its tree left to right (at most 15 nodes: today's, open, newest), with **All topics**, **Came from** and **Led to**, and **N older, in Find**. A node opens its drawer as before; a loop is one node with ↻ N.
+- **Found out** (today and yesterday, with her words and the question each came from) and **Stuck** (promises she can't finish and long loops, with their moves in place: Sending…, then the result; the number drops without a reload) beside Find, each dimming the islands it does not concern.
+- On a phone the islands scroll in two columns, the busiest first, and the drawer and both lists are sheets from the bottom.
+
 ## [0.30.1] - 2027-01-01
 
 yuki-core contract `^2.35.0` (unchanged).
@@ -814,7 +825,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...v0.29.0

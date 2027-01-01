@@ -106,7 +106,7 @@ const keysOf = (n: Node): string[] => Object.keys(n.properties ?? {}).sort();
 const zodKeys = (s: z.ZodObject): string[] => Object.keys(s.shape).sort();
 
 describe('read contract mirror', () => {
-  it('copies contract 2.44.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
+  it('copies contract 2.45.0 with the closed promise, mind export, analysis, timeline, ideas, production and mind revert documents', () => {
     for (const f of [
       'closed-promise.schema.json',
       'open-promises.schema.json',
@@ -129,7 +129,7 @@ describe('read contract mirror', () => {
       'mind-node-detail.schema.json',
       'mind-event.schema.json',
     ])
-      expect(load(f)['x-contract-version']).toBe('2.44.0');
+      expect(load(f)['x-contract-version']).toBe('2.45.0');
   });
 
   it('knows every node type of the one mind and files mind_revert with exactly { eventId }', () => {
@@ -206,9 +206,9 @@ describe('read contract mirror', () => {
     expect(prop(load('admin-request.schema.json'), 'action').enum).toContain('production_new');
   });
 
-  it('reads every key of the content list and detail (generated with contract 2.44.0)', () => {
+  it('reads every key of the content list and detail (generated with contract 2.45.0)', () => {
     const listDoc = load('content-list.schema.json');
-    expect(listDoc['x-contract-version']).toBe('2.44.0');
+    expect(listDoc['x-contract-version']).toBe('2.45.0');
     expect(keysOf(listDoc)).toEqual(zodKeys(contentListSchema));
     const item = prop(listDoc, 'items').items ?? {};
     expect(keysOf(item)).toEqual(zodKeys(contentSummarySchema));
@@ -216,7 +216,7 @@ describe('read contract mirror', () => {
     expect(keysOf(prop(listDoc, 'counts'))).toEqual([...CONTENT_STATUSES].sort());
 
     const detailDoc = load('content-detail.schema.json');
-    expect(detailDoc['x-contract-version']).toBe('2.44.0');
+    expect(detailDoc['x-contract-version']).toBe('2.45.0');
     expect(keysOf(detailDoc)).toEqual(zodKeys(contentDetailSchema));
     expect(keysOf(prop(detailDoc, 'item'))).toEqual(zodKeys(contentItemSchema));
     expect(keysOf(prop(prop(detailDoc, 'item'), 'links').items ?? {})).toEqual(
@@ -474,7 +474,7 @@ describe('status: her initiative', () => {
 describe('trace: the content filter hits', () => {
   it('reads contentFilter with the contract keys, layers and actions, optional for older cores', () => {
     for (const f of ['trace.schema.json', 'run-detail.schema.json', 'export.schema.json'])
-      expect(load(f)['x-contract-version']).toBe('2.44.0');
+      expect(load(f)['x-contract-version']).toBe('2.45.0');
     const doc = load('trace.schema.json');
     const field = prop(doc, 'contentFilter');
     expect(field.type).toBe('array');

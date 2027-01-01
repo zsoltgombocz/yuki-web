@@ -50,6 +50,8 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { template: '/api/v1/backup', kind: 'json' },
   { template: '/api/v1/promises', kind: 'json' },
   { template: '/api/v1/mind/graph', kind: 'json' },
+  // Since 2.45.0: her mind as islands, for the Mind page.
+  { template: '/api/v1/mind/map', kind: 'json' },
   { template: '/api/v1/mind/events', kind: 'json' },
   { template: '/api/v1/mind/stream', kind: 'sse' },
   { template: '/api/v1/mind/nodes/{id}', kind: 'json' },

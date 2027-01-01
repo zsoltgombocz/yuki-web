@@ -602,9 +602,10 @@ export function timeOf(param: string | null): MapTime {
  * running stimulus (`research:<id>`, `job:web:<id>`: the last part when it is a node id).
  */
 export function workingOnOf(
-  running: { key: string } | null | undefined,
+  running: { key: string; nodeId?: string | null | undefined } | null | undefined,
   research: { nodeId: string } | null | undefined,
 ): string | null {
+  if (typeof running?.nodeId === 'string') return running.nodeId;
   if (research !== null && research !== undefined) return research.nodeId;
   const last = running?.key.split(':').pop() ?? '';
   return /^[0-9A-HJKMNP-TV-Z]{26}$/.test(last) ? last : null;

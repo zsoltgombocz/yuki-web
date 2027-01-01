@@ -163,7 +163,15 @@ export type StimulusItem = z.infer<typeof stimulusItemSchema>;
 export const mindStimuliSchema = z.object({
   available: z.boolean(),
   pending: z.array(stimulusItemSchema),
-  running: z.object({ key: z.string(), kind: z.string(), startedAt: z.string() }).nullable(),
+  running: z
+    .object({
+      key: z.string(),
+      kind: z.string(),
+      startedAt: z.string(),
+      /** Since 2.45.0: the node the running step works on, when it has one. */
+      nodeId: z.string().nullable().optional(),
+    })
+    .nullable(),
   nextWake: z.object({ at: z.string(), why: z.string() }).nullable(),
 });
 export type MindStimuli = z.infer<typeof mindStimuliSchema>;
