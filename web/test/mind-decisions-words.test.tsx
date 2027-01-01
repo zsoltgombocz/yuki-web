@@ -91,9 +91,9 @@ describe('the Mind tabs', () => {
         { to: '/mind/commitments?node=a' },
         { to: '/mind/commitments?node=b' },
         { to: '/mind/capabilities?node=c' },
-        { to: '/mind/explore?node=d' },
+        { to: '/mind?node=d' },
         { to: '/content' },
       ]),
-    ).toEqual({ '/mind/commitments': 2, '/mind/capabilities': 1, '/mind/explore': 1 });
+    ).toEqual({ '/mind/commitments': 2, '/mind/capabilities': 1, '/mind': 1 });
   });
 });

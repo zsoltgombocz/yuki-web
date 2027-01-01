@@ -233,7 +233,7 @@ export function MindNowPage() {
   });
 
   if (params.has('node') || params.has('tab') || params.has('view'))
-    return <Navigate to={`/mind/explore?${params.toString()}`} replace />;
+    return <Navigate to={`/mind?${params.toString()}`} replace />;
 
   const titles = new Map((nodes.data?.items ?? []).map((n) => [n.id, n.title]));
   const focus = focusNodes(nodes.data?.items ?? []);
@@ -303,7 +303,7 @@ export function MindNowPage() {
         <section className="y-sec" aria-label="Her latest thoughts">
           <h2 className="y-h2">
             Her latest thoughts
-            <Link to="/mind/explore" className="y-link ml-auto text-[13px] font-normal">
+            <Link to="/mind" className="y-link ml-auto text-[13px] font-normal">
               Explore
             </Link>
           </h2>

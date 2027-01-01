@@ -387,7 +387,7 @@ describe('production data', () => {
     expect(all).not.toContain('/productions');
     expect(breadcrumb('/productions')).toEqual([
       { label: 'Content', to: '/content' },
-      { label: 'Productions' },
+      { label: 'Videos' },
     ]);
   });
 });

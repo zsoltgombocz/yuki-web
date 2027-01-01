@@ -27,7 +27,7 @@ import {
   wordDiff,
   type MergeProposal,
 } from '../src/lib/merges';
-import { navPages } from '../src/lib/nav';
+import { navPages, redirectOf } from '../src/lib/nav';
 import {
   passwordChangedMessage,
   passwordChangeProblem,
@@ -331,8 +331,9 @@ describe('doctor', () => {
     expect(html).toContain('Fix this');
   });
 
-  it('is a page of the navigation (Advanced › System)', () => {
-    expect(navPages().some((p) => p.to === '/doctor' && p.label === 'Doctor')).toBe(true);
+  it('is a fold of Health now: its old address leads there', () => {
+    expect(navPages().some((p) => p.to === '/doctor')).toBe(false);
+    expect(redirectOf('/doctor')).toBe('/health');
   });
 });
 

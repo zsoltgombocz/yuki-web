@@ -282,6 +282,17 @@ export const attentionItemSchema = z.object({
   at: z.string().nullable(),
   ref: z.object({ type: z.string(), id: z.string() }).nullable(),
   visibility: visibilitySchema,
+  /**
+   * What to show with the item so it is decided in place (contract 2.44.0; absent on an older
+   * core): her own words, a post's text, short facts (a Discord account and its age).
+   */
+  show: z
+    .object({
+      said: z.string().optional(),
+      text: z.string().optional(),
+      facts: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
+    })
+    .optional(),
 });
 export type ServerAttentionItem = z.infer<typeof attentionItemSchema>;
 

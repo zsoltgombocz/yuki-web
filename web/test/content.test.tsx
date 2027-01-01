@@ -381,8 +381,8 @@ describe('content data', () => {
     ).toBe('a1');
   });
 
-  it('puts Content among the monitors and names its requests', () => {
-    const monitors = NAV_GROUPS.find((g) => g.label === 'Monitor')?.items ?? [];
+  it('puts Content among the four places and names its requests', () => {
+    const monitors = NAV_GROUPS.flatMap((g) => g.items);
     expect(monitors).toContainEqual(expect.objectContaining({ to: '/content', label: 'Content' }));
     expect(actionLabel('content_approve')).toBe('Content approved');
     expect(actionLabel('content_publish')).toBe('Post recorded');
@@ -506,7 +506,7 @@ describe('content rendering', () => {
   it('shows the pitch, a link into the Mind page, checks, cost, history and the moves allowed', () => {
     const html = renderStatic(<ContentItemView detail={detail({ pitch: XSS })} />);
     expect(html).not.toContain('<img');
-    expect(html).toContain('href="/mind/explore?node=n_tides"');
+    expect(html).toContain('href="/mind?node=n_tides"');
     expect(html).toContain('filters passed');
     expect(html).toContain('nothing private');
     expect(html).toContain('length ok');

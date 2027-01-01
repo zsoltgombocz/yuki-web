@@ -249,7 +249,7 @@ export function NodePanel({ id }: { id: string }) {
             )}
           </dl>
           <Link
-            to={`/mind/explore?${NODE_PARAM}=${encodeURIComponent(n.id)}`}
+            to={`/mind?${NODE_PARAM}=${encodeURIComponent(n.id)}`}
             className="y-link mt-3 inline-block text-[13px]"
           >
             Open in the graph (every change, with Undo)

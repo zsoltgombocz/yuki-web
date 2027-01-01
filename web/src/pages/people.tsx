@@ -112,7 +112,7 @@ function PersonCard({
 }
 
 /** One person's page in the drawer (`?person=`) or as a full page (`/people/:id`). */
-function PersonPanel({ id, now }: { id: string; now: number }) {
+export function PersonPanel({ id, now }: { id: string; now: number }) {
   const name = usePersonaName();
   const people = usePeople();
   const status = useStatus();

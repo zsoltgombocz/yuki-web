@@ -12,7 +12,6 @@ import { LoadFailed, SkeletonRows } from '../components/kit/states';
 import { contentListQuery, NO_CONTENT_FILTERS, type ContentFilters } from '../lib/content';
 import { isRouteUnsupported } from '../lib/core-support';
 import { useDrawer } from '../lib/drawer';
-import { usePersonaName } from '../lib/persona-name';
 import { useNow } from '../lib/shell-data';
 
 /**
@@ -24,7 +23,6 @@ import { useNow } from '../lib/shell-data';
  * moves. Nothing is posted by her: you post the approved text yourself and record the link.
  */
 export function ContentPage() {
-  const name = usePersonaName();
   const now = useNow();
   const drawer = useDrawer('content');
   const list = useQuery(contentListQuery());
@@ -32,14 +30,10 @@ export function ContentPage() {
   const unsupported = list.isError && isRouteUnsupported(list.error);
 
   return (
-    <div className="flex max-w-[1360px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 md:pt-3">
       <div className="y-head">
         <div>
           <h1 className="y-h1">Content</h1>
-          <p className="y-sub">
-            What {name} wants to put on X, and who she wants to follow. You approve the exact text
-            and post it yourself.
-          </p>
         </div>
         {!unsupported && (
           <>

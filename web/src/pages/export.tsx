@@ -26,7 +26,7 @@ import { AnalysisExportPanel } from '../components/analysis-export';
  * decisions, messages, memories and costs), optionally with the run traces. The download shows
  * its progress and can be cancelled; earlier downloads are not tracked here.
  */
-export function ExportPage() {
+export function ExportPage({ embedded = false }: { embedded?: boolean } = {}) {
   const now = useNow();
   const today = localDay(new Date(now));
   const [range, setRange] = useState(() => exportPresetRange('today', now));
@@ -52,11 +52,8 @@ export function ExportPage() {
   };
 
   return (
-    <div className="y-page">
-      <PageHeader
-        title="Export"
-        description="Download what she knows and did: a day or a range of local days as one gzip JSON file."
-      />
+    <div className={embedded ? 'flex flex-col gap-6' : 'y-page'}>
+      {!embedded && <PageHeader title="Export" />}
 
       <section className="y-sec" aria-label="Days">
         <h2 className="y-h2">Days</h2>
@@ -178,14 +175,10 @@ export function ExportPage() {
           </span>
         </div>
         <ExportStatus state={state} onCancel={cancel} />
-        <p className="y-d">
-          Earlier downloads are not listed here: they are in your browser’s downloads.
-        </p>
       </section>
 
       <section className="y-sec" aria-label="Her mind">
         <h2 className="y-h2">Her mind</h2>
-        <p className="y-m">What her mind did between two days, as its own file.</p>
         <div className="y-card y-pad">
           <MindExportPanel epochStart={epochStart} />
         </div>

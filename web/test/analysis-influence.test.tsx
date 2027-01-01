@@ -106,7 +106,7 @@ describe('the mind influence section', () => {
     expect(html.indexOf('Thoughts candidates')).toBeLessThan(html.indexOf('Opinions candidates'));
     expect(html).toContain('confirmed (uses) 1');
     expect(html).toContain('href="/runs/R1"');
-    expect(html).toContain('href="/mind/explore?node=N1"');
+    expect(html).toContain('href="/mind?node=N1"');
     expect(html).toContain('labelled: uses');
     // Not measured: never a zero.
     expect(html).toContain('Carried mind nodes');
@@ -211,7 +211,7 @@ describe('the analysis page sections', () => {
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(html).toContain('not the persona you wrote');
     expect(html).toContain('read about pauses');
-    expect(html).toContain('href="/mind/explore?node=O1"');
+    expect(html).toContain('href="/mind?node=O1"');
     expect(html).toContain('href="/runs/RR1"');
   });
 

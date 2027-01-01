@@ -95,12 +95,49 @@ export type MindEdge = z.infer<typeof mindEdgeSchema>;
 export const mindPersonSchema = z.object({ id: z.string(), name: z.string() });
 export type MindPerson = z.infer<typeof mindPersonSchema>;
 
+/** A question she asked again and again (contract 2.44.0): one node in the graph. */
+export const mindLoopSchema = z.object({
+  id: z.string(),
+  count: z.number(),
+  /** The node shown for the loop: the newest still open, else the newest. */
+  representativeId: z.string(),
+  /** Oldest first. */
+  memberIds: z.array(z.string()),
+});
+export type MindLoop = z.infer<typeof mindLoopSchema>;
+
+/** A topic of two or more nodes (contract 2.44.0): a bubble in the graph with its label. */
+export const mindTopicSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  nodeIds: z.array(z.string()),
+});
+export type MindTopic = z.infer<typeof mindTopicSchema>;
+
+/** A node in a path or a loop (contract 2.44.0): what it was, when, and what she found. */
+export const mindStepNodeSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  title: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+  found: z.string().nullable(),
+});
+export type MindStepNode = z.infer<typeof mindStepNodeSchema>;
+
 /** `GET /api/v1/mind/graph`: the graph now, or as it was at `to`. */
 export const mindGraphSchema = z.object({
   at: z.string(),
   nodes: z.array(mindNodeSchema),
   edges: z.array(mindEdgeSchema),
   people: z.array(mindPersonSchema),
+  /**
+   * Questions she asked again and again (contract 2.44.0; absent on an older core), each shown as
+   * one node: the representative, with the count as a badge.
+   */
+  loops: z.array(mindLoopSchema).optional(),
+  /** Topics of two or more nodes, for grouping the graph (contract 2.44.0). */
+  topics: z.array(mindTopicSchema).optional(),
   /** Follow from here with the event log or the live stream. */
   lastEventId: z.number(),
 });
@@ -156,6 +193,17 @@ export const mindNodeDetailSchema = z.object({
   edges: z.array(mindEdgeSchema),
   thoughts: z.array(thoughtSchema),
   runs: z.array(z.object({ runId: z.string(), at: z.string(), costUsd: z.number() })),
+  /** The loop this question belongs to (contract 2.44.0), when it repeats. */
+  loop: z
+    .object({
+      id: z.string(),
+      count: z.number(),
+      representativeId: z.string(),
+      members: z.array(mindStepNodeSchema),
+    })
+    .optional(),
+  /** How she got here (contract 2.44.0): the questions it grew from, first one first. */
+  path: z.array(mindStepNodeSchema).optional(),
 });
 export type MindNodeDetail = z.infer<typeof mindNodeDetailSchema>;
 

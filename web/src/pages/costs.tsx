@@ -530,7 +530,6 @@ export function CostsPage() {
         <div className="y-head">
           <div>
             <h1 className="y-h1">Costs</h1>
-            <p className="y-sub">Where the money goes.</p>
           </div>
           <div className="y-tools">
             <FilterBar

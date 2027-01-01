@@ -1,3 +1,4 @@
+import { AnswerHead } from '../components/system-frame';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminRequest } from '../components/admin-requests';
@@ -6,7 +7,7 @@ import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { Markdown } from '../components/markdown';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { IconRefresh } from '../components/icons';
-import { Badge, PageHeader } from '../components/ui';
+import { Badge } from '../components/ui';
 import {
   setTrackedUpdate,
   trackedUpdate,
@@ -206,9 +207,6 @@ function InstalledSection({ list }: { list: Releases }) {
             <span>The last check failed: {list.error}</span>
           </p>
         )}
-        <p className="y-d">
-          The server fetches the list itself (hourly, and when you check), never through this page.
-        </p>
       </div>
     </section>
   );
@@ -274,18 +272,13 @@ export function UpdatePage() {
   return (
     <>
       <div className="y-page">
-        <PageHeader
-          title="Update"
-          description={
-            busy
-              ? 'An update is running; you can leave this page, it keeps going.'
-              : list.data === undefined
-                ? 'New versions of yuki-core.'
-                : recommended !== null
-                  ? `yuki-core ${list.data.installed?.core ?? '?'} · ${recommended.tag} is available`
-                  : `yuki-core ${list.data.installed?.core ?? '?'} · up to date`
-          }
-          actions={
+        <AnswerHead
+          title={recommended !== null ? `${recommended.version} is ready` : 'Up to date'}
+          tone={recommended !== null ? 'warn' : 'ok'}
+          {...(list.data?.installed?.core !== undefined
+            ? { sub: `Running ${list.data.installed.core}` }
+            : {})}
+          action={
             <button
               type="button"
               className="y-btn"

@@ -1,3 +1,4 @@
+import { HistoryTabs } from '../components/system-frame';
 import { useLocation } from 'react-router';
 import { ActivityFeed, laneNameMap } from '../components/activity-feed';
 import { RunDrawer } from '../components/run-drawer';
@@ -12,7 +13,7 @@ import { toApiParams, useUrlFilters } from '../lib/filters';
 import { useActivityStats } from '../lib/counts';
 import { formatInt } from '../lib/format';
 import { usePagedList } from '../lib/paged';
-import { usePersonaName, useStatus } from '../lib/persona-name';
+import { useStatus } from '../lib/persona-name';
 import { laneLabel } from '../lib/runs';
 import { ACTIVITY_CATEGORIES, activityEntrySchema } from '../lib/schemas';
 import { useNow, usePeople, usePeopleList } from '../lib/shell-data';
@@ -29,7 +30,6 @@ export function ActivityPage() {
   const { filters, setFilters } = useUrlFilters(KEYS);
   const location = useLocation();
   const drawer = useDrawer('run');
-  const name = usePersonaName();
   const people = usePeople();
   const now = useNow();
   const status = useStatus();
@@ -66,12 +66,8 @@ export function ActivityPage() {
     <div className="y-page">
       <div className="y-head">
         <div>
-          <h1 className="y-h1">Activity</h1>
-          <p className="y-sub">
-            Everything {name} did and decided, in plain words
-            {list.items.length > 0 &&
-              ` · ${formatInt(list.items.length)}${list.hasNextPage ? '+' : ''} shown`}
-          </p>
+          <h1 className="y-h1">History</h1>
+          <HistoryTabs />
         </div>
         <div className="y-tools">
           <SearchBox

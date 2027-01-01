@@ -5,7 +5,7 @@ import { RequestOutcome, useAdminRequest } from '../components/admin-requests';
 import { TalkApplicants } from '../components/talk-applicants';
 import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
 import { SendingBanner } from '../components/request-status';
-import { PageHeader } from '../components/ui';
+import { AnswerHead } from '../components/system-frame';
 import { ApiError, errorMessage, getJson, postJson } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
@@ -55,12 +55,23 @@ export function TalkSessionsPage() {
     },
   });
 
-  const head = (
-    <PageHeader
-      title="Access"
-      description="Who may use the talk page, where people write to her and her avatar answers."
-    />
-  );
+  const data0 = list.data;
+  const canTalk =
+    data0 === undefined
+      ? 0
+      : data0.discordLogin.length +
+        (data0.applicants ?? []).filter((a) => a.status === 'approved').length;
+  const head =
+    data0 === undefined ? (
+      <AnswerHead title="Talk page" tone="quiet" />
+    ) : !data0.enabled ? (
+      <AnswerHead title="The talk page is off" tone="warn" />
+    ) : (
+      <AnswerHead
+        title={canTalk === 1 ? '1 person can talk' : `${String(canTalk)} people can talk`}
+        tone="ok"
+      />
+    );
   if (list.isPending)
     return (
       <div className="y-page">

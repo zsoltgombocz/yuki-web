@@ -229,9 +229,6 @@ export function AccountPage() {
       <div className="y-head">
         <div>
           <h1 className="y-h1">Account</h1>
-          <p className="y-sub">
-            How you sign in to this app, where you are signed in, and every attempt.
-          </p>
         </div>
         <div className="y-tools">
           <button type="button" className="y-btn" onClick={run(() => auth.logout())}>

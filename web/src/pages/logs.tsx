@@ -1,3 +1,4 @@
+import { HistoryTabs } from '../components/system-frame';
 import { saveBlob } from '../components/download';
 import { IconExport, IconLogs, IconPause, IconPlay } from '../components/icons';
 import { LoadMore } from '../components/infinite';
@@ -178,11 +179,8 @@ export function LogsPage() {
     <div className="y-page">
       <div className="y-head">
         <div>
-          <h1 className="y-h1">Logs</h1>
-          <p className="y-sub">
-            What the system writes about itself, already redacted by yuki-core. For when something
-            is broken.
-          </p>
+          <h1 className="y-h1">History</h1>
+          <HistoryTabs />
         </div>
         <div className="y-tools">
           <label className="y-chk">

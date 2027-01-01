@@ -53,7 +53,6 @@ export function AnalysisPage() {
     <div className="y-page">
       <PageHeader
         title="Analysis"
-        description="Is her inner life healthy? The core reads what she thought, researched and spent over a range of days, and says what stands out. Read only."
         actions={
           <>
             <span className="y-seg-scroll">

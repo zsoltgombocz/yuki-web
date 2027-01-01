@@ -8,23 +8,9 @@
 /** The URL parameter that opens a node's drawer on a Mind page. */
 export const NODE_PARAM = 'node';
 
-/** The Mind page that lists a node type, or Explore for a type without a list of its own. */
-export function nodePagePath(type: string | null | undefined): string {
-  switch (type) {
-    case 'commitment':
-    case 'deliverable':
-    case 'situation':
-      return '/mind/commitments';
-    case 'curiosity':
-    case 'result':
-    case 'ask':
-      return '/mind/curiosities';
-    case 'capability':
-    case 'gap':
-      return '/mind/capabilities';
-    default:
-      return '/mind/explore';
-  }
+/** The page a node opens on: every node opens in its drawer on the map. */
+export function nodePagePath(_type?: string | null): string {
+  return '/mind';
 }
 
 /** The link that opens one node: its page with its drawer (or the graph with it selected). */

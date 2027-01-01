@@ -26,7 +26,6 @@ import {
   type MemoryItem,
 } from '../lib/memories';
 import { usePagedList } from '../lib/paged';
-import { usePersonaName } from '../lib/persona-name';
 import { useNow, useOpenMerges, usePeopleList } from '../lib/shell-data';
 import { NeedsNewerCore } from './people';
 
@@ -192,7 +191,6 @@ function MemoryPanel({ id, now }: { id: string; now: number }) {
  * weekly near-duplicate proposals to merge or keep apart.
  */
 export function MemoryPage() {
-  const name = usePersonaName();
   const now = useNow();
   const drawer = useDrawer('memory');
   const { filters: tabFilter, setFilters: setTabFilter } = useUrlFilters(TAB_KEYS);
@@ -224,12 +222,7 @@ export function MemoryPage() {
     <div className="y-page">
       <div className="y-head">
         <div>
-          <h1 className="y-h1">Memory &amp; merges</h1>
-          <p className="y-sub">
-            {tab === 'merges'
-              ? `Memories ${name} holds twice, nearly word for word: merge them or keep both.`
-              : `What ${name} remembers, searchable, with every change, and which memories may be the same thing.`}
-          </p>
+          <h1 className="y-h1">Memory</h1>
         </div>
       </div>
       <div role="tablist" aria-label="Memory" onKeyDown={onKey} className="y-tabs">

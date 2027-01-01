@@ -26,7 +26,7 @@ import {
   type AnalysisDay,
   type MindImpact,
 } from '../src/lib/analysis';
-import { navPages } from '../src/lib/nav';
+import { breadcrumb, navPages } from '../src/lib/nav';
 
 const day = (over: Partial<AnalysisDay> = {}): AnalysisDay => ({
   day: '2026-12-14',
@@ -265,10 +265,12 @@ describe('analysis helpers', () => {
     });
   });
 
-  it('stays a page of the navigation, under Advanced', () => {
-    const pages = navPages().map((p) => p.to);
-    expect(pages).toContain('/analysis');
-    expect(pages.indexOf('/analysis')).toBeGreaterThan(pages.indexOf('/runs'));
+  it('left the menus (a loop shows in the graph) but stays reachable under System', () => {
+    expect(navPages().map((p) => p.to)).not.toContain('/analysis');
+    expect(breadcrumb('/analysis')).toEqual([
+      { label: 'System', to: '/system' },
+      { label: 'Analysis' },
+    ]);
   });
 });
 

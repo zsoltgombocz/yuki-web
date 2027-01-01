@@ -29,7 +29,7 @@ type StatusFilter = (typeof REMINDER_STATUSES)[number] | 'all';
  * with its last outcome and run (a job opens in the drawer, `?job=`, with its kept state), and
  * the reminders she was asked to send.
  */
-export function JobsPage() {
+export function JobsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const now = useNow();
   const people = usePeople();
   const drawer = useDrawer('job');
@@ -52,11 +52,8 @@ export function JobsPage() {
     drawer.openId === null ? null : (items.find((j) => j.name === drawer.openId) ?? null);
 
   return (
-    <div className="y-page">
-      <PageHeader
-        title="Jobs"
-        description="Work that runs by itself in the background, and the reminders she was asked to send."
-      />
+    <div className={embedded ? 'flex flex-col gap-6' : 'y-page'}>
+      {!embedded && <PageHeader title="Jobs" />}
       {jobs.isPending ? (
         <section className="y-sec" aria-label="All jobs">
           <h2 className="y-h2">All jobs</h2>
@@ -65,9 +62,7 @@ export function JobsPage() {
       ) : jobs.isError ? (
         <LoadFailed what="The jobs" error={jobs.error} onRetry={() => void jobs.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyCard title="No jobs yet">
-          They are added when the core starts for the first time.
-        </EmptyCard>
+        <EmptyCard title="No jobs yet" />
       ) : (
         <>
           {worth.length > 0 && (
@@ -83,9 +78,8 @@ export function JobsPage() {
                       <StatusBadge word={j.lastOutcome} />
                     </div>
                     <p className="y-m">
-                      The last run
-                      {j.lastRunAt !== null ? ` (${relativeTime(j.lastRunAt, now)})` : ''} ended “
-                      {wordLabel(j.lastOutcome ?? '')}”. Its kept state is in the drawer.
+                      {j.lastRunAt !== null ? relativeTime(j.lastRunAt, now) : ''} · “
+                      {wordLabel(j.lastOutcome ?? '')}”
                     </p>
                     <div className="y-acts">
                       <button
@@ -144,9 +138,7 @@ export function JobsPage() {
             onRetry={() => void reminders.refetch()}
           />
         ) : reminders.items.length === 0 ? (
-          <EmptyCard title={`No ${status === 'all' ? '' : `${status} `}reminders`}>
-            When someone asks her to remind them of something, it waits here until it is sent.
-          </EmptyCard>
+          <EmptyCard title={`No ${status === 'all' ? '' : `${status} `}reminders`} />
         ) : (
           <div className="y-card overflow-hidden">
             <RemindersTable items={reminders.items} now={now} people={people} />

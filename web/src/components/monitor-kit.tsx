@@ -38,12 +38,12 @@ import { ErrorState } from './ui';
 
 /** The Mind pages, in the order of the sub-navigation. */
 export const MIND_PAGES = [
-  { to: '/mind', label: 'Now', end: true },
+  { to: '/mind', label: 'Graph', end: true },
+  { to: '/mind/now', label: 'Now' },
   { to: '/mind/commitments', label: 'Commitments' },
   { to: '/mind/curiosities', label: 'Curiosities & results' },
   { to: '/mind/capabilities', label: 'Capabilities' },
   { to: '/mind/decisions', label: 'Decisions' },
-  { to: '/mind/explore', label: 'Explore' },
 ] as const;
 
 /** How many waiting items each Mind tab has (the page an item opens on). */
@@ -51,7 +51,7 @@ export function mindTabCounts(items: readonly { to: string }[]): Record<string, 
   const out: Record<string, number> = {};
   for (const i of items) {
     const path = i.to.split(/[?#]/)[0] ?? '';
-    const tab = MIND_PAGES.find((p) => p.to !== '/mind' && path === p.to);
+    const tab = MIND_PAGES.find((p) => path === p.to);
     if (tab !== undefined) out[tab.to] = (out[tab.to] ?? 0) + 1;
   }
   return out;

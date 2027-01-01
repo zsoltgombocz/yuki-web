@@ -187,7 +187,7 @@ describe('Needs you from the server', () => {
     );
     expect(attentionTarget({ kind: 'stale_commitment', ref: null }).to).toBe('/mind/commitments');
     expect(attentionTarget({ kind: 'something_new', ref: { type: 'node', id: 'n1' } }).to).toBe(
-      '/mind/explore?node=n1',
+      '/mind?node=n1',
     );
   });
 

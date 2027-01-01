@@ -1,3 +1,4 @@
+import { HistoryTabs } from '../components/system-frame';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RunDrawer } from '../components/run-drawer';
 import { IconGlobe, IconSearch, IconFile, IconWrench, IconSidebar } from '../components/icons';
@@ -20,7 +21,7 @@ import { useDrawer } from '../lib/drawer';
 import { toApiParams, useUrlFilters } from '../lib/filters';
 import { formatDuration, formatInt, formatUsd } from '../lib/format';
 import { usePagedList } from '../lib/paged';
-import { usePersonaName, useStatus } from '../lib/persona-name';
+import { useStatus } from '../lib/persona-name';
 import {
   kindInfo,
   laneLabel,
@@ -323,7 +324,6 @@ function ColumnsMenu({
  * rows open the run in a drawer over the page (`?run=`), with its full page one click further.
  */
 export function RunsPage() {
-  const name = usePersonaName();
   const { filters, setFilters } = useUrlFilters(KEYS);
   const drawer = useDrawer('run');
   const people = usePeople();
@@ -364,8 +364,8 @@ export function RunsPage() {
     <div className="y-page">
       <div className="y-head">
         <div>
-          <h1 className="y-h1">Runs &amp; traces</h1>
-          <p className="y-sub">Every time {name} did something, told as a short story.</p>
+          <h1 className="y-h1">History</h1>
+          <HistoryTabs />
         </div>
         <div className="y-tools">
           <SearchBox

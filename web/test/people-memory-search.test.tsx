@@ -189,8 +189,8 @@ describe('global search: the palette model', () => {
   it('offers only pages without text', () => {
     const m = paletteModel('', null, () => 'now');
     expect(m.sections.map((s) => s.title)).toEqual(['Go to']);
-    expect(m.items.some((i) => i.label === 'Go to People')).toBe(true);
-    expect(m.items.some((i) => i.label === 'Go to Memory & merges')).toBe(true);
+    expect(m.items.some((i) => i.label === 'Go to Home')).toBe(true);
+    expect(m.items.some((i) => i.label === 'Go to Memory')).toBe(true);
   });
 
   it('groups the hits after the go-to actions, in a fixed order, and ends with all results', () => {
@@ -232,7 +232,7 @@ describe('global search: the palette model', () => {
     expect(hitHref('messages', hit({ id: '99', runId: '01R' }))).toBe('/runs?run=01R');
     expect(hitHref('messages', hit({ id: '99', runId: null }))).toBe('/messages/99');
     expect(hitHref('promises', hit({ title: 'a&b' }))).toBe('/promises?q=a%26b');
-    expect(hitHref('mindNodes', hit({ id: 'n 1' }))).toBe('/mind/explore?node=n%201');
+    expect(hitHref('mindNodes', hit({ id: 'n 1' }))).toBe('/mind?node=n%201');
   });
 
   it('marks matches case-insensitively without HTML', () => {
@@ -780,7 +780,7 @@ describe('untrusted text in the new views', () => {
     expectInert(html);
     expect(html).toContain('Close');
     // A mind chip opens the node itself: its list with its drawer.
-    expect(html).toContain('href="/mind/curiosities?node=n1"');
+    expect(html).toContain('href="/mind?node=n1"');
     expect(html).toContain('href="/memory?memory=t1"');
     expect(html).toContain('href="/memory?memory=pp1"');
     expect(html).toContain('doing this now');

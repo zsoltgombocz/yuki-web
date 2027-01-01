@@ -2,23 +2,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  NeedsYouPill,
-  Sidebar,
-  StatusPill,
-  useCollapsed,
-  type PageMarks,
-} from '../src/components/layout';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sidebar, type PageMarks } from '../src/components/layout';
+import { AuthProvider } from '../src/lib/auth';
 import { herState, todaysCost } from '../src/lib/her-state';
 import { PersonaNameContext, STATUS_KEY } from '../src/lib/persona-name';
 import type { Status } from '../src/lib/schemas';
 
 /*
- * The app shell: the sidebar's counters, its collapse button and the release at its foot; the
- * "Needs you" pill; her state and today's cost in the top bar.
+ * The app shell: the four places in the sidebar, the Home counter, online at its foot; her state
+ * and today's cost in words.
  */
 
 const status = (over: Partial<Status> = {}): Status => ({
@@ -49,17 +43,16 @@ function client(s: Status | null): QueryClient {
 function wrap(el: ReactElement, qc: QueryClient, at = '/content'): ReactElement {
   return (
     <QueryClientProvider client={qc}>
-      <PersonaNameContext.Provider value="Yuki">
-        <MemoryRouter initialEntries={[at]}>{el}</MemoryRouter>
-      </PersonaNameContext.Provider>
+      <AuthProvider>
+        <PersonaNameContext.Provider value="Yuki">
+          <MemoryRouter initialEntries={[at]}>{el}</MemoryRouter>
+        </PersonaNameContext.Provider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
 
-const marks: PageMarks = {
-  counts: { '/content': 8, '/mind': 5 },
-  badges: { '/update': { tone: 'new', text: 'new', title: 'Update available' } },
-};
+const marks: PageMarks = { counts: { '/': 5 } };
 
 describe('her state and the cost of the day', () => {
   it('names her state from the status', () => {
@@ -84,34 +77,17 @@ describe('her state and the cost of the day', () => {
       todaysCost(status({ budget: { day: 'd', spentUsd: 0.5, dailyUsd: 0, level: 'ok' } })).text,
     ).toBe('$0.50 today');
   });
-
-  it('shows the state and the cost in the top bar, offline when the core does not answer', () => {
-    const html = renderToStaticMarkup(wrap(<StatusPill />, client(status({ running: 2 }))));
-    expect(html).toContain('Thinking');
-    expect(html).toContain('$0.84 of $2.50 today');
-    expect(html).toContain('href="/"');
-    // Before the first answer there is nothing to show.
-    expect(renderToStaticMarkup(wrap(<StatusPill />, client(null)))).toBe('');
-  });
-});
-
-describe('the Needs you pill', () => {
-  it('shows how many things wait, and no number when nothing does', () => {
-    const some = renderToStaticMarkup(
-      <NeedsYouPill badge={{ count: 18, tone: 'warn' }} onOpen={() => undefined} />,
-    );
-    expect(some).toContain('aria-label="Needs you: 18"');
-    expect(some).toMatch(/class="y-num"[^>]*>18</);
-    const none = renderToStaticMarkup(<NeedsYouPill badge={null} onOpen={() => undefined} />);
-    expect(none).toContain('aria-label="Needs you: nothing"');
-    expect(none).not.toContain('y-num');
-  });
 });
 
 describe('the sidebar', () => {
   let container: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
+    // The session behind the account menu's auth provider; nothing else is fetched.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ state: 'authenticated', csrfToken: 'x', sessionId: 's1' })),
+    );
     localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -123,52 +99,34 @@ describe('the sidebar', () => {
     });
     container.remove();
     localStorage.clear();
+    vi.unstubAllGlobals();
   });
 
-  function Harness() {
-    const [collapsed, setCollapsed] = useCollapsed();
-    return <Sidebar collapsed={collapsed} onCollapse={setCollapsed} marks={marks} />;
-  }
-
-  it('counts what waits on each page, hides a counter with nothing, and shows the release', () => {
+  it('shows the four places, counts what waits on Home, and says online at the foot', () => {
     act(() => {
-      root.render(wrap(<Harness />, client(status())));
+      root.render(wrap(<Sidebar marks={marks} />, client(status())));
     });
     const link = (name: string): Element | undefined =>
       [...container.querySelectorAll('a')].find((a) =>
         (a.getAttribute('aria-label') ?? '').startsWith(name),
       );
-    expect(link('Content')?.getAttribute('aria-label')).toBe('Content (8 waiting for you)');
-    expect(link('Content')?.textContent).toBe('Content8');
-    expect(link('Mind')?.textContent).toBe('Mind5');
-    expect(link('People')?.textContent).toBe('People');
-    expect(link('Live')?.getAttribute('aria-label')).toBe('Live');
-    // Settings is open; Advanced is folded.
-    expect(link('Persona')).toBeDefined();
+    expect(link('Home')?.getAttribute('aria-label')).toBe('Home (5 waiting for you)');
+    expect(link('Home')?.textContent).toBe('Home5');
+    expect(link('Mind')?.textContent).toBe('Mind');
+    expect(link('Content')?.getAttribute('aria-current')).toBe('page');
+    expect(link('System')).toBeDefined();
+    // The old sections are gone.
+    expect(link('Persona')).toBeUndefined();
     expect(link('Runs & traces')).toBeUndefined();
-    expect(container.textContent).toContain('yuki-core 0.34.0');
+    expect(container.textContent).toContain('Online');
   });
 
-  it('collapses to icons, remembers it, and expands again', () => {
+  it('marks System as the place of a System page', () => {
     act(() => {
-      root.render(wrap(<Harness />, client(status())));
+      root.render(wrap(<Sidebar marks={{ counts: {} }} />, client(status()), '/runs/01MA'));
     });
-    const button = (label: string): HTMLButtonElement | null =>
-      container.querySelector(`button[aria-label="${label}"]`);
-    act(() => {
-      button('Collapse the menu')?.click();
-    });
-    expect(localStorage.getItem('yuki-web-sidebar')).toBe('icons');
-    expect(button('Collapse the menu')).toBeNull();
-    // Labels and counters give way to icons; the counter becomes a dot, the name stays for readers.
-    const content = container.querySelector('a[aria-label^="Content"]');
-    expect(content?.textContent).toBe('');
-    expect(content?.getAttribute('aria-label')).toBe('Content (8 waiting for you)');
-    expect(container.textContent).not.toContain('yuki-core 0.34.0');
-    act(() => {
-      button('Expand the menu')?.click();
-    });
-    expect(localStorage.getItem('yuki-web-sidebar')).toBeNull();
-    expect(button('Collapse the menu')).not.toBeNull();
+    const system = container.querySelector('a[aria-label="System"]');
+    expect(system?.getAttribute('aria-current')).toBe('page');
+    expect(container.querySelector('a[aria-label="Home"]')?.textContent).toBe('Home');
   });
 });

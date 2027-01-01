@@ -340,10 +340,6 @@ export function SettingsPage() {
       <div className="y-head">
         <div>
           <h1 className="y-h1">Config</h1>
-          <p className="y-sub">
-            How {name} runs. Nothing changes until you review and apply it; every apply restarts{' '}
-            {name}.
-          </p>
           {live !== undefined && <p className="y-setkey mt-1">{live.file}</p>}
         </div>
       </div>

@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { RequestOutcome, useAdminRequest } from '../components/admin-requests';
 import { RequestsFold } from '../components/requests-fold';
 import { EmptyCard, LoadFailed, SkeletonRows } from '../components/kit/states';
-import { PageHeader } from '../components/ui';
+import { AnswerHead, Fold, Folds } from '../components/system-frame';
+import { ExportPage } from './export';
 import { BackupStatusView } from '../components/backup-view';
-import { IconBackup, IconShield } from '../components/icons';
+import { IconBackup } from '../components/icons';
 import { RunChip } from '../components/kit/chips';
 import { RelTime } from '../components/kit/rel-time';
 import { StatusBadge } from '../components/kit/status-badge';
@@ -25,12 +26,16 @@ import {
   BACKUP_STEPS,
   backupWatchPhase,
   stepMarker,
+  targetHealth,
   watchOf,
+  type BackupStatus,
   type BackupStep,
   type BackupWatchPhase,
 } from '../lib/backup';
 import { browserClock } from '../lib/clock';
+import { backupItems } from '../lib/attention';
 import { createdSchema } from '../lib/persona';
+import { clockTime } from '../lib/time';
 import { personaKeys } from '../lib/persona-queries';
 
 /** How often the backup state is re-read when no backup started here is running. */
@@ -145,6 +150,25 @@ function BackupHistory({ now }: { now: number }) {
   );
 }
 
+/** The answer Backup opens with: fine and when the last copy was made, or which copy failed. */
+export function backupAnswer(
+  status: BackupStatus | undefined,
+  now: number,
+): { title: string; tone: 'ok' | 'bad' | 'quiet'; sub?: string } {
+  if (status === undefined) return { title: 'Backups', tone: 'quiet' };
+  const failed = status.targets.filter((t) => targetHealth(t) === 'failed');
+  if (failed.length > 0)
+    return {
+      title:
+        failed.length === 1 ? `The ${failed[0]?.name ?? ''} copy failed` : 'Backup copies failed',
+      tone: 'bad',
+      ...(failed.length < status.targets.length ? { sub: 'The other copies are fine' } : {}),
+    };
+  if (backupItems(status, now).length > 0) return { title: 'A backup failed', tone: 'bad' };
+  if (status.lastRunAt === null) return { title: 'No backup yet', tone: 'quiet' };
+  return { title: 'Backups are fine', tone: 'ok', sub: `Last copy ${clockTime(status.lastRunAt)}` };
+}
+
 /**
  * Backup: the state of the backups as the core reports it, and "Back up now", which files a
  * `backup_run` request for root and then follows the backup until its run shows up.
@@ -203,6 +227,7 @@ export function BackupPage() {
   });
 
   const unsupported = status.isError && isUnsupported(status.error);
+  const answer = backupAnswer(status.data, now);
   const requestOpen =
     run !== null &&
     (request.data === undefined ||
@@ -233,10 +258,11 @@ export function BackupPage() {
 
   return (
     <div className="y-page">
-      <PageHeader
-        title="Backup"
-        description="Copies of her memory and character, their checks and restore tests."
-        actions={
+      <AnswerHead
+        title={answer.title}
+        tone={answer.tone}
+        {...(answer.sub !== undefined ? { sub: answer.sub } : {})}
+        action={
           unsupported ? undefined : (
             <button
               type="button"
@@ -311,23 +337,21 @@ export function BackupPage() {
       ) : status.isError ? (
         <LoadFailed what="The backups" error={status.error} onRetry={() => void status.refetch()} />
       ) : (
-        <BackupStatusView status={status.data} now={now} actions={stepButtons} />
+        <Folds>
+          <Fold title="Copies and checks" bad={answer.tone === 'bad'} open={answer.tone === 'bad'}>
+            <BackupStatusView status={status.data} now={now} actions={stepButtons} />
+          </Fold>
+          <Fold title="Older copies">
+            <BackupHistory now={now} />
+          </Fold>
+          <Fold title="Download an export">
+            <ExportPage embedded />
+          </Fold>
+        </Folds>
       )}
 
-      {!unsupported && <BackupHistory now={now} />}
-
-      <p className="y-nt">
-        <IconShield aria-hidden="true" />
-        <span>
-          Restoring is done on the server on purpose, never from the web: it replaces the live data.
-          For the details on the server, see{' '}
-          <code className="font-mono">sudo yukictl backup status</code>.
-        </span>
-      </p>
-
       <RequestsFold
-        title="Backup requests"
-        note="what this page asked the server"
+        title="Details"
         actions={['backup_run', 'backup_check', 'backup_restore_test']}
       />
     </div>

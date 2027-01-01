@@ -80,27 +80,22 @@ function detail(
 
 describe('links to one node', () => {
   it('opens a node on the page that lists its type, with its drawer', () => {
-    expect(nodeHref('a1', 'ask')).toBe('/mind/curiosities?node=a1');
-    expect(nodeHref('c1', 'commitment')).toBe('/mind/commitments?node=c1');
-    expect(nodeHref('g 1', 'gap')).toBe('/mind/capabilities?node=g%201');
-    expect(nodePagePath('opinion')).toBe('/mind/explore');
-    expect(nodeHref('o1')).toBe('/mind/explore?node=o1');
+    // Every node opens in its drawer on the map.
+    expect(nodeHref('a1', 'ask')).toBe('/mind?node=a1');
+    expect(nodeHref('c1', 'commitment')).toBe('/mind?node=c1');
+    expect(nodeHref('g 1', 'gap')).toBe('/mind?node=g%201');
+    expect(nodePagePath('opinion')).toBe('/mind');
+    expect(nodeHref('o1')).toBe('/mind?node=o1');
   });
 
   it('points every Needs you card about a node at that node', () => {
     const ref = (id: string) => ({ type: 'mind_node', id });
-    expect(attentionTarget({ kind: 'owner_ask', ref: ref('a1') }).to).toBe(
-      '/mind/curiosities?node=a1',
-    );
+    expect(attentionTarget({ kind: 'owner_ask', ref: ref('a1') }).to).toBe('/mind?node=a1');
     expect(attentionTarget({ kind: 'capability_request', ref: ref('cap1') }).to).toBe(
-      '/mind/capabilities?node=cap1',
+      '/mind?node=cap1',
     );
-    expect(attentionTarget({ kind: 'capability_gap', ref: ref('g1') }).to).toBe(
-      '/mind/capabilities?node=g1',
-    );
-    expect(attentionTarget({ kind: 'stale_commitment', ref: ref('c1') }).to).toBe(
-      '/mind/commitments?node=c1',
-    );
+    expect(attentionTarget({ kind: 'capability_gap', ref: ref('g1') }).to).toBe('/mind?node=g1');
+    expect(attentionTarget({ kind: 'stale_commitment', ref: ref('c1') }).to).toBe('/mind?node=c1');
     expect(
       attentionTarget({ kind: 'stale_commitment', ref: { type: 'promise', id: 'p1' } }).to,
     ).toBe('/promises');

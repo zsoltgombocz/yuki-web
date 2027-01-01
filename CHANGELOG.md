@@ -7,6 +7,18 @@ supports (`yukiContract` in `package.json`).
 
 ## [Unreleased]
 
+## [0.30.0] - 2027-01-01
+
+yuki-core contract `^2.35.0` (unchanged). The contract mirror in `contracts/` is updated to 2.44.0; `yukiContract` still accepts older cores (the new parts show only with a core that sends them).
+
+### Changed
+
+- **Four places instead of thirty pages**: Home, Mind, Content and System, in the sidebar and the phone bar alike. The top bar, the alert strip and the Needs you drawer are gone; ⌘K still works. Old addresses keep working: Live and Overview lead to Home, Jobs and Doctor to Health, Export to Backup, the graph (Explore), the Mind tabs and Search to Mind.
+- **Home**: her state in one line (online, what she is doing, today's spend of the budget), **Watch live** for what she did and her mode, and **Waits for you**: one line per decision with its action in place ("Approve post: …" with the text, Approve / Change / Reject for good; "Answer Yuki: …"; "Let in Robin?"; "Drop promise? …"; "Allow …?"; "Merge double memories?"; "Back up again: …"). A line says Sending…, then its result, then goes; "Didn't work" offers Try again. Failures come first; ideas and follow candidates wait in Content, and the analysis's notes are not decisions.
+- **System**: one menu (Running: Health, Backup, Update, Costs; Settings: Persona, Config, Talk page, Account; Look back: History, Memory, Voice lab), each Running entry with its answer beside it. Every page opens with its answer ("Everything works", "Backups are fine · Last copy 03:15", "Up to date", "4 people can talk") and keeps the details folded: Health holds the models, connections, jobs, her tools and the doctor; Backup holds the copies, older copies and the export; History is runs, changes and logs behind one switch.
+- **Mind is a map**: her nodes in topic bubbles with their names, by kind (questions, findings, doing, promises, opinions, people), sized by how much they matter, what moved today ringed and what she works on now filled, finished ones hidden unless the time select asks. **Find** searches her mind (and replaced the Search page); the kind toggles and zoom sit over the map. A question she asked again and again is one node with a small "↻ N". A node opens one drawer: what it is, her words, what she found, how she got here (a loop's rewordings folded as "N rewordings, nothing new"), what it connects to, the details folded, and its one or two moves ("Drop the loop" drops every open asking). A person opens their page there. On a phone the drawer is a sheet that pulls up.
+- Helper sentences and small-print explanations are gone from the pages.
+
 ## [0.29.0] - 2027-01-01
 
 yuki-core contract `^2.35.0` (unchanged).
@@ -791,7 +803,8 @@ Requires yuki-core 0.2.0 or later (contract `^2.4.0`). Install with
 - Settings `YUKI_PERSONA_DIR` and `YUKI_ADMIN_DIR` (written by `yukictl web enable`); without them
   the persona page explains how to turn it on.
 
-[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/zsoltgombocz/yuki-web/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/zsoltgombocz/yuki-web/compare/v0.26.0...v0.27.0

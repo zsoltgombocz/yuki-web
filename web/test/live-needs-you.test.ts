@@ -15,11 +15,12 @@ const item = (key: string, to: string, tone: NeedsYouItem['tone'] = 'warn'): Nee
 describe('Needs you by page', () => {
   it('finds the navigation page an item is decided on', () => {
     expect(pageOf('/mind/curiosities?node=a1')).toBe('/mind');
-    expect(pageOf('/costs')).toBe('/health');
+    expect(pageOf('/costs')).toBe('/system');
     expect(pageOf('/promises')).toBe('/mind');
     expect(pageOf('/content?content=c1')).toBe('/content');
-    expect(pageOf('/memory?tab=merges')).toBe('/memory');
-    expect(pageOf('/account')).toBeNull();
+    expect(pageOf('/memory?tab=merges')).toBe('/system');
+    expect(pageOf('/account')).toBe('/system');
+    expect(pageOf('')).toBeNull();
   });
 
   it('groups items by page, the page with the worst item first, order kept inside', () => {
@@ -31,10 +32,9 @@ describe('Needs you by page', () => {
       item('e', '/account', 'info'),
     ]);
     expect(groups.map((g) => [g.label, g.tone, g.items.map((i) => i.key)])).toEqual([
-      ['Health', 'bad', ['d']],
+      ['System', 'bad', ['d', 'e']],
       ['Mind', 'warn', ['a', 'c']],
       ['Content', 'warn', ['b']],
-      ['Other', 'info', ['e']],
     ]);
   });
 

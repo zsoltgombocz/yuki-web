@@ -78,7 +78,6 @@ export function PersonaPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
   const tab: TabId = raw === 'history' || raw === 'requests' || raw === 'epoch' ? raw : 'editor';
-  const name = usePersonaName();
   const live = useLivePersona();
   const status = useStatus();
   const draft = usePersonaDraft();
@@ -123,14 +122,9 @@ export function PersonaPage() {
       <div className="y-head">
         <div>
           <h1 className="y-h1">Persona</h1>
-          <p className="y-sub">
-            The files that make {name} who she is
-            {epoch !== null && epoch !== undefined
-              ? `, since the clean start of ${shortDate(Date.parse(epoch.startedAt))}`
-              : ''}
-            . A change goes to the server as a request: root checks it again, saves the current
-            version, installs it and restarts {name}.
-          </p>
+          {epoch !== null && epoch !== undefined && (
+            <p className="y-sub">Clean start on {shortDate(Date.parse(epoch.startedAt))}</p>
+          )}
         </div>
         {tab !== 'epoch' && (
           <div className="y-tools">
